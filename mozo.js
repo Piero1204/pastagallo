@@ -2353,6 +2353,51 @@
     return "";
   }
   var K_CLI = "pg-mozo-cliext";
+  /* ---------- buscador de clientes con autocompletado (nombre, empresa, celular, DNI/RUC): mozo, panel local y tienda ----------
+     buscar(q) → Promise<[cliente]>; alElegir(cliente). Se busca desde 2 letras (o 3 dígitos), con una pausa corta al escribir. */
+  function buscadorClientes(buscar, alElegir, ph) {
+    var w = h("div", "bcli"), i = h("input", "campo bcli__in"), lista = h("div", "bcli__res"), tm = null, ultima = "";
+    i.type = "search"; i.placeholder = ph || "🔎 Buscar cliente: nombre, empresa, celular o RUC"; i.setAttribute("autocomplete", "off");
+    function cerrar() { lista.textContent = ""; lista.classList.remove("on"); }
+    function pintar(arr, q) {
+      lista.textContent = "";
+      if (!arr.length) { lista.appendChild(h("p", "bcli__vacio", "Sin clientes con «" + q + "». Si es nuevo, se guarda al confirmar.")); lista.classList.add("on"); return; }
+      arr.forEach(function (c) {
+        var b = btn("", "bcli__it", function () { cerrar(); i.value = ""; alElegir(c); });
+        b.appendChild(h("b", null, (c.nombre || c.razon || c.tel || "Cliente") + (c.razon && c.nombre && c.razon !== c.nombre ? " · " + c.razon : "")));
+        b.appendChild(h("small", null, [c.tel, c.doc, c.dir_entrega || c.dir_fiscal, c.n_pedidos ? c.n_pedidos + " pedido(s)" : "", c.ultimo_pedido ? "último " + c.ultimo_pedido : ""].filter(Boolean).join(" · ")));
+        lista.appendChild(b);
+      });
+      lista.classList.add("on");
+    }
+    i.addEventListener("input", function () {
+      clearTimeout(tm); var q = i.value.trim();
+      if (!(q.length >= 2 && (/\D/.test(q) || q.length >= 3))) { cerrar(); return; }
+      tm = setTimeout(function () {
+        ultima = q; lista.textContent = ""; lista.appendChild(h("p", "bcli__vacio", "Buscando…")); lista.classList.add("on");
+        buscar(q).then(function (arr) { if (q === ultima) pintar(arr || [], q); }).catch(function () { if (q === ultima) { lista.textContent = ""; lista.appendChild(h("p", "bcli__vacio", "Sin conexión: no se pudo buscar.")); } });
+      }, 300);
+    });
+    i.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrar(); if (e.key === "Enter") e.preventDefault(); });
+    w.appendChild(i); w.appendChild(lista);
+    return w;
+  }
+  function buscarClientesSrv(q) { return api({ mz: "cbuscar", t: S.t, q: q }).then(function (r) { return r && r.ok ? (Array.isArray(r.r) ? r.r : r.clientes || []) : []; }); }
+  /* misma búsqueda de dirección que la web (Nominatim/OpenStreetMap, recuadro de Trujillo; reintento sin el número) */
+  function geocodificarDir(dir) {
+    var sufijo = /trujillo/i.test(dir) ? "" : ", Trujillo, Perú", sinNum = dir.replace(/\b(n[°ºo.]*\s*)?\d+[a-zA-Z]?\b/gi, " ").replace(/\s{2,}/g, " ").trim();
+    var consultas = [dir + sufijo]; if (sinNum.length >= 4 && sinNum !== dir) consultas.push(sinNum + sufijo);
+    function buscar(i) {
+      var url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=pe&accept-language=es&viewbox=-79.20,-7.95,-78.90,-8.25&q=" + encodeURIComponent(consultas[i]);
+      return fetch(url).then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); }).then(function (arr) {
+        var r0 = arr && arr[0], la = r0 ? parseFloat(r0.lat) : NaN, lo = r0 ? parseFloat(r0.lon) : NaN;
+        if (isFinite(la) && isFinite(lo)) { var ad = r0.address || {}; return { lat: Math.round(la * 1e6) / 1e6, lng: Math.round(lo * 1e6) / 1e6, urb: ad.suburb || ad.neighbourhood || ad.quarter || ad.residential || ad.hamlet || ad.city_district || "" }; }
+        return i + 1 < consultas.length ? buscar(i + 1) : null;
+      });
+    }
+    return buscar(0);
+  }
+  window.PG_CLIENTES = { buscador: buscadorClientes, geocodificar: geocodificarDir, costo: function (zona, c) { return costoDelivery(zona, c); } };
   function formExterno(tipo) {
     var c = carro(); if (!c.length) { toast("Agrega al menos un producto.", "mal"); return; }
     var del = tipo === "delivery", cid = uid(), sub = totalCarro(), borr = leer(K_CLI, {})[tipo] || {};
@@ -2361,6 +2406,7 @@
     function inp(ph, tipoI, max) { var i = h("input", "campo"); i.placeholder = ph || ""; if (tipoI) i.type = tipoI; if (max) i.maxLength = max; return i; }
     var fNom = inp("Nombre del cliente", "text", 60), fCel = inp(del ? "9 dígitos (obligatorio)" : "Opcional", "tel", 11);
     fCel.inputMode = "numeric";
+    cuerpo.push(buscadorClientes(buscarClientesSrv, function (cl) { usarCliente(cl); }));
     cuerpo.push(campo("Nombre *", fNom)); cuerpo.push(campo("Celular" + (del ? " *" : ""), fCel));
     // hora: ahora o programado
     var fHora = inp("", "time"); fHora.step = 900;
@@ -2406,23 +2452,27 @@
     function geocodificar() {
       var dir = fDir.value.trim();
       if (dir.length < 5) { info.textContent = "Escribe la dirección (calle, número y urbanización) y toca «Calcular envío»."; info.className = "del-info mal"; fDir.focus(); return; }
-      var sufijo = /trujillo/i.test(dir) ? "" : ", Trujillo, Perú", sinNum = dir.replace(/\b(n[°ºo.]*\s*)?\d+[a-zA-Z]?\b/gi, " ").replace(/\s{2,}/g, " ").trim();
-      var consultas = [dir + sufijo]; if (sinNum.length >= 4 && sinNum !== dir) consultas.push(sinNum + sufijo);
       var b = zCalc.querySelector("button"); b.disabled = true; b.textContent = "Buscando…"; info.textContent = "Buscando la dirección en el mapa…"; info.className = "del-info";
-      function buscar(i) {
-        var url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=pe&accept-language=es&viewbox=-79.20,-7.95,-78.90,-8.25&q=" + encodeURIComponent(consultas[i]);
-        return fetch(url).then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); }).then(function (arr) {
-          var r0 = arr && arr[0], la = r0 ? parseFloat(r0.lat) : NaN, lo = r0 ? parseFloat(r0.lon) : NaN;
-          if (isFinite(la) && isFinite(lo)) return { la: la, lo: lo, ad: r0.address || {} };
-          return i + 1 < consultas.length ? buscar(i + 1) : null;
-        });
-      }
-      buscar(0).then(function (r) {
+      geocodificarDir(dir).then(function (r) {
         b.disabled = false; b.textContent = "🔎 Calcular envío";
         if (!r) { fUbi.value = ""; st.urb = ""; recalc(); info.textContent = "No encontré esa dirección en el mapa. Revisa calle y urbanización, o elige la zona o escribe el costo a mano."; info.className = "del-info mal"; return; }
-        var ad = r.ad; st.urb = ad.suburb || ad.neighbourhood || ad.quarter || ad.residential || ad.hamlet || ad.city_district || "";
-        fUbi.value = (Math.round(r.la * 1e6) / 1e6) + ", " + (Math.round(r.lo * 1e6) / 1e6); recalc();
+        st.urb = r.urb; fUbi.value = r.lat + ", " + r.lng; recalc();
       }).catch(function () { b.disabled = false; b.textContent = "🔎 Calcular envío"; info.textContent = "Sin conexión con el mapa. Intenta de nuevo o escribe el costo a mano."; info.className = "del-info mal"; });
+    }
+    /* cliente elegido en el buscador: rellena nombre, celular, entrega y comprobante */
+    function usarCliente(cl) {
+      fNom.value = cl.nombre || cl.razon || ""; fCel.value = String(cl.tel || "").replace(/\D/g, "").slice(-9);
+      if (del) {
+        if (cl.dir_entrega) fDir.value = cl.dir_entrega; if (cl.referencia) fRef.value = cl.referencia;
+        if (cl.lat != null && cl.lat !== "" && cl.lng != null && cl.lng !== "") { fUbi.value = cl.lat + ", " + cl.lng; st.urb = cl.urb || ""; } else { fUbi.value = ""; st.urb = ""; }
+      }
+      st.dirFiscal = cl.dir_fiscal || "";
+      if (cl.doc) {
+        var tipoC = String(cl.doc).length === 11 ? "Factura" : "Boleta";
+        var bs = segC.querySelectorAll("button"); if (bs[tipoC === "Factura" ? 2 : 1]) bs[tipoC === "Factura" ? 2 : 1].click();
+        fDoc.value = cl.doc; fRaz.value = cl.razon || cl.nombre || ""; if (cl.correo) fMail.value = cl.correo;
+      } else if (cl.correo) fMail.value = cl.correo;
+      recalc(); toast("Cliente: " + (fNom.value || fCel.value), "ok");
     }
     function costo() { if (!del) return 0; if (fCosto.value.trim() !== "") return Number(fCosto.value) || 0; return st.r && st.r.ok ? st.r.costo : 0; }
     function recalc() {
@@ -2457,6 +2507,7 @@
       var body = { mz: "externo", t: S.t, tipo: tipo, cid: cid, nombre: nom, telefono: cel, pago: pago[0] || "", programado: st.prog ? fHora.value : "", notas: fNota.value.trim(),
         items: c.map(function (l) { return { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: l.mitad || "" }; }) };
       if (comp.tipo) { body.comprobante = comp.tipo; body.doc = fDoc.value.replace(/\D/g, ""); body.razon = fRaz.value.trim(); body.correo = fMail.value.trim(); }
+      if (st.dirFiscal) body.dir_fiscal = st.dirFiscal;
       if (del) {
         body.direccion = fDir.value.trim(); body.referencia = fRef.value.trim(); body.zona = fZona.value;
         if (st.c) { body.lat = st.c.lat; body.lng = st.c.lng; }

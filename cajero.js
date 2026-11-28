@@ -267,6 +267,7 @@
         ".cj-l .t span{font-size:12px;color:var(--gris,#6f5f57)}.cj-l .s{font-weight:800;min-width:70px;text-align:right}",
         ".cj-l{flex-wrap:wrap}.cj-l .t{flex:1 1 100%}.cj-l .ed{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}",
         ".cj-l .ed output{min-width:44px;text-align:center;font-weight:800;font-size:15px}",
+        ".cj-del-b{height:44px;padding:0 12px;border-radius:10px;background:#fff;border:2px solid var(--vino,#4b5a24);color:var(--vino,#4b5a24);font-weight:800;font-size:14px}.cj-cli2{margin:4px 0}.cj-cli2 .bcli{margin-bottom:6px}",
         ".cj-l .t b.pt{white-space:normal}.cj-l .pk{display:inline;width:auto;height:auto;padding:0 4px;border-radius:6px;background:transparent;border-bottom:2px dashed var(--vino,#4b5a24);font:inherit;font-size:15px;font-weight:800;color:var(--vino,#4b5a24);cursor:text}",
         ".cj-l .pk-in{width:72px;height:32px;border-radius:8px;border:2px solid var(--vino,#4b5a24);padding:0 6px;font-size:15px;font-weight:800;text-align:right}.cj-l .pk-u{font-weight:800}",
         ".cj-l .pres{display:flex;gap:4px}.cj-l .pres button{width:auto;height:34px;padding:0 9px;font-size:13px;border:2px solid transparent}.cj-l .pres button.on{background:var(--vino,#4b5a24);color:#fff}",
@@ -661,10 +662,19 @@
       tot.appendChild(m);
       if (!RESTR) tot.appendChild(btn(S.cliente ? "👤 " + (S.cliente.nombre || S.cliente.empresa || S.cliente.celular) : "👤 Cliente", "cj-cli", abrirCliente));
       if (u) tot.appendChild(btn("Vaciar", "", function () { if (root.confirm("¿Vaciar la venta?")) { S.carro = []; cambioCarro(); } }));
+      if (u) tot.appendChild(btn("🛵 Es delivery", "cj-del-b", abrirDelivery));
       var go = btn("Cobrar", "cj-go", abrirCobro); go.disabled = !u; tot.appendChild(go);
       carrito.appendChild(tot);
     }
 
+    /* ---------- clientes: buscador con autocompletado (servidor: op cbuscar; panel local: mz l_cbuscar) ---------- */
+    function buscarCli(q) { return llamar({ op: "cbuscar", q: q }).then(function (r) { return r && r.ok ? (Array.isArray(r.r) ? r.r : r.clientes || []) : []; }); }
+    function cajaBuscador(alElegir) {
+      var B = root.PG_CLIENTES;
+      if (B && B.buscador) return B.buscador(buscarCli, alElegir, "🔎 Buscar cliente: nombre, empresa, celular o RUC");
+      return h("span");
+    }
+    function celular(v) { return String(v || "").replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, ""); }
     /* ---------- cobrar: método (4 botones) + comprobante en el mismo paso. Sin montos ni vuelto: el servidor calcula el total y arma el pago. ---------- */
     function abrirCobro() {
       var sub = L.totalCarro(S.carro), dTipo = "", dVal = null, dMot = null, metodo = "", compTipo = "";
@@ -699,6 +709,16 @@
       });
       pag.appendChild(grilla);
       /* comprobante */
+      var cliSel = null, fTel = entrada("tel", "Celular del cliente (opcional, 9 dígitos)"); fTel.setAttribute("inputmode", "numeric"); fTel.setAttribute("maxlength", "11");
+      var bc = h("div", "cj-cli2"); bc.appendChild(h("label", "", "Cliente (opcional)"));
+      bc.appendChild(cajaBuscador(function (c) {
+        cliSel = c; fTel.value = celular(c.tel);
+        if (c.doc) { var fac = String(c.doc).length === 11, bt = cChips.children[fac ? 2 : 1]; if (bt) bt.click(); fDoc.value = c.doc; fNom.value = c.razon || c.nombre || ""; fDir.value = c.dir_fiscal || ""; }
+        if (c.correo) fMail.value = c.correo;
+        if (!c.doc && c.nombre) fNom.value = c.nombre;
+        recalcular(); toast("Cliente: " + (c.nombre || c.razon || c.tel), "ok");
+      }));
+      bc.appendChild(fTel);
       var cb = h("div"), cChips = h("div", "cj-chips"), cForm = h("div");
       cb.appendChild(h("label", "", "Comprobante"));
       var fDoc = entrada("text"), fNom = entrada("text"), fDir = entrada("text"), fMail = entrada("email");
@@ -735,7 +755,7 @@
         err.textContent = !t.ok ? t.error : !v.ok ? v.error : "";
         return { t: t, total: total };
       }
-      cuerpoH.push(totalTxt); if (!RESTR) cuerpoH.push(btnDesc, bloqueDesc); cuerpoH.push(pag, cb, err);
+      cuerpoH.push(totalTxt); if (!RESTR) cuerpoH.push(btnDesc, bloqueDesc); cuerpoH.push(pag, bc, cb, err);
       abrirHoja("Cobrar · " + L.soles(sub), cuerpoH, [btn("Volver", "", cerrarHoja), ok]);
       recalcular();
 
@@ -744,6 +764,12 @@
         var carga = { op: "venta", items: S.carro.map(function (l) { var o = { id: l.id, cant: l.cant }; if (l.tam) o.tam = l.tam; return o; }), metodo: metodo };
         if (dTipo) carga.descuento = { tipo: dTipo, valor: dVal.value, motivo: dMot.value.trim() };
         if (compTipo) carga.comp = datosComp();
+        var tel = celular(fTel.value);
+        if (/^9\d{8}$/.test(tel) || cliSel) {   // ficha del cliente: se guarda al confirmar (nuevo o existente)
+          carga.cliente = { tel: /^9\d{8}$/.test(tel) ? tel : celular(cliSel && cliSel.tel), nombre: (cliSel && cliSel.nombre) || (compTipo !== "Factura" ? fNom.value.trim() : "") || "",
+            correo: fMail.value.trim() || (cliSel && cliSel.correo) || "", doc: fDoc.value.replace(/\D/g, "") || (cliSel && cliSel.doc) || "",
+            razon: compTipo === "Factura" ? fNom.value.trim() : (cliSel && cliSel.razon) || "", dir_fiscal: fDir.value.trim() || (cliSel && cliSel.dir_fiscal) || "" };
+        }
         var snapCli = S.cliente, snapLin = S.carro.map(function (l) { return { id: l.id, nombre: l.nombre, unidad: l.unidad, tam: l.tam || "", cant: l.cant, kilos: L.kilosDe(l), subtotal: L.subtotal(l.unit, l.cant) }; });
         var firma = JSON.stringify(carga);
         if (!S.pend || S.pend.firma !== firma) S.pend = { firma: firma, cid: L.nuevoCid() };   // mismo contenido = mismo id: un reintento no duplica la venta
@@ -754,9 +780,70 @@
           if (snapCli) { rs.venta.cliente = snapCli; registrarSalida(carga.cid, rs.venta.id, snapCli, snapLin); }
           S.pend = null; S.carro = []; guardarCarro(); S.q = ""; S.cliente = null; guardar("pg-cajero-cliente", null);
           cerrarHoja(); if (rs.repetida) toast("Esa venta ya estaba registrada: no se duplicó.", "ok");
-          pintar(); verRecibo(rs.venta, true, avisosComp(rs, !!compTipo));
+          pintar();
+          var avs = avisosComp(rs, !!compTipo);
+          if (rs.impreso || (rs.r && rs.r.impreso)) avs.unshift({ ok: true, texto: "Ticket enviado a la impresora del local" });
+          verRecibo(rs.venta, true, avs);
         }).catch(function () { ok.textContent = "Confirmar venta"; ok.disabled = false; err.textContent = "Sin conexión. Toca de nuevo \"Confirmar venta\": si la venta ya se guardó, no se duplica."; });
       }
+    }
+    /* «🛵 Es delivery»: la venta de mostrador pasa a ser un pedido de DELIVERY (mz:'externo') con los mismos productos y los datos del cliente */
+    function abrirDelivery() {
+      var st = { lat: null, lng: null, urb: "", r: null, pago: "", cid: L.nuevoCid() }, info = h("div", "cj-res"), err = h("div", "cj-err");
+      var fNom = entrada("text", "Nombre del cliente"), fTel = entrada("tel", "9 dígitos"), fDir = entrada("text", "Calle, número, urbanización"), fRef = entrada("text", "Frente a…, color de la casa…");
+      fTel.setAttribute("inputmode", "numeric"); fTel.setAttribute("maxlength", "11");
+      var fCosto = entrada("number", "Solo si quieres otro costo"); fCosto.setAttribute("inputmode", "decimal"); fCosto.step = "0.5"; fCosto.min = "0";
+      var B = root.PG_CLIENTES || {};
+      function calcular() {
+        var r = st.lat != null && B.costo ? B.costo("", { lat: st.lat, lng: st.lng }) : null; st.r = r;
+        var man = fCosto.value.trim() !== "";
+        info.className = "cj-res" + (r && r.ok ? " ok" : "");
+        info.textContent = st.lat == null ? "Escribe la dirección y toca «🔎 Calcular envío»." :
+          r && r.ok ? "Urbanización detectada: " + (st.urb || r.zona || "—") + (st.urb && r.zona && r.zona !== st.urb ? " (zona " + r.zona + ")" : "") + " · S/ " + r.costo + (man ? " · se usará el costo manual" : "") :
+          (r && r.error) || "No se pudo calcular el envío: escribe el costo a mano.";
+      }
+      fDir.addEventListener("input", function () { st.lat = null; st.lng = null; st.urb = ""; calcular(); });
+      fCosto.addEventListener("input", calcular);
+      var bCalc = btn("🔎 Calcular envío", "", function () {
+        var d = fDir.value.trim(); if (d.length < 5) { err.textContent = "Escribe la dirección completa."; return; }
+        if (!B.geocodificar) { err.textContent = "No se pudo buscar en el mapa."; return; }
+        bCalc.disabled = true; bCalc.textContent = "Buscando…"; err.textContent = "";
+        B.geocodificar(d).then(function (r) {
+          bCalc.disabled = false; bCalc.textContent = "🔎 Calcular envío";
+          if (!r) { err.textContent = "No encontré esa dirección en el mapa. Revisa calle y urbanización, o escribe el costo a mano."; return; }
+          st.lat = r.lat; st.lng = r.lng; st.urb = r.urb; calcular();
+        }).catch(function () { bCalc.disabled = false; bCalc.textContent = "🔎 Calcular envío"; err.textContent = "Sin conexión con el mapa."; });
+      });
+      var buscador = cajaBuscador(function (c) {
+        fNom.value = c.nombre || c.razon || ""; fTel.value = celular(c.tel); if (c.dir_entrega) fDir.value = c.dir_entrega; if (c.referencia) fRef.value = c.referencia;
+        if (c.lat != null && c.lat !== "" && c.lng != null && c.lng !== "") { st.lat = Number(c.lat); st.lng = Number(c.lng); st.urb = c.urb || ""; } else { st.lat = null; st.lng = null; st.urb = ""; }
+        calcular();
+      });
+      var chips = h("div", "cj-chips");
+      ["Yape", "Plin", "Transferencia"].forEach(function (m) { var b = btn(m, "", function () { st.pago = m; Array.prototype.forEach.call(chips.children, function (x) { x.classList.toggle("on", x === b); }); }); chips.appendChild(b); });
+      var sub = L.totalCarro(S.carro);
+      var ok = btn("Enviar delivery", "ok", function () {
+        var tel = celular(fTel.value), nom = fNom.value.trim();
+        if (nom.length < 2) { err.textContent = "Escribe el nombre del cliente."; fNom.focus(); return; }
+        if (!/^9\d{8}$/.test(tel)) { err.textContent = "El celular debe tener 9 dígitos y empezar con 9."; fTel.focus(); return; }
+        if (fDir.value.trim().length < 5) { err.textContent = "Escribe la dirección de entrega."; fDir.focus(); return; }
+        if (!st.pago) { err.textContent = "Elige cómo paga (el delivery se paga por adelantado)."; return; }
+        var body = { mz: "externo", t: TOKEN, tipo: "delivery", cid: st.cid, nombre: nom, telefono: tel, direccion: fDir.value.trim(), referencia: fRef.value.trim(), zona: "", pago: st.pago,
+          items: S.carro.map(function (l) { var o = { id: l.id, cant: l.cant }; if (l.tam) o.tam = l.tam; return o; }), notas: "Venta de tienda enviada por delivery" };
+        if (st.lat != null) { body.lat = st.lat; body.lng = st.lng; }
+        if (fCosto.value.trim() !== "") body.costo = Number(fCosto.value) || 0;
+        ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
+        api(body).then(function (r) {
+          if (!r || !r.ok) { ok.disabled = false; ok.textContent = "Enviar delivery"; err.textContent = (r && r.error) || "No se pudo guardar."; return; }
+          cerrarHoja(); S.carro = []; S.pend = null; guardarCarro(); pintar();
+          toast(r.repetido ? "Ese delivery ya estaba registrado: no se duplicó." : "🛵 Delivery #" + (r.numero || r.id || "") + " registrado" + (r.total != null ? " · " + L.soles(r.aCobrar != null ? r.aCobrar : r.total) : ""), "ok");
+        }).catch(function () { ok.disabled = false; ok.textContent = "Enviar delivery"; err.textContent = "Sin conexión. Toca de nuevo: si ya se guardó, no se duplica."; });
+      });
+      var nodos = [h("p", "cj-hint", "Los " + S.carro.length + " producto(s) de esta venta (" + L.soles(sub) + ") salen como pedido de delivery."), buscador,
+        campo("Nombre *", fNom), campo("Celular *", fTel), campo("Dirección *", fDir), campo("Referencia", fRef), bCalc, info, campo("Costo de envío a mano (S/)", fCosto),
+        h("label", "", "Pago (por adelantado) *"), chips, err];
+      abrirHoja("🛵 Venta por delivery", nodos, [btn("Volver", "", cerrarHoja), ok]);
+      calcular();
     }
     /* Resultado del comprobante: [{ ok, texto }]. Si falla, la venta igual quedó guardada. */
     function avisosComp(rs, pidio) {
@@ -778,6 +865,15 @@
       root.addEventListener("afterprint", limpiar);
       root.print();
     }
+    /* el ticket sale por la impresora del local con el mismo diseño del restaurante (servidor v69); sin window.print */
+    function reimprimirVenta(v, b) {
+      if (b) { b.disabled = true; b.textContent = "Enviando…"; }
+      llamar({ op: "imprimir", id: v.id }).then(function (r) {
+        if (b) { b.disabled = false; b.textContent = "🖨 Imprimir ticket"; }
+        if (!r || !r.ok) { toast((r && r.error) || "No se pudo imprimir.", "mal"); return; }
+        toast(r.viva === false ? "🖨 En cola: sale cuando la impresora del local esté conectada" : "🖨 Ticket enviado a la impresora", "ok");
+      }).catch(function () { if (b) { b.disabled = false; b.textContent = "🖨 Imprimir ticket"; } toast("Sin conexión: no se imprimió.", "mal"); });
+    }
     function compartir(texto) {
       if (root.navigator.share) { root.navigator.share({ text: texto }).catch(function () {}); return; }
       try { root.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank", "noopener"); } catch (e) { toast("No se pudo compartir.", "mal"); }
@@ -789,7 +885,8 @@
       var texto = L.textoRecibo(v, S.negocio), pre = h("pre", "cj-rec", texto);
       var botones = [btn(nueva ? "Nueva venta" : "Cerrar", "ok", function () { cerrarHoja(); if (S.vista === "vender") setTimeout(function () { if (inBus) inBus.focus(); }, 50); })];
       var acc = h("div", "cj-acc");
-      acc.appendChild(btn("🖨 Imprimir", "", function () { imprimir(texto); }));
+      var bImp = btn("🖨 Imprimir ticket", "", function () { reimprimirVenta(v, bImp); });
+      acc.appendChild(bImp);
       acc.appendChild(btn("Compartir", "", function () { compartir(texto); }));
       acc.appendChild(btn("Copiar", "", function () { copiar(texto); }));
       var nodos = [];
