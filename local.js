@@ -1549,7 +1549,8 @@
      Las respuestas {ok, r} se aplanan a lo que espera la caja. */
   function llamarTienda(o) {
     if (o.op === "cbuscar") return llamar({ mz: "l_cbuscar", q: o.q }).then(plano);   // buscador de clientes (v68)
-    if (o.op === "imprimir") return llamar({ mz: "l_timprimir", id: o.id }).then(plano);   // ticket de la venta por la impresora del local (v69)
+    if (o.op === "imprimir") return llamar({ mz: "l_timprimir", id: o.id }).then(plano);
+    if (o.op === "precuenta") return llamar({ mz: "l_tprecuenta", items: o.items, descuento: o.descuento }).then(plano);   // comprobante antes de cobrar (v72)   // ticket de la venta por la impresora del local (v69)
     if (o.op === "productos") return llamar({ mz: "l_tdatos" }).then(function (x) {
       x = plano(x); if (!x || !x.ok) return x || { ok: false, error: "No se pudo cargar la tienda." };
       if (Array.isArray(x.r)) x.productos = x.r;
