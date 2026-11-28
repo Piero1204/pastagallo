@@ -408,6 +408,7 @@
     if ((e.estado === "Listo" && e.canal !== "delivery") || e.estado === "En camino") a.appendChild(btn("✓ Entregado", "lc-a ok", function () { entregado(e); }));
     if (!e.pagado && e.pe !== "Por verificar") a.appendChild(btn("💳 Cobrar", "lc-a azul", function () { MZ.cobrarExt(e); }));
     if (e.canal === "delivery" && T && T.reparto && (T.reparto.repartidores || []).length && ["Entregado", "En camino"].indexOf(e.estado) === -1) a.appendChild(btn("Asignar", "lc-a", function () { asignar(e); }));
+    var wa = MZ.botonWa && MZ.botonWa(e.tel, e.nombre, e.n, "lc-a wa"); if (wa) a.appendChild(wa);   // 💬 WhatsApp al cliente
     a.appendChild(btn("Pago", "lc-a", function () { cambiarPagoPedido({ numero: e.id, nro: e.n, canal: e.canal, nombre: e.nombre, pago: e.pago, total: e.aCobrar }); }, "Cambiar el método de pago"));
     a.appendChild(btn("✎", "lc-a ic", function () { editarPedidoLocal(e.id, "#" + e.n + " " + e.nombre); }, "Editar pedido"));
     a.appendChild(btn("🗑", "lc-a ic", function () { eliminarPedido(e.id, "#" + e.n + " de " + e.nombre, e.aCobrar); }, "Eliminar pedido"));
@@ -1289,6 +1290,7 @@
     var f = filaCu((p.canal === "delivery" ? "🛵 Delivery" : "🥡 Para llevar") + " #" + (p.nro || p.numero) + " · " + (p.nombre || "") + " · " + (p.hora || ""),
       [txtLineas(p.lineas), (p.pago || "sin método") + (p.pagoEstado ? " (" + p.pagoEstado + ")" : ""), p.estado, p.comp ? "🧾 " + p.comp + (p.compEstado ? " " + p.compEstado : "") : ""].filter(Boolean).join(" · "), p.total);
     var a = f.querySelector(".lc-cu__acc");
+    var wa = MZ.botonWa && MZ.botonWa(p.telefono || p.tel, p.nombre, p.nro || p.numero, "lc-a wa"); if (wa) a.appendChild(wa);
     a.appendChild(btn("💳 Cambiar pago", "lc-a", function () { cambiarPagoPedido(p); }));
     a.appendChild(btn("✎ Editar", "lc-a", function () { editarPedidoLocal(p.numero, "#" + (p.nro || p.numero) + " " + (p.nombre || "")); }));
     a.appendChild(btn("🗑 Eliminar", "lc-a mal", function () { eliminarPedido(p.numero, "#" + (p.nro || p.numero) + " de " + (p.nombre || "cliente"), p.total); }));
