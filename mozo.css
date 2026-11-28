@@ -443,3 +443,9 @@ html.tienda .av.otro{background:#6f7d45}
 .bcli__it:hover{background:var(--papel)}
 .bcli__it b{font-size:15px;color:var(--vino)}.bcli__it small{font-size:12.5px;color:var(--gris)}
 .bcli__vacio{padding:12px;color:var(--gris);font-size:14px}
+/* imprimir comanda antes de cobrar (restaurado 28-nov; REGLA: no quitar) */
+.btn.imprimir{background:#d9480f;border-color:#d9480f;color:#fff;height:66px;font-size:20px;box-shadow:0 4px 14px rgba(217,72,15,.35);animation:latido 2.2s ease-in-out infinite}
+.btn.imprimir:disabled{opacity:1;background:#9a5a3c;border-color:#9a5a3c;animation:none}
+.btn.impresa{background:#eef7f0;border-color:var(--verde);color:var(--verde)}
+.pasos{font-size:13px;font-weight:800;color:var(--gris);text-transform:uppercase;letter-spacing:.03em;text-align:center}
+.barra-ped .btn.imprimir{height:54px;font-size:17px;flex:1.4}

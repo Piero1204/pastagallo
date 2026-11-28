@@ -213,7 +213,7 @@
     var base = [tab, S.vista, T ? [T.comp, imp ? imp.viva : "", c.pend, c.fall].join("/") : 0, (S.avisos || []).length, S.horario && S.horario.cocina];
     if (tab === "todos") return base.concat([T ? T.recibido : 0, S.v, JSON.stringify(AB), min, CARGA ? CARGA.min : "", firmaAgotados(), TV.ts]).join("|");
     if (tab === "llevar") return base.concat([T ? T.recibido : 0, S.v, AB.mapaLl, min]).join("|");
-    if (tab === "salon") return base.concat([S.v, S.vistaM, min, DM.mesa, DM.ts, DM.cerradas, DM.enCurso, DM.cerradas ? CU.ts : 0]).join("|");
+    if (tab === "salon") return base.concat([S.v, S.vistaM, min, DM.mesa, DM.ts, DM.cerradas, DM.enCurso, DM.imprimiendo, DM.cerradas ? CU.ts : 0]).join("|");
     if (tab === "cuentas") return base.concat([CU.ts, CU.dia, CU.err]).join("|");
     if (tab === "comp") return base.concat([COMP ? COMP.ts : 0]).join("|");
     if (tab === "tienda") return base.concat([S.tiendaSub || "", INS ? INS.ts : 0]).join("|");
@@ -705,7 +705,7 @@
      Mapa/cuadrícula de mesas (la misma del mozo) + panel de la mesa elegida con TODAS las acciones del salón.
      Sin acciones optimistas: cada botón se desactiva y dice «Guardando…» hasta que responde el servidor; luego se recarga el estado.
      id de pedido = número INTERNO (campo id/numero del servidor), nunca el «#N» del día. */
-  var DM = { mesa: null, cuenta: null, err: "", ts: 0, pidiendo: false, cerradas: false, enCurso: 0 };
+  var DM = { mesa: null, cuenta: null, err: "", ts: 0, pidiendo: false, cerradas: false, enCurso: 0, imprimiendo: null };
   var ESTADOS_PED = ["Nuevo", "En preparación", "Listo", "Entregado"];
   function vistaSalon(w) {
     var g = h("div", "lc-sal");
@@ -821,7 +821,8 @@
     if (m.alerta) cu2.appendChild(h("div", "lc-det__olv", "⏰ " + txtAlerta(m)));
     // Personas
     var fp = h("div", "lc-det__fila"); fp.appendChild(h("b", null, "👥 Personas:"));
-    var nMax = Math.max(20, Number(m.sillas) || 0), ops = [["", "—"]]; for (var i = 1; i <= nMax; i++) ops.push([String(i), String(i)]);
+    var nMax = MZ.maxPersonas ? MZ.maxPersonas(m) : 12, ops = [["", "—"]]; for (var i = 1; i <= nMax; i++) ops.push([String(i), String(i)]);
+    if (m.personas > nMax) ops.push([String(m.personas), String(m.personas)]);
     var sp = selectEn(ops, m.personas || "", function (v, s) { if (!v) return; accionSel(s, { mz: "personas", mesa: mesa, personas: Number(v) }, "Mesa " + mesa + ": " + v + " persona(s)"); });
     fp.appendChild(sp); cu2.appendChild(fp);
     // nota
@@ -839,30 +840,53 @@
     if (!cu && DM.pidiendo) cu2.appendChild(h("p", "lc-vacio", "Cargando pedidos…"));
     peds.forEach(function (p) { cu2.appendChild(tarjetaPedMesa(p)); });
     der.appendChild(cu2);
-    // pie: botones
+    // pie: pocos botones. REGLA (Piero 28-nov): primero «🖨 Imprimir comanda» grande; recién impresa aparece «💳 Cobrar y cerrar».
     var pie = h("div", "lc-det__pie");
-    function b(txt, cls, fn) { pie.appendChild(btn(txt, "lc-sb" + (cls ? " " + cls : ""), fn)); }
+    function b(txt, cls, fn) { var x = btn(txt, "lc-sb" + (cls ? " " + cls : ""), fn); pie.appendChild(x); return x; }
+    var cuImp = { pedidos: peds, total: tot }, impresa = peds.length && MZ.comandaImpresa && MZ.comandaImpresa(mesa, cuImp);
     if (peds.length) {
-      b("💳 Cobrar y cerrar", "ok", function () { MZ.abrirMesa(mesa, function () { MZ.cobrar(); }); });
+      if (!impresa) {
+        var bi = b(DM.imprimiendo === mesa ? "🖨 Imprimiendo…" : "🖨 Imprimir comanda", "imprimir", function () { imprimirComandaLocal(mesa, cuImp, bi); });
+        bi.disabled = DM.imprimiendo === mesa;
+      } else {
+        b("💳 Cobrar y cerrar · " + soles(tot), "ok", function () { MZ.abrirMesa(mesa, function () { MZ.cobrar(); }); });
+        b("✓ Comanda impresa · reimprimir", "impresa", function () { if (confirm("La comanda de la mesa " + mesa + " ya se imprimió. ¿Imprimirla otra vez?")) imprimirComandaLocal(mesa, cuImp, null, true); });
+      }
       b("🧾 Comprobante", "", function () { comprobanteMesa(mesa, tot); });
     }
     b("➕ Agregar productos", "vino", function () { MZ.abrirMesa(mesa); });
-    if (peds.length) {
-      b("🖨 Imprimir cuenta", "", function (ev) { imprimirCuenta(mesa, ev.currentTarget); });
-      b("🖨 Imprimir comanda", "", function () { elegirPedido(peds, "🖨 Imprimir comanda", function (p, bt) { hacer(bt, { mz: "l_reimp", id: p.id || p.numero, tipos: ["comanda"] }, msgImp("🖨 Comanda enviada a la impresora"), cerrarSiVentana); }); });
-      b("🍳 Reenviar a cocina", "", function () { elegirPedido(peds, "🍳 Reenviar a cocina", function (p, bt) { hacer(bt, { mz: "l_reimp", id: p.id || p.numero, tipos: ["cocina"] }, msgImp("🍳 Reenviado a cocina"), cerrarSiVentana); }); });
-    }
-    if (m.unidas && m.unidas.length) b("✂ Separar mesas", "", function (ev) { if (!confirm("¿Separar la mesa " + mesa + " de la(s) mesa(s) " + m.unidas.join(", ") + "? Cada pedido vuelve a la mesa donde se tomó.")) return; hacer(ev.currentTarget, { mz: "separar", mesa: mesa }, "✂ Mesas separadas"); });
-    else if (!(m.pagos && m.pagos.length)) b("🔀 Juntar mesas", "", function () { juntarMesas(m); });
-    if (peds.length) b("➡ Mover pedido", "", function () { elegirPedido(peds, "➡ ¿Qué pedido se mueve?", function (p) { moverPedido(p, p.id || p.numero); }, true); });
-    if (!libre) {
-      if (peds.length) b("Cerrar sin registrar cobro", "mal", function (ev) {
-        if (!confirm("¿Cerrar la cuenta de la mesa " + mesa + " (" + soles(tot) + ") SIN registrar el cobro?\n\nLo normal es que el mozo cobre desde su celular (así se registran el método y la propina).")) return;
-        hacer(ev.currentTarget, { mz: "liberar", mesa: mesa }, "Mesa " + mesa + " libre", function () { DM.mesa = null; });
-      });
-      else b("🆓 Liberar mesa", "mal", function (ev) { if (!confirm("¿Liberar la mesa " + mesa + "?")) return; hacer(ev.currentTarget, { mz: "liberar", mesa: mesa }, "Mesa " + mesa + " libre", function () { DM.mesa = null; }); });
-    }
+    // lo que casi no se usa va escondido en «Más opciones» para no equivocarse
+    var mas = h("details", "lc-det__mas"); mas.appendChild(h("summary", null, "⋯ Más opciones"));
+    var mw = h("div", "lc-det__masb");
+    function bm(txt, cls, fn) { mw.appendChild(btn(txt, "lc-a" + (cls ? " " + cls : ""), fn)); }
+    if (m.unidas && m.unidas.length) bm("✂ Separar mesas", "", function (ev) { if (!confirm("¿Separar la mesa " + mesa + " de la(s) mesa(s) " + m.unidas.join(", ") + "? Cada pedido vuelve a la mesa donde se tomó.")) return; hacer(ev.currentTarget, { mz: "separar", mesa: mesa }, "✂ Mesas separadas"); });
+    else if (!(m.pagos && m.pagos.length)) bm("🔗 Juntar mesas", "", function () { juntarMesas(m); });
+    if (peds.length) bm("➡ Mover un pedido a otra mesa", "", function () { elegirPedido(peds, "➡ ¿Qué pedido se mueve?", function (p) { moverPedido(p, p.id || p.numero); }, true); });
+    if (!libre) bm(peds.length ? "🗑 Eliminar mesa (borra sus pedidos)" : "🆓 Liberar mesa", "mal", function (ev) { eliminarMesa(m, peds, ev.currentTarget); });
+    mas.appendChild(mw); pie.appendChild(mas);
     der.appendChild(pie);
+  }
+  /* «Imprimir comanda» desde el panel local: la cuenta del cliente sale en la impresora del local (mz:'pedircuenta') y queda marcada */
+  function imprimirComandaLocal(mesa, cu, b, otra) {
+    if (DM.imprimiendo) return;
+    DM.imprimiendo = mesa; if (b) { b.disabled = true; b.textContent = "🖨 Imprimiendo…"; }
+    llamar({ mz: "pedircuenta", mesa: mesa, otra: !!otra }).then(function (r) {
+      if (!r || r.ok === false) { if (!otra && r && /ya/i.test(r.error || "")) { MZ.marcarImpresa(mesa, cu); MZ.toast("La comanda ya estaba impresa.", "ok"); return; } MZ.toast((r && r.error) || "No se pudo imprimir la comanda.", "mal"); return; }
+      MZ.marcarImpresa(mesa, cu); MZ.toast("🖨 Imprimiendo la comanda de la mesa " + mesa + " en el local", "ok");
+    }).catch(function () { MZ.toast("Sin conexión: no se imprimió. Vuelve a intentar.", "mal"); })
+      .then(function () { DM.imprimiendo = null; trasCambio(); cargarMesa(); MZ.refrescar(); });
+  }
+  /* eliminar mesa: borra (a la papelera) todos sus pedidos y libera la mesa. Escondido en «Más opciones». */
+  function eliminarMesa(m, peds, b) {
+    var vivos = peds.filter(function (p) { return p.estado !== "Cancelado"; });
+    if (!confirm(vivos.length ? "¿ELIMINAR la mesa " + m.mesa + "?\n\nSe borran sus " + vivos.length + " pedido(s) (quedan en la papelera de 💰 Cuentas y se pueden recuperar) y la mesa queda libre." : "¿Liberar la mesa " + m.mesa + "?")) return;
+    if (b) { b.disabled = true; b.textContent = "Eliminando…"; }
+    DM.enCurso++;
+    var cadena = Promise.resolve();
+    vivos.forEach(function (p) { cadena = cadena.then(function () { return accion({ mz: "l_elimped", id: p.id || p.numero }); }); });
+    cadena.then(function () { return accion({ mz: "liberar", mesa: m.mesa }).catch(function () {}); })
+      .then(function () { DM.enCurso = Math.max(0, DM.enCurso - 1); MZ.toast("Mesa " + m.mesa + " libre", "ok"); DM.mesa = null; trasCambio(); })
+      .catch(function (e) { DM.enCurso = Math.max(0, DM.enCurso - 1); if (b) { b.disabled = false; b.textContent = "🗑 Eliminar mesa (borra sus pedidos)"; } MZ.toast(errTxt(e), "mal"); trasCambio(); cargarMesa(); });
   }
   function msgImp(ok) { return function (r) { return r && r.viva === false ? "🖨 En cola: sale cuando la impresora del local esté conectada" : ok; }; }
   function cerrarSiVentana() { if (MZ.capa && MZ.capa.classList && MZ.capa.classList.contains("on")) MZ.cerrarModal(); }
@@ -897,8 +921,6 @@
       });
       ic("✖", "Cancelar el pedido", "mal", function (ev) { if (!confirm("¿Cancelar el pedido " + tit + "? Se avisa a cocina y deja de sumar en la cuenta.")) return; hacer(ev.currentTarget, { mz: "l_estado", id: id, estado: "Cancelado" }, "Pedido cancelado"); });
       ic("💲", "Ajustar el precio", "", function () { ajustarPrecio(p, id, tit); });
-      ic("🍳", "Reenviar a cocina", "", function (ev) { hacer(ev.currentTarget, { mz: "l_reimp", id: id, tipos: ["cocina"] }, msgImp("🍳 Reenviado a cocina")); });
-      ic("🖨", "Imprimir comanda", "", function (ev) { hacer(ev.currentTarget, { mz: "l_reimp", id: id, tipos: ["comanda"] }, msgImp("🖨 Comanda enviada a la impresora")); });
     }
     d.appendChild(c);
     var ls = h("div", "lc-det__lineas");

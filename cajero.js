@@ -267,6 +267,7 @@
         ".cj-l .t span{font-size:12px;color:var(--gris,#6f5f57)}.cj-l .s{font-weight:800;min-width:70px;text-align:right}",
         ".cj-l{flex-wrap:wrap}.cj-l .t{flex:1 1 100%}.cj-l .ed{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}",
         ".cj-l .ed output{min-width:44px;text-align:center;font-weight:800;font-size:15px}",
+        ".cj-pres1{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cj-pres1 button{height:72px;font-size:20px;border-radius:14px}",
         ".cj-del-b{height:44px;padding:0 12px;border-radius:10px;background:#fff;border:2px solid var(--vino,#4b5a24);color:var(--vino,#4b5a24);font-weight:800;font-size:14px}.cj-cli2{margin:4px 0}.cj-cli2 .bcli{margin-bottom:6px}",
         ".cj-l .t b.pt{white-space:normal}.cj-l .pk{display:inline;width:auto;height:auto;padding:0 4px;border-radius:6px;background:transparent;border-bottom:2px dashed var(--vino,#4b5a24);font:inherit;font-size:15px;font-weight:800;color:var(--vino,#4b5a24);cursor:text}",
         ".cj-l .pk-in{width:72px;height:32px;border-radius:8px;border:2px solid var(--vino,#4b5a24);padding:0 6px;font-size:15px;font-weight:800;text-align:right}.cj-l .pk-u{font-weight:800}",
@@ -525,22 +526,16 @@
     /* tocar un producto lo AGREGA de frente (como en el mozo), con su presentación por defecto; todo se ajusta en el carrito */
     var enfocarKg = null;
     /* salsas (½ kg y ¼ kg): ventanita como en el mozo para elegir la presentación y cuántas */
-    function elegirPresentacion(p) {
-      var tam = "1/2 kg", q = 1, chips = h("div", "cj-chips"), out = h("output"), res = h("div", "cj-res ok");
-      function pint() {
-        Array.prototype.forEach.call(chips.children, function (x) { x.classList.toggle("on", x.dataset.t === tam); });
-        out.textContent = String(q);
-        res.textContent = pesoTxt(q * (kgDe(tam) || 0)) + " de " + minus(p.nombre) + " · " + L.soles(L.subtotal(precioTam(p, tam), q));
-      }
-      p.tam.forEach(function (x) { var b = btn(presTxt(x[0]) + " · " + L.soles(x[1]), "", function () { tam = x[0]; pint(); }); b.dataset.t = x[0]; chips.appendChild(b); });
-      var st = h("div", "cj-pstep"); st.appendChild(btn("−", "", function () { if (q > 1) { q--; pint(); } })); st.appendChild(out); st.appendChild(btn("+", "", function () { if (q < 200) { q++; pint(); } }));
-      var ok = btn("Agregar", "ok", function () {
-        cerrarHoja();
-        var ex = S.carro.filter(function (l) { return l.id === p.id && l.tam === tam; })[0];
-        ponerLinea(p, tam, Math.min(999, (ex ? ex.cant : 0) + q)); cambioCarro();
+    function elegirPresentacion(p) {   // salsas: un toque en el tamaño y se agrega (sin más botones)
+      var chips = h("div", "cj-chips cj-pres1");
+      p.tam.forEach(function (x) {
+        chips.appendChild(btn(presTxt(x[0]) + " · " + L.soles(x[1]), "", function () {
+          cerrarHoja();
+          var ex = S.carro.filter(function (l) { return l.id === p.id && l.tam === x[0]; })[0];
+          ponerLinea(p, x[0], Math.min(999, (ex ? ex.cant : 0) + 1)); cambioCarro();
+        }));
       });
-      abrirHoja(p.nombre + ": elige la presentación", [chips, st, res], [btn("Cancelar", "", cerrarHoja), ok]);
-      pint();
+      abrirHoja(p.nombre + ": ¿qué tamaño?", [chips], [btn("Cancelar", "", cerrarHoja)]);
     }
     function minus(n) { n = String(n || ""); return /^(Salsa Alfredo)$/.test(n) ? "salsa Alfredo" : n.charAt(0).toLowerCase() + n.slice(1); }
     /* peso para leer: 0,25 → ¼ kg · 0,5 → ½ kg · 1,5 → 1 ½ kg · 10 → 10 kg */
@@ -781,9 +776,12 @@
           S.pend = null; S.carro = []; guardarCarro(); S.q = ""; S.cliente = null; guardar("pg-cajero-cliente", null);
           cerrarHoja(); if (rs.repetida) toast("Esa venta ya estaba registrada: no se duplicó.", "ok");
           pintar();
-          var avs = avisosComp(rs, !!compTipo);
-          if (rs.impreso || (rs.r && rs.r.impreso)) avs.unshift({ ok: true, texto: "Ticket enviado a la impresora del local" });
-          verRecibo(rs.venta, true, avs);
+          /* REGLA (Piero 28-nov): después de cobrar NO se abre otra pantalla (recibo / reimprimir / cerrar). El ticket sale solo
+             por la impresora del local; aquí solo un aviso corto. Si el comprobante falló, el aviso lo dice (la venta igual quedó). */
+          var avs = avisosComp(rs, !!compTipo), mal = avs.filter(function (a) { return !a.ok; })[0], bien = avs.filter(function (a) { return a.ok; })[0];
+          if (mal) toast("✓ Compra registrada · " + mal.texto, "mal");
+          else toast("✓ Compra registrada" + (bien ? " · " + bien.texto : ""), "ok");
+          if (S.vista === "vender") setTimeout(function () { if (inBus) inBus.focus(); }, 50);
         }).catch(function () { ok.textContent = "Confirmar venta"; ok.disabled = false; err.textContent = "Sin conexión. Toca de nuevo \"Confirmar venta\": si la venta ya se guardó, no se duplica."; });
       }
     }
