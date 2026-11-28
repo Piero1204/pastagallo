@@ -434,3 +434,12 @@ select.campo{background:#fff}
 /* Caja de TIENDA: todo lo borgoña pasa a verde oliva (para distinguir tienda de restaurante) */
 html.tienda{--vino:#556b2f;--vino-2:#6b8439;--oro:#7d8a3e;--oro-claro:#a3b86c}
 html.tienda .av.otro{background:#6f7d45}
+/* buscador de clientes con autocompletado */
+.bcli{position:relative}
+.bcli__in{width:100%}
+.bcli__res{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#fff;border:1px solid var(--linea);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.15);max-height:320px;overflow:auto}
+.bcli__res.on{display:block}
+.bcli__it{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:10px 12px;text-align:left;background:#fff;border-bottom:1px solid #f1e8d6}
+.bcli__it:hover{background:var(--papel)}
+.bcli__it b{font-size:15px;color:var(--vino)}.bcli__it small{font-size:12.5px;color:var(--gris)}
+.bcli__vacio{padding:12px;color:var(--gris);font-size:14px}
