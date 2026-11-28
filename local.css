@@ -367,3 +367,13 @@ html.local body.lc-tab-tienda{--vino:#556b2f;--vino-2:#6b8439;--oro:#7d8a3e;--or
 html.local body.lc-tab-tienda .lc-riel{background:#4b5e28}
 html.local body.lc-tab-tienda .lc-cab h1{color:#556b2f}
 html.local body.lc-tab-tienda .av.otro{background:#6f7d45}
+/* panel de mesa: «Imprimir comanda» grande antes de cobrar; lo poco usado en «Más opciones» */
+.lc-det__pie .lc-sb.imprimir{grid-column:1/-1;min-height:62px;font-size:19px;text-align:center;background:#d9480f;border-color:#d9480f;color:#fff;box-shadow:0 4px 14px rgba(217,72,15,.35)}
+.lc-det__pie .lc-sb.imprimir:disabled{background:#9a5a3c;border-color:#9a5a3c;opacity:1}
+.lc-det__pie .lc-sb.ok{grid-column:1/-1;min-height:58px;font-size:18px;text-align:center}
+.lc-det__pie .lc-sb.impresa{background:#eef7f0;border-color:var(--verde);color:var(--verde);font-size:13.5px}
+.lc-det__mas{grid-column:1/-1;margin-top:2px}
+.lc-det__mas>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:800;color:var(--gris);padding:6px 2px}
+.lc-det__mas>summary::-webkit-details-marker{display:none}
+.lc-det__masb{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
+.lc-det__masb .lc-a.mal{color:var(--rojo)}
