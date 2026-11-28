@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-11-28T13:38:18-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-11-28T18:03:20-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -38,11 +38,11 @@ window.CARTA = {
     "23:00"
    ],
    "5": [
-    "12:00",
+    "18:00",
     "23:00"
    ],
    "6": [
-    "18:00",
+    "12:00",
     "23:00"
    ]
   }
@@ -3640,7 +3640,7 @@ window.CARTA = {
       },
       {
        "id": "tienda-ravioles-queso",
-       "n": "Ravioles de ricota",
+       "n": "Ravioles de queso",
        "g": "ravioles de queso ricotta",
        "d": "Ravioles frescos rellenos de ricotta, suaves y cremosos, hechos en nuestra fábrica. Listos para cocinar en casa en pocos minutos.",
        "t": [
@@ -3656,7 +3656,7 @@ window.CARTA = {
       },
       {
        "id": "tienda-fettuccini",
-       "n": "Fetuccini",
+       "n": "Fettuccine",
        "d": "Cintas largas y planas de pasta fresca, hechas cada día en nuestra fábrica. Ideales para las salsas cremosas.",
        "t": [
         [
@@ -3670,7 +3670,7 @@ window.CARTA = {
       },
       {
        "id": "tienda-fettuccini-verde",
-       "n": "Fetuccini verde",
+       "n": "Fettuccine verde",
        "g": "fettuccine verde",
        "d": "Cintas de pasta fresca verde, hechas con espinaca en nuestra fábrica. Ideales para las salsas cremosas.",
        "t": [
@@ -3686,7 +3686,7 @@ window.CARTA = {
       },
       {
        "id": "tienda-spaghetti",
-       "n": "Spaghetti",
+       "n": "Espagueti",
        "d": "El clásico entre los clásicos, en pasta fresca hecha cada día en nuestra fábrica.",
        "t": [
         [
@@ -3754,7 +3754,7 @@ window.CARTA = {
       },
       {
        "id": "tienda-lasagna-espinaca",
-       "n": "Lasaña de espinacas",
+       "n": "Lasaña de espinaca",
        "g": "lasagna de espinaca",
        "d": "Capas de pasta y espinaca, lista para calentar y gratinar en el horno de casa.",
        "t": [
@@ -3913,5 +3913,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-11-28T13:38:18-05:00"
+ "publicado": "2026-11-28T18:03:20-05:00"
 };
