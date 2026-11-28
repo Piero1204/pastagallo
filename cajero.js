@@ -267,6 +267,7 @@
         ".cj-l .t span{font-size:12px;color:var(--gris,#6f5f57)}.cj-l .s{font-weight:800;min-width:70px;text-align:right}",
         ".cj-l{flex-wrap:wrap}.cj-l .t{flex:1 1 100%}.cj-l .ed{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}",
         ".cj-l .ed output{min-width:44px;text-align:center;font-weight:800;font-size:15px}",
+        ".cj-go.cj-imp{background:#d9480f;border-color:#d9480f;color:#fff;font-size:18px;box-shadow:0 4px 14px rgba(217,72,15,.35)}.cj-go.cj-imp:disabled{background:#9a5a3c;opacity:1}",
         ".cj-pres1{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cj-pres1 button{height:72px;font-size:20px;border-radius:14px}",
         ".cj-del-b{height:44px;padding:0 12px;border-radius:10px;background:#fff;border:2px solid var(--vino,#4b5a24);color:var(--vino,#4b5a24);font-weight:800;font-size:14px}.cj-cli2{margin:4px 0}.cj-cli2 .bcli{margin-bottom:6px}",
         ".cj-l .t b.pt{white-space:normal}.cj-l .pk{display:inline;width:auto;height:auto;padding:0 4px;border-radius:6px;background:transparent;border-bottom:2px dashed var(--vino,#4b5a24);font:inherit;font-size:15px;font-weight:800;color:var(--vino,#4b5a24);cursor:text}",
@@ -560,6 +561,22 @@
       else S.carro.push({ id: p.id, nombre: p.nombre, sku: p.sku, unidad: p.unidad, unit: unit, tam: tam || "", cant: 1 });
       cambioCarro();
     }
+    /* comprobante impreso antes de cobrar: se recuerda la firma del carrito que se imprimió */
+    var K_IMP_T = "pg-cajero-impreso" + (RESTR ? "-local" : "");
+    S.impFirma = leer(K_IMP_T, "");
+    function firmaCarro() { return S.carro.map(function (l) { return l.id + "|" + (l.tam || "") + "|" + l.cant; }).join(","); }
+    function carroImpreso() { return !!S.carro.length && S.impFirma === firmaCarro(); }
+    function imprimirComprobante() {
+      if (S.imprimiendo || !S.carro.length) return;
+      S.imprimiendo = true; pintarCarrito();
+      var firma = firmaCarro();
+      llamar({ op: "precuenta", items: S.carro.map(function (l) { var o = { id: l.id, cant: l.cant }; if (l.tam) o.tam = l.tam; return o; }) }).then(function (r) {
+        if (!r || !r.ok) { toast((r && r.error) || "No se pudo imprimir.", "mal"); return; }
+        S.impFirma = firma; guardar(K_IMP_T, firma);
+        toast(r.viva === false ? "🖨 En cola: sale cuando la impresora del local esté conectada" : "🖨 Comprobante impreso", "ok");
+      }).catch(function () { toast("Sin conexión: no se imprimió. Vuelve a intentar.", "mal"); })
+        .then(function () { S.imprimiendo = false; if (S.vista === "vender") pintarCarrito(); });
+    }
     function cambioCarro() { S.pend = null; guardarCarro(); if (S.vista === "vender") pintarCarrito(); }
 
     /* ---------- búsqueda: Enter agrega el producto si queda uno solo (sin lector de códigos ni cámara) ---------- */
@@ -658,7 +675,12 @@
       if (!RESTR) tot.appendChild(btn(S.cliente ? "👤 " + (S.cliente.nombre || S.cliente.empresa || S.cliente.celular) : "👤 Cliente", "cj-cli", abrirCliente));
       if (u) tot.appendChild(btn("Vaciar", "", function () { if (root.confirm("¿Vaciar la venta?")) { S.carro = []; cambioCarro(); } }));
       if (u) tot.appendChild(btn("🛵 Es delivery", "cj-del-b", abrirDelivery));
-      var go = btn("Cobrar", "cj-go", abrirCobro); go.disabled = !u; tot.appendChild(go);
+      /* REGLA R34: primero «🖨 Imprimir comprobante» (grande); recién impreso ESE carrito aparece «Cobrar». Si el carrito cambia, se vuelve a imprimir. */
+      if (u && !carroImpreso()) {
+        var bi = btn(S.imprimiendo ? "🖨 Imprimiendo…" : "🖨 Imprimir comprobante", "cj-go cj-imp", imprimirComprobante); bi.disabled = !!S.imprimiendo; tot.appendChild(bi);
+      } else {
+        var go = btn("Cobrar", "cj-go", abrirCobro); go.disabled = !u; tot.appendChild(go);
+      }
       carrito.appendChild(tot);
     }
 
@@ -759,6 +781,7 @@
         var carga = { op: "venta", items: S.carro.map(function (l) { var o = { id: l.id, cant: l.cant }; if (l.tam) o.tam = l.tam; return o; }), metodo: metodo };
         if (dTipo) carga.descuento = { tipo: dTipo, valor: dVal.value, motivo: dMot.value.trim() };
         if (compTipo) carga.comp = datosComp();
+        if (carroImpreso()) carga.sinTicket = true;   // ya se imprimió antes de cobrar: que no salga otra vez
         var tel = celular(fTel.value);
         if (/^9\d{8}$/.test(tel) || cliSel) {   // ficha del cliente: se guarda al confirmar (nuevo o existente)
           carga.cliente = { tel: /^9\d{8}$/.test(tel) ? tel : celular(cliSel && cliSel.tel), nombre: (cliSel && cliSel.nombre) || (compTipo !== "Factura" ? fNom.value.trim() : "") || "",
@@ -773,7 +796,7 @@
         llamar(carga).then(function (rs) {
           if (!rs.ok) { ok.textContent = "Confirmar venta"; ok.disabled = false; err.textContent = rs.error || "No se pudo guardar."; if (/otros datos/.test(rs.error || "")) S.pend = null; return; }
           if (snapCli) { rs.venta.cliente = snapCli; registrarSalida(carga.cid, rs.venta.id, snapCli, snapLin); }
-          S.pend = null; S.carro = []; guardarCarro(); S.q = ""; S.cliente = null; guardar("pg-cajero-cliente", null);
+          S.pend = null; S.carro = []; guardarCarro(); S.q = ""; S.cliente = null; guardar("pg-cajero-cliente", null); S.impFirma = ""; guardar(K_IMP_T, "");
           cerrarHoja(); if (rs.repetida) toast("Esa venta ya estaba registrada: no se duplicó.", "ok");
           pintar();
           /* REGLA (Piero 28-nov): después de cobrar NO se abre otra pantalla (recibo / reimprimir / cerrar). El ticket sale solo

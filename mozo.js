@@ -141,7 +141,7 @@
      Se incluyen las secciones de mesa, las de delivery/llevar y la TIENDA (productos que no pasan por cocina: también se venden en mesa).
      Qué se puede pedir depende de dónde: mesa, para llevar o delivery (permitido()). */
   var SEC_ES = { promociones: "Promociones", antipasti: "Entradas", italia: "Productos de Italia", pizze: "Pizzas", pasta: "Pastas", lasagne: "Lasañas",
-    parrillas: "Parrillas", dolci: "Postres", caffetteria: "Cafetería", caffe: "Bebidas", aperitivi: "Aperitivos", vini: "Vinos", tienda: "Tienda · para llevar a casa" };
+    parrillas: "Parrillas", dolci: "Postres", caffetteria: "Cafetería", caffe: "Bebidas", aperitivi: "Aperitivos", vini: "Vinos", tienda: "Tienda" };
   var TAM_ES = { personale: "Personal", media: "Mediana", famiglia: "Familiar" };
   function tamEs(t) { return TAM_ES[String(t || "").toLowerCase()] || t || ""; }
   function nombreEs(it) {
