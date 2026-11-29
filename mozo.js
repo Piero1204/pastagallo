@@ -2229,8 +2229,7 @@
     if (!x.pagado) acc.appendChild(btn("💳 Cobrar " + soles(x.aCobrar), "btn azul peq", function () { cobrarExt(x); }));
     if (x.canal !== "delivery" && x.estado !== "Entregado") acc.appendChild(btn("✓ Se lo llevó", "btn peq", function () { entregarExtUI(x); }));
     if (x.canal === "delivery") { var a = h("a", "btn peq", "🗺 Ruta"); a.href = mapsUrl(x); a.target = "_blank"; a.rel = "noopener"; acc.appendChild(a); }
-    if (x.tel && esLocalRol()) { var wa = botonWa(x.tel, x.nombre, x.n); if (wa) acc.appendChild(wa); }   // panel local: WhatsApp en lugar de llamar
-    else if (x.tel) { var t = h("a", "btn peq", "📞 Llamar"); t.href = "tel:" + x.tel; acc.appendChild(t); }
+    if (x.tel && esLocalRol()) { var wa = botonWa(x.tel, x.nombre, x.n); if (wa) acc.appendChild(wa); }   // R35: contactar al cliente solo desde el panel local (el mozo no tiene botones)
     d.appendChild(acc);
     return d;
   }
@@ -2238,7 +2237,7 @@
   function cel9(t) { var d = String(t || "").replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, ""); return /^9\d{8}$/.test(d) ? d : ""; }
   function botonWa(tel, nombre, n, cls) {
     var c = cel9(tel); if (!c) return null;
-    var a = h("a", cls || "btn peq", "💬 " + c.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3"));
+    var a = h("a", (cls || "btn peq") + " wa", "WhatsApp");
     a.href = "https://wa.me/51" + c + "?text=" + encodeURIComponent("Hola " + String(nombre || "").trim().split(/\s+/)[0] + ", te escribimos de Pasta Gallo por tu pedido #" + n + ".");
     a.target = "_blank"; a.rel = "noopener"; a.title = "Escribirle por WhatsApp";
     return a;

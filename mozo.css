@@ -449,3 +449,4 @@ html.tienda .av.otro{background:#6f7d45}
 .btn.impresa{background:#eef7f0;border-color:var(--verde);color:var(--verde)}
 .pasos{font-size:13px;font-weight:800;color:var(--gris);text-transform:uppercase;letter-spacing:.03em;text-align:center}
 .barra-ped .btn.imprimir{height:54px;font-size:17px;flex:1.4}
+.btn.wa{background:#25a244;border-color:#25a244;color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
