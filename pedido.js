@@ -544,7 +544,7 @@
       if (it.t.length > 1) {
         var tpr = tarjeta(t("presentacion"));
         tpr.appendChild(segmentos("tam", it.t.map(function (x) { return { valor: x[0], texto: presTxt(x[0]), extra: soles(x[1]), marcado: x[0] === sel.tam }; }),
-          function (v) { var kAnt = (kgDe(sel.tam) || 1) * sel.cant; sel.tam = v[0]; sel.cant = Math.max(1, Math.min(200, Math.round(kAnt / (kgDe(sel.tam) || 1)))); pintarCant(); pintar(); }));   // se mantiene el peso al cambiar de presentación
+          function (v) { sel.tam = v[0]; pintarCant(); pintar(); }));   // solo paquetes: al cambiar de presentación se mantiene la cantidad
         c.appendChild(tpr);
       }
       var tc = tarjeta(t("cantidad")), qOut = h("output"), kgIn = h("input", "campo campo--kg"), qInfo = h("p", "pres-info");
@@ -554,7 +554,7 @@
       qm.setAttribute("aria-label", t("quitarUno")); qp.setAttribute("aria-label", t("agregarUno"));
       stq.appendChild(qm); stq.appendChild(qOut); stq.appendChild(qp);
       var lk = h("label", "kg-l"); lk.appendChild(kgIn); lk.appendChild(h("span", null, "kg"));
-      fq.appendChild(stq); fq.appendChild(h("span", "cant-o", t("o"))); fq.appendChild(lk);
+      fq.appendChild(stq);   // en la carta solo paquetes (los kilos son solo del panel local; pedido de Piero 29-nov)
       kgIn.addEventListener("change", function () {
         var v = parseFloat(String(kgIn.value).replace(",", ".").replace(/[^\d.]/g, "")), k = kgDe(sel.tam) || 1;
         if (v > 0) { sel.cant = Math.max(1, Math.min(200, Math.round(v / k))); } pintarCant(); pintar();
@@ -564,7 +564,6 @@
       var pintarCant = function () {
         var k = kgDe(sel.tam) || 0;
         qOut.textContent = String(sel.cant);
-        if (document.activeElement !== kgIn) kgIn.value = fmtKg(sel.cant * k);
         qInfo.textContent = sel.cant + " × " + presTxt(sel.tam) + " = " + fmtKg(sel.cant * k) + " kg";
       };
       pintarCant();
