@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:46:04-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:47:29-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3384,7 +3384,7 @@ window.CARTA = {
          1
         ]
        ],
-       "foto": "https://images.unsplash.com/photo-1782179186180-357225891bb0?w=700&q=70&auto=format&fit=crop",
+       "foto": "fotos/caffe-ghiaccio-1796251644054.jpg",
        "canal": "local",
        "n_en": "Ice",
        "g_en": "ice",
@@ -3999,5 +3999,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:46:04-05:00"
+ "publicado": "2026-12-02T17:47:29-05:00"
 };
