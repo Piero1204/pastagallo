@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:41:29-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:42:43-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -11,7 +11,7 @@ window.CARTA = {
   "instagram": "pasta_gallo_",
   "tiktok": "pastagallotrattoria",
   "facebookUrl": "https://www.facebook.com/pizzeriapastagallo",
-  "horarioTexto": "Martes a domingo · 18:00 – 23:00",
+  "horarioTexto": "Martes a Domingo · 18:00 – 23:00",
   "cerradoTexto": "",
   "sitioUrl": "https://pastagallo.pages.dev",
   "horarioTexto_en": "Tuesday to Sunday · 6:00 pm – 11:00 pm",
@@ -3884,5 +3884,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T16:41:29-05:00"
+ "publicado": "2026-12-02T16:42:43-05:00"
 };
