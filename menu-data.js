@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:05:40-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:06:00-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1667,6 +1667,7 @@ window.CARTA = {
        "g": "Wafer con crema de leche y chocolate",
        "d": "Inspirados en el clásico helado italiano: capas de barquillo crujiente rellenas de crema de leche con trocitos de chocolate extra amargo. Elaborados sin grasas hidrogenadas.",
        "p": 17.9,
+       "agotado": true,
        "al": [
         "gluten",
         "lacteos",
@@ -4013,5 +4014,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T18:05:40-05:00"
+ "publicado": "2026-12-02T18:06:00-05:00"
 };
