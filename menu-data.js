@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:48:40-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:49:39-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3168,8 +3168,7 @@ window.CARTA = {
      "items": [
       {
        "id": "caffe-limonata",
-       "n": "Limonata",
-       "g": "limonada",
+       "n": "Limonada",
        "d": "Fresca y cítrica. Helada, a temperatura ambiente o frozen.",
        "t": [
         [
@@ -3999,5 +3998,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:48:40-05:00"
+ "publicado": "2026-12-02T17:49:39-05:00"
 };
