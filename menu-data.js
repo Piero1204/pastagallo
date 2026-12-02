@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:44:32-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:45:13-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3251,7 +3251,8 @@ window.CARTA = {
        "p": 3.5,
        "foto": "https://images.unsplash.com/photo-1775390722213-2830af4dde60?w=700&q=70&auto=format&fit=crop",
        "op": [
-        "temp-bebida"
+        "temp-bebida",
+        "tipoagua"
        ],
        "g_en": "sparkling water",
        "d_en": "Sparkling water, chilled or not."
@@ -3885,5 +3886,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T16:44:32-05:00"
+ "publicado": "2026-12-02T16:45:13-05:00"
 };
