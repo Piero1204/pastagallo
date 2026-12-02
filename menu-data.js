@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:47:54-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:13:21-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3017,6 +3017,17 @@ window.CARTA = {
        "foto": "https://images.unsplash.com/photo-1593675418918-08817c2d8682?w=700&q=70&auto=format&fit=crop",
        "g_en": "red velvet cookie",
        "d_en": "Ruby colour and a soft mix between cocoa and vanilla taste: elegant to the last bite."
+      },
+      {
+       "id": "dolci-cuchareable-de-chocolate",
+       "n": "Cuchareable de Chocolate",
+       "d": "Nuestro nuevo cuchareable de chocolate",
+       "p": 14,
+       "al": [
+        "huevo",
+        "lacteos"
+       ],
+       "n_en": "Chocolate Spoonable Cake"
       }
      ]
     }
@@ -3857,5 +3868,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T16:47:54-05:00"
+ "publicado": "2026-12-02T17:13:21-05:00"
 };
