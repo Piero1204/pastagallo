@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:15:42-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:17:10-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3041,6 +3041,11 @@ window.CARTA = {
        "n": "Tres Leches",
        "d": "Nuestro nuevo cuchareable de tres leches",
        "p": 14,
+       "al": [
+        "huevo",
+        "gluten",
+        "lacteos"
+       ],
        "foto": "fotos/dolci-tres-leches-1796249736905.jpg"
       }
      ]
@@ -3882,5 +3887,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:15:42-05:00"
+ "publicado": "2026-12-02T17:17:10-05:00"
 };
