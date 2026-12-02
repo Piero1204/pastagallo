@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:19:26-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:19:40-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3053,6 +3053,11 @@ window.CARTA = {
        "n": "Red Velvet",
        "d": "Nuestro nuevo cuchareable de red velvet",
        "p": 14,
+       "al": [
+        "huevo",
+        "gluten",
+        "lacteos"
+       ],
        "foto": "fotos/dolci-red-velvet-1796249962373.jpg"
       }
      ]
@@ -3894,5 +3899,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:19:26-05:00"
+ "publicado": "2026-12-02T17:19:40-05:00"
 };
