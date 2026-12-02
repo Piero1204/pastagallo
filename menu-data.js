@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:46:47-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:47:50-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -2992,6 +2992,7 @@ window.CARTA = {
        "g": "torta de chocolate",
        "d": "Una torta esponjosa para los amantes del chocolate.",
        "p": 12,
+       "agotado": true,
        "al": [
         "gluten",
         "huevo",
@@ -3886,5 +3887,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T16:46:47-05:00"
+ "publicado": "2026-12-02T16:47:50-05:00"
 };
