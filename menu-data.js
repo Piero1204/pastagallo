@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:06:00-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:06:10-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1660,24 +1660,6 @@ window.CARTA = {
        "n_en": "Wafer Nocciolato Tre Marie",
        "g_en": "Hazelnut cream wafers",
        "d_en": "From Tre Marie’s «Ancora Uno» line, a historic brand of Milanese pastry tradition: thin, crisp golden wafers filled with a smooth hazelnut cream. The perfect companion for a coffee."
-      },
-      {
-       "id": "italia-wafer-stracciatella-tre-marie",
-       "n": "Wafer Stracciatella Tre Marie",
-       "g": "Wafer con crema de leche y chocolate",
-       "d": "Inspirados en el clásico helado italiano: capas de barquillo crujiente rellenas de crema de leche con trocitos de chocolate extra amargo. Elaborados sin grasas hidrogenadas.",
-       "p": 17.9,
-       "agotado": true,
-       "al": [
-        "gluten",
-        "lacteos",
-        "frutosSecos",
-        "soya"
-       ],
-       "foto": "fotos/italia-wafer-stracciatella-tre-marie-real.jpg",
-       "n_en": "Wafer Stracciatella Tre Marie",
-       "g_en": "Milk cream and chocolate wafers",
-       "d_en": "Inspired by the classic Italian gelato: crisp wafer layers filled with milk cream and pieces of extra dark chocolate. Made without hydrogenated fats."
       },
       {
        "id": "italia-wafer-gianduia-nera-tre-marie",
@@ -4014,5 +3996,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T18:06:00-05:00"
+ "publicado": "2026-12-02T18:06:10-05:00"
 };
