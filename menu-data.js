@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:14:04-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:15:22-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3031,6 +3031,18 @@ window.CARTA = {
        "n_en": "Chocolate Spoonable Cake"
       }
      ]
+    },
+    {
+     "titulo": "Cuchareables",
+     "nota": "",
+     "items": [
+      {
+       "id": "dolci-tres-leches",
+       "n": "Tres Leches",
+       "d": "Nuestro nuevo cuchareable de tres leches",
+       "p": 14
+      }
+     ]
     }
    ],
    "titulo_en": "",
@@ -3869,5 +3881,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:14:04-05:00"
+ "publicado": "2026-12-02T17:15:22-05:00"
 };
