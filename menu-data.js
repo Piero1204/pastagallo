@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:49:39-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:02:46-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3214,6 +3214,8 @@ window.CARTA = {
       {
        "id": "caffe-coca-cola",
        "n": "Coca Cola",
+       "g": "gaseosa",
+       "d": "Bebida gaseosa de sabor clásico e inconfundible, refrescante y perfecta para acompañar tus platos favoritos.",
        "t": [
         [
          "300 ml",
@@ -3235,11 +3237,14 @@ window.CARTA = {
        "foto": "fotos/caffe-coca-cola-1796250906722.jpg",
        "op": [
         "temp-bebida"
-       ]
+       ],
+       "d_en": "A refreshing soft drink with a classic, unmistakable taste, perfect for pairing with your favorite dishes."
       },
       {
        "id": "caffe-inka-cola",
        "n": "Inka Cola",
+       "g": "gaseosa",
+       "d": "Gaseosa de sabor dulce, original e inconfundible, un clásico peruano ideal para acompañar tus platos favoritos.",
        "t": [
         [
          "300 ml",
@@ -3261,11 +3266,14 @@ window.CARTA = {
        "foto": "fotos/caffe-inka-cola-1796251395980.jpg",
        "op": [
         "temp-bebida"
-       ]
+       ],
+       "d_en": "A sweet and distinctive soft drink with a unique flavor, a Peruvian classic perfect for accompanying your favorite meals."
       },
       {
        "id": "caffe-sprite",
        "n": "Sprite",
+       "g": "gaseosa",
+       "d": "Gaseosa de sabor a lima y limón, con un toque cítrico y burbujeante que brinda una agradable sensación de frescura.",
        "t": [
         [
          "300 ml",
@@ -3287,11 +3295,14 @@ window.CARTA = {
        "foto": "fotos/caffe-sprite-1796251558861.jpg",
        "op": [
         "temp-bebida"
-       ]
+       ],
+       "d_en": "A refreshing lemon-lime soft drink with a crisp citrus flavor and sparkling bubbles."
       },
       {
        "id": "caffe-fanta",
        "n": "Fanta",
+       "g": "gaseosa",
+       "d": "Gaseosa de delicioso sabor a naranja, con un equilibrio entre dulzura y frescura que la hace irresistible.",
        "t": [
         [
          "300 ml",
@@ -3313,11 +3324,13 @@ window.CARTA = {
        "foto": "fotos/caffe-fanta-1796251335190.jpg",
        "op": [
         "temp-bebida"
-       ]
+       ],
+       "d_en": "A delicious orange-flavored soft drink with the perfect balance of fruity sweetness and refreshing bubbles."
       },
       {
        "id": "caffe-pepsi",
        "n": "Pepsi",
+       "d": "Gaseosa de sabor a cola, con un toque dulce e intenso, ideal para refrescarte y disfrutar de una deliciosa comida.",
        "t": [
         [
          "300 ml",
@@ -3339,7 +3352,8 @@ window.CARTA = {
        "foto": "fotos/caffe-pepsi-1796251352770.jpg",
        "op": [
         "temp-bebida"
-       ]
+       ],
+       "d_en": "A refreshing cola soft drink with a bold, sweet flavor, perfect for enjoying alongside a delicious meal."
       },
       {
        "id": "caffe-acqua",
@@ -3998,5 +4012,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:49:39-05:00"
+ "publicado": "2026-12-02T18:02:46-05:00"
 };
