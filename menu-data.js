@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:08:20-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:09:52-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3122,7 +3122,7 @@ window.CARTA = {
        "g": "té",
        "d": "Infusión caliente para cerrar la comida con calma.",
        "p": 4,
-       "foto": "https://images.unsplash.com/photo-1595434091143-b375ced5fe5c?w=700&q=70&auto=format&fit=crop",
+       "foto": "fotos/caffe-te-1796252988998.jpg",
        "canal": "local",
        "g_en": "tea",
        "d_en": "A hot infusion to end the meal calmly."
@@ -3996,5 +3996,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T18:08:20-05:00"
+ "publicado": "2026-12-02T18:09:52-05:00"
 };
