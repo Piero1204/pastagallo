@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-11-28T18:29:49-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-01T21:53:57-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -42,7 +42,7 @@ window.CARTA = {
     "23:00"
    ],
    "6": [
-    "12:00",
+    "18:00",
     "23:00"
    ]
   }
@@ -1992,7 +1992,6 @@ window.CARTA = {
       {
        "id": "pizze-ghiottona",
        "n": "Ghiottona",
-       "g": "la golosa",
        "d": "Jamón, chorizo, tocino y aceitunas, para los de buen apetito.",
        "t": [
         [
@@ -2375,6 +2374,7 @@ window.CARTA = {
        ],
        "foto": "https://images.unsplash.com/photo-1581228258201-fe6e5861d1f6?w=700&q=70&auto=format&fit=crop",
        "op": [
+        "termino",
         "picante"
        ],
        "g_en": "spaghetti with huancaína sauce and beef",
@@ -2989,7 +2989,6 @@ window.CARTA = {
        "g": "galleta con chispas de chocolate",
        "d": "Galleta con chispas de chocolate, al famoso estilo de nueva york.",
        "p": 6,
-       "agotado": true,
        "al": [
         "gluten",
         "huevo",
@@ -3005,7 +3004,6 @@ window.CARTA = {
        "g": "galleta de chocolate",
        "d": "Una galleta de chocolate intenso, para el antojo del final.",
        "p": 6,
-       "agotado": true,
        "al": [
         "gluten",
         "huevo",
@@ -3913,5 +3911,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-11-28T18:29:49-05:00"
+ "publicado": "2026-12-01T21:53:57-05:00"
 };
