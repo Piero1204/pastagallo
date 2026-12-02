@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:17:30-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:18:02-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3026,7 +3026,7 @@ window.CARTA = {
      "items": [
       {
        "id": "dolci-cuchareable-de-chocolate",
-       "n": "Torta de Chocolate",
+       "n": "Chocolate",
        "d": "Nuestro nuevo cuchareable de chocolate",
        "p": 14,
        "al": [
@@ -3887,5 +3887,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:17:30-05:00"
+ "publicado": "2026-12-02T17:18:02-05:00"
 };
