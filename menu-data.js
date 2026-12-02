@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:10:55-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:11:25-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3072,7 +3072,7 @@ window.CARTA = {
        "g": "café americano",
        "d": "Café de la casa, para acompañar la sobremesa.",
        "p": 10,
-       "foto": "https://images.unsplash.com/photo-1497515114629-f71d768fd07c?w=700&q=70&auto=format&fit=crop",
+       "foto": "fotos/caffe-caffe-1796253081648.jpg",
        "canal": "local",
        "g_en": "american coffee",
        "d_en": "House coffee, to go with the after-dinner chat."
@@ -3996,5 +3996,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T18:10:55-05:00"
+ "publicado": "2026-12-02T18:11:25-05:00"
 };
