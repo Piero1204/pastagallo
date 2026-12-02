@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:35:11-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:40:44-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3213,37 +3213,6 @@ window.CARTA = {
        "d_en": "The vibrant tropical taste of passion fruit. Iced, at room temperature or frozen."
       },
       {
-       "id": "caffe-bibita-gassata",
-       "n": "Bibita Gassata",
-       "g": "gaseosa",
-       "d": "Inca Kola, Coca-Cola, Fanta o Sprite, helada o sin helar. Elige el tamaño.",
-       "t": [
-        [
-         "Personal",
-         3.5
-        ],
-        [
-         "Mediana",
-         4.5
-        ],
-        [
-         "1 litro",
-         8
-        ],
-        [
-         "1½ litros",
-         15
-        ]
-       ],
-       "foto": "https://images.unsplash.com/photo-1618183507099-4fa269f9b0ee?w=700&q=70&auto=format&fit=crop",
-       "op": [
-        "sabor-gaseosa",
-        "temp-bebida"
-       ],
-       "g_en": "soft drink",
-       "d_en": "Inca Kola, Coca-Cola, Fanta or Sprite, chilled or not. Choose your size."
-      },
-      {
        "id": "caffe-coca-cola",
        "n": "Coca Cola",
        "t": [
@@ -4026,5 +3995,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:35:11-05:00"
+ "publicado": "2026-12-02T17:40:44-05:00"
 };
