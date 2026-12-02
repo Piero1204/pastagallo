@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:47:50-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:47:53-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -2973,36 +2973,6 @@ window.CARTA = {
      "nota": "",
      "items": [
       {
-       "id": "dolci-tiramisu",
-       "n": "Tiramisù",
-       "d": "El postre italiano más célebre: capas de bizcocho, café y suave crema de mascarpone.",
-       "p": 12,
-       "agotado": true,
-       "al": [
-        "gluten",
-        "huevo",
-        "lacteos"
-       ],
-       "foto": "https://images.unsplash.com/photo-1631206753348-db44968fd440?w=700&q=70&auto=format&fit=crop",
-       "d_en": "Italy's most famous dessert: layers of sponge, coffee and smooth mascarpone cream."
-      },
-      {
-       "id": "dolci-torta-al-cioccolato",
-       "n": "Torta al Cioccolato",
-       "g": "torta de chocolate",
-       "d": "Una torta esponjosa para los amantes del chocolate.",
-       "p": 12,
-       "agotado": true,
-       "al": [
-        "gluten",
-        "huevo",
-        "lacteos"
-       ],
-       "foto": "https://images.unsplash.com/photo-1615796701805-2094ac54bbf9?w=700&q=70&auto=format&fit=crop",
-       "g_en": "chocolate cake",
-       "d_en": "A fluffy cake for chocolate lovers."
-      },
-      {
        "id": "dolci-biscotti-con-gocce-di-cioccolato",
        "n": "Classic New York Cookie",
        "g": "galleta con chispas de chocolate",
@@ -3887,5 +3857,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T16:47:50-05:00"
+ "publicado": "2026-12-02T16:47:53-05:00"
 };
