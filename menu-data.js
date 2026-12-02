@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:06:10-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:08:20-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3111,7 +3111,7 @@ window.CARTA = {
        "al": [
         "lacteos"
        ],
-       "foto": "https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?w=700&q=70&auto=format&fit=crop",
+       "foto": "fotos/caffe-cioccolata-calda-1796252897465.jpg",
        "canal": "local",
        "g_en": "hot chocolate",
        "d_en": "Thick, comforting hot chocolate."
@@ -3996,5 +3996,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T18:06:10-05:00"
+ "publicado": "2026-12-02T18:08:20-05:00"
 };
