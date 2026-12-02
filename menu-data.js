@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:19:55-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:34:13-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3244,6 +3244,131 @@ window.CARTA = {
        "d_en": "Inca Kola, Coca-Cola, Fanta or Sprite, chilled or not. Choose your size."
       },
       {
+       "id": "caffe-coca-cola",
+       "n": "Coca Cola",
+       "t": [
+        [
+         "300 ml",
+         3.5
+        ],
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1 Litro",
+         8
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "op": [
+        "temp-bebida"
+       ]
+      },
+      {
+       "id": "caffe-inka-cola",
+       "n": "Inka Cola",
+       "t": [
+        [
+         "300 ml",
+         3.5
+        ],
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1 Litro",
+         8
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "op": [
+        "temp-bebida"
+       ]
+      },
+      {
+       "id": "caffe-sprite",
+       "n": "Sprite",
+       "t": [
+        [
+         "300 ml",
+         3.5
+        ],
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1 Litro",
+         8
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "op": [
+        "temp-bebida"
+       ]
+      },
+      {
+       "id": "caffe-fanta",
+       "n": "Fanta",
+       "t": [
+        [
+         "300 ml",
+         3.5
+        ],
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1 Litro",
+         8
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "op": [
+        "temp-bebida"
+       ]
+      },
+      {
+       "id": "caffe-pepsi",
+       "n": "Pepsi",
+       "t": [
+        [
+         "300 ml",
+         3.5
+        ],
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1 Litro",
+         8
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "op": [
+        "temp-bebida"
+       ]
+      },
+      {
        "id": "caffe-acqua",
        "n": "Acqua",
        "g": "agua sin gas",
@@ -3900,5 +4025,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:19:55-05:00"
+ "publicado": "2026-12-02T17:34:13-05:00"
 };
