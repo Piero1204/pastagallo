@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-01T21:53:57-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T16:41:29-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -101,7 +101,7 @@ window.CARTA = {
      "h": [
       [
        "10:00",
-       "23:30"
+       "00:00"
       ]
      ]
     },
@@ -141,15 +141,15 @@ window.CARTA = {
      "h": [
       [
        "10:00",
-       "23:30"
+       "00:00"
       ]
      ]
     },
     "caffe": {
      "h": [
       [
-       "18:00",
-       "23:00"
+       "10:00",
+       "00:00"
       ]
      ]
     },
@@ -165,7 +165,7 @@ window.CARTA = {
      "h": [
       [
        "10:00",
-       "23:30"
+       "00:00"
       ]
      ]
     },
@@ -181,7 +181,7 @@ window.CARTA = {
      "h": [
       [
        "18:00",
-       "23:00"
+       "00:00"
       ]
      ]
     },
@@ -190,7 +190,7 @@ window.CARTA = {
       "h": [
        [
         "10:00",
-        "23:30"
+        "00:00"
        ]
       ],
       "d": [
@@ -205,7 +205,7 @@ window.CARTA = {
       "h": [
        [
         "16:00",
-        "23:30"
+        "00:00"
        ]
       ],
       "d": [
@@ -975,6 +975,24 @@ window.CARTA = {
      "n": "Gianduia Nera",
      "n_en": "Dark gianduja",
      "p": 15
+    }
+   ]
+  },
+  "tipoagua": {
+   "n": "Marca",
+   "n_en": "Brand",
+   "tipo": "una",
+   "req": true,
+   "ops": [
+    {
+     "n": "San Luis",
+     "n_en": "",
+     "p": 1
+    },
+    {
+     "n": "San Carlos",
+     "n_en": "",
+     "p": 0
     }
    ]
   },
@@ -3625,12 +3643,7 @@ window.CARTA = {
        "n": "Ravioles de carne",
        "g": "ravioles de carne",
        "d": "Ravioles frescos rellenos de carne, los mismos que servimos en el restaurante. Listos para cocinar en casa en pocos minutos.",
-       "t": [
-        [
-         "1/2 kg",
-         19
-        ]
-       ],
+       "p": 19,
        "foto": "fotos/tienda-ravioles-carne.jpg",
        "n_en": "Ravioli di Carne",
        "g_en": "beef ravioli",
@@ -3641,12 +3654,7 @@ window.CARTA = {
        "n": "Ravioles de queso",
        "g": "ravioles de queso ricotta",
        "d": "Ravioles frescos rellenos de ricotta, suaves y cremosos, hechos en nuestra fábrica. Listos para cocinar en casa en pocos minutos.",
-       "t": [
-        [
-         "1/2 kg",
-         19
-        ]
-       ],
+       "p": 19,
        "foto": "fotos/tienda-ravioles-queso.jpg",
        "n_en": "Ravioli di Ricotta",
        "g_en": "ricotta cheese ravioli",
@@ -3656,12 +3664,7 @@ window.CARTA = {
        "id": "tienda-fettuccini",
        "n": "Fettuccine",
        "d": "Cintas largas y planas de pasta fresca, hechas cada día en nuestra fábrica. Ideales para las salsas cremosas.",
-       "t": [
-        [
-         "1/2 kg",
-         10
-        ]
-       ],
+       "p": 10,
        "foto": "fotos/tienda-fettuccini.jpg",
        "n_en": "Fettuccine",
        "d_en": "Fresh fettuccine, made daily."
@@ -3671,12 +3674,7 @@ window.CARTA = {
        "n": "Fettuccine verde",
        "g": "fettuccine verde",
        "d": "Cintas de pasta fresca verde, hechas con espinaca en nuestra fábrica. Ideales para las salsas cremosas.",
-       "t": [
-        [
-         "1/2 kg",
-         10
-        ]
-       ],
+       "p": 10,
        "foto": "fotos/tienda-fettuccini-verde.jpg",
        "n_en": "Fettuccine Verdi",
        "g_en": "green fettuccine",
@@ -3686,12 +3684,7 @@ window.CARTA = {
        "id": "tienda-spaghetti",
        "n": "Espagueti",
        "d": "El clásico entre los clásicos, en pasta fresca hecha cada día en nuestra fábrica.",
-       "t": [
-        [
-         "1/2 kg",
-         10
-        ]
-       ],
+       "p": 10,
        "foto": "fotos/tienda-spaghetti.jpg",
        "n_en": "Spaghetti",
        "d_en": "Fresh spaghetti, made daily."
@@ -3700,12 +3693,7 @@ window.CARTA = {
        "id": "tienda-tortellini",
        "n": "Tortellini",
        "d": "Pequeños anillos de pasta fresca rellenos de carne, tradición de Emilia-Romaña. Listos para cocinar en casa.",
-       "t": [
-        [
-         "1/2 kg",
-         19
-        ]
-       ],
+       "p": 19,
        "foto": "fotos/tienda-tortellini.jpg",
        "n_en": "Tortellini",
        "d_en": "Fresh tortellini, ready to cook at home."
@@ -3714,12 +3702,7 @@ window.CARTA = {
        "id": "tienda-masa-lasagna",
        "n": "Masa de lasaña",
        "d": "Láminas de pasta fresca para armar en casa tu propia lasagna, como la preparamos nosotros.",
-       "t": [
-        [
-         "1/2 kg",
-         10
-        ]
-       ],
+       "p": 10,
        "foto": "fotos/tienda-masa-lasagna.jpg",
        "n_en": "Lasagna sheets",
        "d_en": "Fresh pasta sheets to build your own lasagna."
@@ -3755,12 +3738,7 @@ window.CARTA = {
        "n": "Lasaña de espinaca",
        "g": "lasagna de espinaca",
        "d": "Capas de pasta y espinaca, lista para calentar y gratinar en el horno de casa.",
-       "t": [
-        [
-         "1 kg",
-         40
-        ]
-       ],
+       "p": 40,
        "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Food_%E8%8F%A0%E8%8F%9C%26%E7%91%9E%E5%8F%AF%E9%81%94%E8%B5%B7%E5%8F%B8%E5%8D%83%E5%B1%A4%E9%BA%B5%2C_Spinach_%26_Ricotta_Lasagna%2C_LONGTABLE%2C_%E5%8F%B0%E5%8C%97_%2815708119113%29.jpg/960px-Food_%E8%8F%A0%E8%8F%9C%26%E7%91%9E%E5%8F%AF%E9%81%94%E8%B5%B7%E5%8F%B8%E5%8D%83%E5%B1%A4%E9%BA%B5%2C_Spinach_%26_Ricotta_Lasagna%2C_LONGTABLE%2C_%E5%8F%B0%E5%8C%97_%2815708119113%29.jpg",
        "n_en": "Lasagna di Spinaci",
        "g_en": "spinach lasagna",
@@ -3771,12 +3749,7 @@ window.CARTA = {
        "n": "Lasaña de champiñones",
        "g": "lasagna de champiñones",
        "d": "Capas de pasta con champiñones, delicada y sabrosa, lista para calentar y gratinar en casa.",
-       "t": [
-        [
-         "1 kg",
-         44
-        ]
-       ],
+       "p": 44,
        "foto": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Lasagne_ai_funghi.jpg/960px-Lasagne_ai_funghi.jpg",
        "n_en": "Lasagna ai Funghi",
        "g_en": "mushroom lasagna",
@@ -3911,5 +3884,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-01T21:53:57-05:00"
+ "publicado": "2026-12-02T16:41:29-05:00"
 };
