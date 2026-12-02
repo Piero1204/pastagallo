@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:34:13-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T17:35:11-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3264,6 +3264,7 @@ window.CARTA = {
          15
         ]
        ],
+       "foto": "fotos/caffe-coca-cola-1796250906722.jpg",
        "op": [
         "temp-bebida"
        ]
@@ -4025,5 +4026,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T17:34:13-05:00"
+ "publicado": "2026-12-02T17:35:11-05:00"
 };
