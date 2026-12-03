@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:13:52-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:14:06-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3224,7 +3224,6 @@ window.CARTA = {
       {
        "id": "caffe-inka-cola",
        "n": "Inka Cola",
-       "g": "gaseosa",
        "d": "Gaseosa de sabor dulce, original e inconfundible, un clásico peruano ideal para acompañar tus platos favoritos.",
        "t": [
         [
@@ -3994,5 +3993,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:13:52-05:00"
+ "publicado": "2026-12-02T20:14:06-05:00"
 };
