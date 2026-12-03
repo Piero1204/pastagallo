@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T18:11:25-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:04:06-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3174,7 +3174,6 @@ window.CARTA = {
       {
        "id": "caffe-maracuya",
        "n": "Maracuyá",
-       "g": "refresco de maracuyá",
        "d": "El sabor tropical y vibrante del maracuyá. Helada, a temperatura ambiente o frozen.",
        "t": [
         [
@@ -3996,5 +3995,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T18:11:25-05:00"
+ "publicado": "2026-12-02T20:04:06-05:00"
 };
