@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:37:32-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:37:48-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -2424,6 +2424,7 @@ window.CARTA = {
        "d": "Cintas largas y planas de pasta verde, hechas con espinaca, ideales para las salsas cremosas.",
        "p": 30,
        "salsa": true,
+       "agotado": true,
        "al": [
         "gluten",
         "huevo"
@@ -3988,5 +3989,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:37:32-05:00"
+ "publicado": "2026-12-02T20:37:48-05:00"
 };
