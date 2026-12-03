@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:33:45-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:37:32-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -2325,7 +2325,7 @@ window.CARTA = {
       {
        "id": "pasta-tris-di-pasta",
        "n": "Tris di Pasta",
-       "g": "tres pastas en un plato",
+       "g": "trío de pastas",
        "d": "Un plato largo que reúne nuestros clásicos: fettuccine, lasagna de carne y raviolini di carne.",
        "p": 34,
        "salsa": true,
@@ -3988,5 +3988,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:33:45-05:00"
+ "publicado": "2026-12-02T20:37:32-05:00"
 };
