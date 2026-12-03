@@ -144,8 +144,15 @@
     parrillas: "Parrillas", dolci: "Postres", caffetteria: "Cafetería", caffe: "Bebidas", aperitivi: "Aperitivos", vini: "Vinos", tienda: "Tienda" };
   var TAM_ES = { personale: "Personal", media: "Mediana", famiglia: "Familiar" };
   function tamEs(t) { return TAM_ES[String(t || "").toLowerCase()] || t || ""; }
+  /* nombres internos en español para el personal (columna nombre_interno; servidor v79: mz 'nombres'). Se guardan en el equipo. */
+  var K_NI = "pg-mozo-ni", NI = leer(K_NI, {}) || {};
+  function cargarNombres() {
+    if (!S.t) return;
+    api({ mz: "nombres", t: S.t }).then(function (r) { if (r && r.ok && r.ni && typeof r.ni === "object") { var cambio = JSON.stringify(r.ni) !== JSON.stringify(NI); NI = r.ni; guardar(K_NI, NI); if (cambio && S.vista === "carta") pintar(); } }).catch(function () {});
+  }
   function nombreEs(it) {
     if (!it) return "";
+    if (it.id && NI[it.id]) return NI[it.id];
     var g = String(it.g || "").trim(), sid = it._sec && it._sec.id;
     if (g && ["antipasti", "pasta", "lasagne", "dolci", "caffetteria", "caffe"].indexOf(sid) >= 0 && !/^\d|^(con|para|al estilo)\b| en un plato/i.test(g)) return g.charAt(0).toUpperCase() + g.slice(1);
     return it.n;
@@ -511,6 +518,14 @@
       toast("✓ Mesa " + mesa + " confirmada: sus pedidos pasan a cocina", "ok"); S.v = ""; sondear(); return true;
     }).catch(function () { if (b) { b.disabled = false; b.textContent = "✓ Hay gente en la mesa"; } toast("Sin conexión: no se aprobó.", "mal"); return false; });
   }
+  function qrPedido(x, op, b, fila) {
+    if (b.disabled) return;
+    fila.querySelectorAll("button").forEach(function (y) { y.disabled = true; }); b.textContent = "Guardando…";
+    api({ mz: "qrpedido", t: S.t, id: x.id, op: op }).then(function (r) {
+      if (!r || !r.ok) { toast((r && r.error) || "No se pudo.", "mal"); fila.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); b.textContent = op === "aprobar" ? "✓ Aprobar" : "✗ Rechazar"; return; }
+      toast(op === "aprobar" ? "✓ Pedido #" + x.n + " aprobado: va a cocina" : "Pedido #" + x.n + " rechazado", "ok"); S.v = ""; sondear(); if (S.vista === "carta") cargarCuenta();
+    }).catch(function () { toast("Sin conexión: no se guardó.", "mal"); fila.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); b.textContent = op === "aprobar" ? "✓ Aprobar" : "✗ Rechazar"; });
+  }
   /* bloque del QR dentro de la mesa: código de 4 dígitos y, si hace falta, «✓ Hay gente en la mesa» */
   function bloqueQr(m) {
     if (!m || !m.qr) return null;
@@ -521,6 +536,12 @@
       w.appendChild(h("span", "qr-mz__txt", n ? "⏳ " + n + (n === 1 ? " pedido del QR por aprobar" : " pedidos del QR por aprobar") + " (#" + q.porAprobar.join(", #") + ")" : "⏳ La abrió un celular: confirma que hay gente"));
       var b = btn("✓ Hay gente en la mesa", "btn ok qr-mz__b", function () { qrAprobar(m.mesa, b); });
       w.appendChild(b);
+      (q.porAprobarIds || []).forEach(function (x) {   // cada pedido del QR: aprobar o rechazar (servidor v79: mz 'qrpedido')
+        var f = h("div", "qr-mz__ped"); f.appendChild(h("b", null, "#" + x.n));
+        var ba = btn("✓ Aprobar", "btn peq ok", function () { qrPedido(x, "aprobar", ba, f); }), br = btn("✗ Rechazar", "btn peq", function () {
+          if (!confirm("¿Rechazar el pedido #" + x.n + " del QR? No va a cocina ni a la cuenta.")) return; qrPedido(x, "rechazar", br, f); });
+        f.appendChild(ba); f.appendChild(br); w.appendChild(f);
+      });
     }
     return w;
   }
@@ -578,7 +599,7 @@
     app.textContent = "";
     if (fotos === false) document.body.classList.add("sinfotos");
     mantenerPantalla();
-    pintar(); sondear();
+    pintar(); sondear(); cargarNombres();
   }
   var modalPedido = false;
   function pintar() {

@@ -456,3 +456,4 @@ html.tienda .av.otro{background:#6f7d45}
 .qr-mz__txt{flex:1 1 100%;font-size:13.5px;font-weight:700;color:#8a5a00}
 .qr-mz__b{flex:1 1 100%;min-height:52px;font-size:17px}
 .mesa .qrp{background:#c98a12;color:#fff}
+.qr-mz__ped{flex:1 1 100%;display:flex;align-items:center;gap:6px}.qr-mz__ped b{min-width:44px}
