@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:21:22-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:21:34-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3193,34 +3193,6 @@ window.CARTA = {
        "d_en": "The vibrant tropical taste of passion fruit. Iced, at room temperature or frozen."
       },
       {
-       "id": "caffe-fanta",
-       "n": "Fanta",
-       "d": "Gaseosa de delicioso sabor a naranja, con un equilibrio entre dulzura y frescura que la hace irresistible.",
-       "t": [
-        [
-         "300 ml",
-         3.5
-        ],
-        [
-         "600 ml",
-         4.5
-        ],
-        [
-         "1 Litro",
-         8
-        ],
-        [
-         "1½ Litro",
-         15
-        ]
-       ],
-       "foto": "fotos/caffe-fanta-1796251335190.jpg",
-       "op": [
-        "temp-bebida"
-       ],
-       "d_en": "A delicious orange-flavored soft drink with the perfect balance of fruity sweetness and refreshing bubbles."
-      },
-      {
        "id": "caffe-pepsi",
        "n": "Pepsi",
        "d": "Gaseosa de sabor a cola, con un toque dulce e intenso, ideal para refrescarte y disfrutar de una deliciosa comida.",
@@ -3401,6 +3373,34 @@ window.CARTA = {
         "temp-bebida"
        ],
        "d_en": "A refreshing lemon-lime soft drink with a crisp citrus flavor and sparkling bubbles."
+      },
+      {
+       "id": "caffe-fanta",
+       "n": "Fanta",
+       "d": "Gaseosa de delicioso sabor a naranja, con un equilibrio entre dulzura y frescura que la hace irresistible.",
+       "t": [
+        [
+         "300 ml",
+         3.5
+        ],
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1 Litro",
+         8
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "foto": "fotos/caffe-fanta-1796251335190.jpg",
+       "op": [
+        "temp-bebida"
+       ],
+       "d_en": "A delicious orange-flavored soft drink with the perfect balance of fruity sweetness and refreshing bubbles."
       }
      ]
     }
@@ -4011,5 +4011,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:21:22-05:00"
+ "publicado": "2026-12-03T17:21:34-05:00"
 };
