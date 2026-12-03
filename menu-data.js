@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:38:32-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:38:55-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1306,9 +1306,9 @@ window.CARTA = {
        "d": "Una mesa completa para el fin de semana: nuestro Tris di Pasta, una pizza personal, pan al ajo para todos, Pepsi y galletas italianas Tre Marie para el final.",
        "p": 99,
        "al": [
-        "gluten",
-        "soya",
         "huevo",
+        "soya",
+        "gluten",
         "frutosSecos",
         "lacteos"
        ],
@@ -3989,5 +3989,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:38:32-05:00"
+ "publicado": "2026-12-02T20:38:55-05:00"
 };
