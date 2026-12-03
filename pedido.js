@@ -618,7 +618,7 @@
     }
     (it.op || []).forEach(function (gid) { if (GRUPOS[gid]) c.appendChild(bloqueGrupo(gid)); });
 
-    if (MODO === "mesa") {   // pedir algo para llevar desde la mesa (ej.: una lasagna para casa, lista al irse)
+    if (MODO === "mesa" && it.canal !== "local") {   // pedir algo para llevar desde la mesa (no en lo que es solo para el local) (ej.: una lasagna para casa, lista al irse)
       sel.llevar = !!(sec && sec.id === "tienda");
       c.appendChild(toggleLlevar(sel.llevar, function (v) { sel.llevar = v; }));
     }
@@ -763,6 +763,37 @@
     QR.bloqueoHoja = true;
     abrirHoja(c, t("mesa") + MESA, "hoja--qr");
     setTimeout(function () { try { inp.focus(); } catch (e) {} }, 200);
+  }
+
+  /* ---------- reseña: una vez por visita (al pedir la cuenta). Se guardan todas las notas y comentarios, sin filtrar;
+     el enlace de Google y «copiar comentario» se ofrecen a todos, sin publicar nada por el cliente. ---------- */
+  function resenaVisita(cont) {
+    var clave = "pg-resena-" + (MESA || "web") + "-" + new Date().toISOString().slice(0, 10) + "-" + (QR.sesion || "");
+    try { if (localStorage.getItem(clave)) return; } catch (e) {}
+    var en = I.lang === "en", w = h("div", "resena-v"), nota = 0, estrellas = h("div", "resena-v__e"), txt = h("textarea", "campo"), err = h("p", "hoja__err");
+    w.appendChild(h("h3", "hoja__sub", en ? "How was everything?" : "¿Qué tal estuvo todo?"));
+    for (var i = 1; i <= 5; i++) (function (n) {
+      var b = boton("★", "resena-v__s", function () { nota = n; Array.prototype.forEach.call(estrellas.children, function (x, k) { x.classList.toggle("on", k < n); }); });
+      b.setAttribute("aria-label", n + (en ? " stars" : " estrellas")); estrellas.appendChild(b);
+    })(i);
+    txt.maxLength = 500; txt.rows = 3; txt.placeholder = en ? "Tell us (optional)" : "Cuéntanos (opcional)";
+    var env = boton(en ? "Send" : "Enviar", "btn-ped", function () {
+      if (!nota) { err.textContent = en ? "Choose from 1 to 5 stars." : "Elige de 1 a 5 estrellas."; return; }
+      env.disabled = true; err.textContent = "";
+      fetch(CFG.api, { method: "POST", body: JSON.stringify({ ext: "resena", mesa: MESA || "", sesion: QR.sesion || "", estrellas: nota, comentario: txt.value.trim() }) })
+        .then(function (r) { return r.json(); }).catch(function () { return null; }).then(function () {
+          try { localStorage.setItem(clave, "1"); } catch (e) {}
+          w.textContent = "";
+          w.appendChild(h("p", null, en ? "Thank you! ♥" : "¡Gracias! ♥"));
+          var url = C.ext && C.ext.comercio && C.ext.comercio.resena;
+          if (url && /^https:\/\//i.test(url)) {
+            var a = h("a", "btn-ped btn-ped--linea", en ? "⭐ Also review us on Google" : "⭐ Déjala también en Google"); a.href = url; a.target = "_blank"; a.rel = "noopener"; w.appendChild(a);
+            if (txt.value.trim()) w.appendChild(boton(en ? "Copy my comment" : "Copiar mi comentario", "btn-ped btn-ped--linea", function () { try { navigator.clipboard.writeText(txt.value.trim()); aviso(en ? "Copied" : "Copiado"); } catch (e) {} }));
+          }
+        });
+    });
+    w.appendChild(estrellas); w.appendChild(txt); w.appendChild(err); w.appendChild(env);
+    cont.appendChild(w);
   }
 
   /* ---------- aviso flotante ---------- */
@@ -1590,7 +1621,6 @@
     c.appendChild(h("p", "hoja__ayuda", t("codigoPedido") + form.ref));
     var a = h("a", "link-wa", t("noAbrio")); a.href = url; a.target = "_blank"; a.rel = "noopener";
     c.appendChild(a);
-    if (window.PG_COMERCIO) PG_COMERCIO.resena(c, h);   // comercio: botón de reseña (solo si hay enlace)
     c.appendChild(boton(t("volver"), "btn-ped btn-ped--linea", cerrarHoja));
     recordarCliente();
     guardarJson(CLAVE_ULTIMO, { t: Date.now(), c: carrito });
@@ -1631,7 +1661,6 @@
         c.appendChild(h("p", "hoja__ayuda", t("codigoPedido") + form.ref));
         var a = h("a", "btn-ped btn-ped--wa", t("abrirWa")); a.href = url; a.target = "_blank"; a.rel = "noopener";
         c.appendChild(a);
-        if (window.PG_COMERCIO) PG_COMERCIO.resena(c, h);   // comercio: botón de reseña (solo si hay enlace)
         c.appendChild(boton(t("volver"), "btn-ped btn-ped--linea", cerrarHoja));
         recordarCliente();
         guardarJson(CLAVE_ULTIMO, { t: Date.now(), c: carrito });
@@ -1694,7 +1723,6 @@
     c.appendChild(h("p", null, t("barraPrep", { num: r && r.numero != null ? r.numero : "" })));
     c.appendChild(h("p", null, t(digital ? "barraCajaDig" : "barraCaja")));
     if (r && r.sinCaptura) c.appendChild(h("p", "hoja__ayuda", t("capturaWa")));
-    if (window.PG_COMERCIO) PG_COMERCIO.resena(c, h);
     c.appendChild(boton(t("volver"), "btn-ped btn-ped--linea", cerrarHoja));
     marcarPedido(); carrito = []; guardar(); pintarBarra();
     form.ref = ""; form.pago = ""; form.captura = ""; form.capturaSubida = false; form.mayorEdad = false;
@@ -1733,7 +1761,6 @@
       c.appendChild(h("p", null, QR.porAprobar ? (I.lang === "en" ? "Your waiter will confirm the table in a moment and then it goes to the kitchen." : "Tu mozo confirmará la mesa en un momento y recién ahí pasa a cocina.") : t("mozoConfirma") + soles(totalServidor)));
       c.appendChild(listaEnviada(carrito));
       c.appendChild(boton(t("verCuenta"), "btn-ped btn-ped--linea", abrirCuenta));
-      if (window.PG_COMERCIO) PG_COMERCIO.resena(c, h);   // comercio: botón de reseña (solo si hay enlace)
       c.appendChild(boton(t("volver"), "btn-ped", cerrarHoja));
     } else {
       var url = mensajeWhatsapp(numero, totalServidor, detalle);
@@ -1743,7 +1770,6 @@
       var a = h("a", "btn-ped btn-ped--wa", t("enviarWa")); a.href = url; a.target = "_blank"; a.rel = "noopener";
       c.appendChild(a);
       c.appendChild(h("p", "hoja__ayuda", t("respondemos", { d: form.canal === "delivery" ? t("conDelivery") : "" })));
-      if (window.PG_COMERCIO) PG_COMERCIO.resena(c, h);   // comercio: botón de reseña (solo si hay enlace)
     }
     marcarPedido(); carrito = []; guardar(); pintarBarra();
     abrirHoja(c, MODO === "mesa" ? t("mesa") + MESA : t("tuPedido"));
@@ -1858,7 +1884,7 @@
         ok.appendChild(h("h3", null, t("cuentaPedida")));
         ok.appendChild(h("p", null, sel.comp ? t("cuentaPedidaComp") : t("cuentaPedidaTxt")));
         if (div.length > 1) ok.appendChild(h("p", null, t("divNota") + " " + div.map(function (x, i) { return t("persona", { n: i + 1 }) + ": " + soles(x); }).join(" · ")));
-        if (window.PG_COMERCIO) PG_COMERCIO.resena(ok, h);   // comercio: botón de reseña (solo si hay enlace)
+        resenaVisita(ok);   // reseña: una sola vez por visita, al pedir la cuenta
         ok.appendChild(boton(t("volver"), "btn-ped", cerrarHoja));
         abrirHoja(ok, t("mesa") + MESA);
       });
