@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:19:48-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:20:20-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3359,11 +3359,19 @@ window.CARTA = {
        "n": "Acqua Frizzante",
        "g": "agua con gas",
        "d": "Agua con gas, helada o sin helar.",
-       "p": 3.5,
+       "t": [
+        [
+         "San Carlos",
+         3.5
+        ],
+        [
+         "San Luis",
+         4.5
+        ]
+       ],
        "foto": "fotos/caffe-acqua-frizzante-1796248002573.jpg",
        "op": [
-        "temp-bebida",
-        "tipoagua"
+        "temp-bebida"
        ],
        "g_en": "sparkling water",
        "d_en": "Sparkling water, chilled or not."
@@ -3997,5 +4005,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:19:48-05:00"
+ "publicado": "2026-12-03T17:20:20-05:00"
 };
