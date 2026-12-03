@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:21:05-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:21:22-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3193,34 +3193,6 @@ window.CARTA = {
        "d_en": "The vibrant tropical taste of passion fruit. Iced, at room temperature or frozen."
       },
       {
-       "id": "caffe-sprite",
-       "n": "Sprite",
-       "d": "Gaseosa de sabor a lima y limón, con un toque cítrico y burbujeante que brinda una agradable sensación de frescura.",
-       "t": [
-        [
-         "300 ml",
-         3.5
-        ],
-        [
-         "600 ml",
-         4.5
-        ],
-        [
-         "1 Litro",
-         8
-        ],
-        [
-         "1½ Litro",
-         15
-        ]
-       ],
-       "foto": "fotos/caffe-sprite-1796251558861.jpg",
-       "op": [
-        "temp-bebida"
-       ],
-       "d_en": "A refreshing lemon-lime soft drink with a crisp citrus flavor and sparkling bubbles."
-      },
-      {
        "id": "caffe-fanta",
        "n": "Fanta",
        "d": "Gaseosa de delicioso sabor a naranja, con un equilibrio entre dulzura y frescura que la hace irresistible.",
@@ -3401,6 +3373,34 @@ window.CARTA = {
         "temp-bebida"
        ],
        "d_en": "A sweet and distinctive soft drink with a unique flavor, a Peruvian classic perfect for accompanying your favorite meals."
+      },
+      {
+       "id": "caffe-sprite",
+       "n": "Sprite",
+       "d": "Gaseosa de sabor a lima y limón, con un toque cítrico y burbujeante que brinda una agradable sensación de frescura.",
+       "t": [
+        [
+         "300 ml",
+         3.5
+        ],
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1 Litro",
+         8
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "foto": "fotos/caffe-sprite-1796251558861.jpg",
+       "op": [
+        "temp-bebida"
+       ],
+       "d_en": "A refreshing lemon-lime soft drink with a crisp citrus flavor and sparkling bubbles."
       }
      ]
     }
@@ -4011,5 +4011,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:21:05-05:00"
+ "publicado": "2026-12-03T17:21:22-05:00"
 };
