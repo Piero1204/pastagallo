@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:21:34-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:22:57-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3193,34 +3193,6 @@ window.CARTA = {
        "d_en": "The vibrant tropical taste of passion fruit. Iced, at room temperature or frozen."
       },
       {
-       "id": "caffe-pepsi",
-       "n": "Pepsi",
-       "d": "Gaseosa de sabor a cola, con un toque dulce e intenso, ideal para refrescarte y disfrutar de una deliciosa comida.",
-       "t": [
-        [
-         "300 ml",
-         3.5
-        ],
-        [
-         "600 ml",
-         4.5
-        ],
-        [
-         "1 Litro",
-         8
-        ],
-        [
-         "1½ Litro",
-         15
-        ]
-       ],
-       "foto": "fotos/caffe-pepsi-1796251352770.jpg",
-       "op": [
-        "temp-bebida"
-       ],
-       "d_en": "A refreshing cola soft drink with a bold, sweet flavor, perfect for enjoying alongside a delicious meal."
-      },
-      {
        "id": "caffe-acqua",
        "n": "Acqua",
        "g": "agua sin gas",
@@ -3401,6 +3373,26 @@ window.CARTA = {
         "temp-bebida"
        ],
        "d_en": "A delicious orange-flavored soft drink with the perfect balance of fruity sweetness and refreshing bubbles."
+      },
+      {
+       "id": "caffe-pepsi",
+       "n": "Pepsi",
+       "d": "Gaseosa de sabor a cola, con un toque dulce e intenso, ideal para refrescarte y disfrutar de una deliciosa comida.",
+       "t": [
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "foto": "fotos/caffe-pepsi-1796251352770.jpg",
+       "op": [
+        "temp-bebida"
+       ],
+       "d_en": "A refreshing cola soft drink with a bold, sweet flavor, perfect for enjoying alongside a delicious meal."
       }
      ]
     }
@@ -4011,5 +4003,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:21:34-05:00"
+ "publicado": "2026-12-03T17:22:57-05:00"
 };
