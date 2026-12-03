@@ -502,6 +502,28 @@
     return btn("🖨 Imprimir comanda", "btn imprimir " + (extra || ""), function () { imprimirComanda(mesa); });
   }  /* personas por mesa: según sus sillas, con un margen de +20 % (mínimo 2 sillas más). Sin sillas: hasta 12. */
   function maxPersonas(m) { var s = m && Number(m.sillas) > 0 ? Math.floor(Number(m.sillas)) : 0; return s ? s + Math.max(2, Math.ceil(s * 0.2)) : 12; }
+  /* QR de mesa seguro (servidor v77): m.qr = {codigo, aprobada, vence, porAprobar:[n.º del día]} o null */
+  function qrPendiente(m) { return !!(m && m.qr && (!m.qr.aprobada || (m.qr.porAprobar && m.qr.porAprobar.length))); }
+  function qrAprobar(mesa, b) {
+    if (b) { if (b.disabled) return; b.disabled = true; b.textContent = "Guardando…"; }
+    return api({ mz: "qraprobar", t: S.t, mesa: mesa }).then(function (r) {
+      if (!r || !r.ok) { if (b) { b.disabled = false; b.textContent = "✓ Hay gente en la mesa"; } toast((r && r.error) || "No se pudo aprobar.", "mal"); return false; }
+      toast("✓ Mesa " + mesa + " confirmada: sus pedidos pasan a cocina", "ok"); S.v = ""; sondear(); return true;
+    }).catch(function () { if (b) { b.disabled = false; b.textContent = "✓ Hay gente en la mesa"; } toast("Sin conexión: no se aprobó.", "mal"); return false; });
+  }
+  /* bloque del QR dentro de la mesa: código de 4 dígitos y, si hace falta, «✓ Hay gente en la mesa» */
+  function bloqueQr(m) {
+    if (!m || !m.qr) return null;
+    var w = h("div", "qr-mz"), q = m.qr;
+    w.appendChild(h("span", "qr-mz__cod", "🔑 Código QR " + (q.codigo || "····")));
+    if (qrPendiente(m)) {
+      var n = (q.porAprobar || []).length;
+      w.appendChild(h("span", "qr-mz__txt", n ? "⏳ " + n + (n === 1 ? " pedido del QR por aprobar" : " pedidos del QR por aprobar") + " (#" + q.porAprobar.join(", #") + ")" : "⏳ La abrió un celular: confirma que hay gente"));
+      var b = btn("✓ Hay gente en la mesa", "btn ok qr-mz__b", function () { qrAprobar(m.mesa, b); });
+      w.appendChild(b);
+    }
+    return w;
+  }
   function revisarAlertas() {
     // mesas que llaman: suena al llegar un aviso nuevo y repite cada 30 s mientras haya pendientes
     // solo suenan las de MIS mesas (o sin mozo); si nadie atiende en 2 minutos, suena para todos
@@ -820,6 +842,7 @@
     if (m.pagado > 0.009 && m.n) b.appendChild(h("span", "pag", "Pagado " + soles(m.pagado) + " · saldo " + soles(m.saldo)));
     if (m.personas) b.appendChild(h("span", "pers", "👥 " + m.personas));
     if (m.alerta) b.appendChild(h("span", "olv", "⏰ " + m.alerta.min + " min"));
+    if (qrPendiente(m)) b.appendChild(h("span", "olv qrp", "⏳ QR por aprobar"));
     if (variosMozos() || (d && d.id !== yo())) {
       if (m.atiende) b.appendChild(h("span", "who" + (mia ? " yo" : ""), "🤵 " + (m.atiende.id === yo() ? "Tú" : m.atiende.nombre)));
       else if (m.estado !== "libre") b.appendChild(h("span", "who", "Sin mozo"));
@@ -1660,6 +1683,7 @@
     if (m) cab.appendChild(h("span", "orden__est e-" + estadoMesa(m), TXT_ESTADO[estadoMesa(m)] + (m.atiende ? " · 🤵 " + (m.atiende.id === yo() ? "tú" : m.atiende.nombre) : "")));
     if (S.cuenta && S.cuenta.pedidos.length && comandaImpresa(S.mesa)) cab.appendChild(btn("💳 Cobrar", "btn azul peq", function () { cobrar(); }));
     w.appendChild(cab);
+    var bq = bloqueQr(m); if (bq) w.appendChild(bq);
     if (m && m.unidas && m.unidas.length) {
       var un = h("div", "unidas-aviso"); un.appendChild(h("span", null, "🔗 Cuenta unida con la mesa " + m.unidas.join(", ") + " (una sola cuenta)."));
       un.appendChild(btn("✂ Separar mesas", "btn peq", separarMesasUI)); w.appendChild(un);
@@ -2653,7 +2677,7 @@
       entregarExtUI: entregarExtUI, detalleExt: detalleExt, tarjetaExt: tarjetaExt, cargarLeaflet: cargarLeaflet, escHtml: escHtml, mapsUrl: mapsUrl, mapaSalon: mapaSalon,
       medirMapa: medirMapa, vistaMesas: vistaMesas, botonMesa: botonMesa, estadoMesa: estadoMesa, mesasSalon: mesasSalon, porServir: porServir, entregar: entregar,
       PROD: PROD, SALSAS_TODAS: SALSAS_TODAS, nombreEs: nombreEs, tamEs: tamEs, cambiarAgotado: cambiarAgotado, ventanaAgotados: ventanaAgotados, segmento: segmento,
-      chips: chips, minDesde: minDesde, tsSalida: tsSalida, CLS_EST: CLS_EST, LL: LL, DL: DL, pitar: pitar, audio: audio, menuYo: menuYo, cobrar: cobrar, botonWa: botonWa, dividirCuenta: dividirCuenta, comandaImpresa: comandaImpresa, marcarImpresa: marcarImpresa, firmaCuenta: firmaCuenta, maxPersonas: maxPersonas, cargarCuenta: cargarCuenta, TXT_ESTADO: TXT_ESTADO,
+      chips: chips, minDesde: minDesde, tsSalida: tsSalida, CLS_EST: CLS_EST, LL: LL, DL: DL, pitar: pitar, audio: audio, menuYo: menuYo, cobrar: cobrar, botonWa: botonWa, bloqueQr: bloqueQr, qrPendiente: qrPendiente, dividirCuenta: dividirCuenta, comandaImpresa: comandaImpresa, marcarImpresa: marcarImpresa, firmaCuenta: firmaCuenta, maxPersonas: maxPersonas, cargarCuenta: cargarCuenta, TXT_ESTADO: TXT_ESTADO,
       esPseudo: esPseudo, mesaDe: mesaDe, legadoLlevar: legadoLlevar, K: K, metodosCanal: metodosCanal, rucValido: rucValido, validarCompExt: validarCompExt, instalar: { disponible: function () { return !!instalarEv; },
         pedir: function () { var e = instalarEv; if (!e) return Promise.resolve(false); e.prompt(); return e.userChoice.then(function (c) { instalarEv = null; return c && c.outcome === "accepted"; }); }, instalada: instalada } };
   }

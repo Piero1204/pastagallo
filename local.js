@@ -820,6 +820,7 @@
     });
     sa.disabled = libre; fa.appendChild(sa); cu2.appendChild(fa);
     if (m.alerta) cu2.appendChild(h("div", "lc-det__olv", "⏰ " + txtAlerta(m)));
+    var bq = MZ.bloqueQr && MZ.bloqueQr(m); if (bq) cu2.appendChild(bq);   // QR de mesa: código y «✓ Hay gente en la mesa»
     // Personas
     var fp = h("div", "lc-det__fila"); fp.appendChild(h("b", null, "👥 Personas:"));
     var nMax = MZ.maxPersonas ? MZ.maxPersonas(m) : 12, ops = [["", "—"]]; for (var i = 1; i <= nMax; i++) ops.push([String(i), String(i)]);
@@ -863,6 +864,7 @@
     if (m.unidas && m.unidas.length) bm("✂ Separar mesas", "", function (ev) { if (!confirm("¿Separar la mesa " + mesa + " de la(s) mesa(s) " + m.unidas.join(", ") + "? Cada pedido vuelve a la mesa donde se tomó.")) return; hacer(ev.currentTarget, { mz: "separar", mesa: mesa }, "✂ Mesas separadas"); });
     else if (!(m.pagos && m.pagos.length)) bm("🔗 Juntar mesas", "", function () { juntarMesas(m); });
     if (peds.length) bm("➡ Mover un pedido a otra mesa", "", function () { elegirPedido(peds, "➡ ¿Qué pedido se mueve?", function (p) { moverPedido(p, p.id || p.numero); }, true); });
+    if (m.qr) bm("🔒 Cerrar la sesión del QR", "", function (ev) { if (!confirm("¿Cerrar la sesión del QR de la mesa " + mesa + "? Los celulares conectados tendrán que volver a escanear.")) return; hacer(ev.currentTarget, { mz: "qrcerrar", mesa: mesa }, "Sesión del QR cerrada"); });
     if (!libre) bm(peds.length ? "🗑 Eliminar mesa (borra sus pedidos)" : "🆓 Liberar mesa", "mal", function (ev) { eliminarMesa(m, peds, ev.currentTarget); });
     mas.appendChild(mw); pie.appendChild(mas);
     der.appendChild(pie);

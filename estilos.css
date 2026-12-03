@@ -1097,3 +1097,11 @@ body.modo-mesa .prog,body.modo-mesa .pago-ayuda{background:var(--m-card);color:v
 .cant-kg .cant-o{color:var(--gris,#6f5f57);font-size:.95rem}
 .kg-l{display:flex;align-items:center;gap:6px;font:600 1rem var(--sans);color:var(--vino)}
 .campo.campo--kg{width:96px;text-align:right;font-weight:700}
+/* QR de mesa: código de la mesa y pantalla para unirse */
+.qr-cod{max-width:720px;margin:6px auto 0;padding:10px 16px;border-radius:14px;background:var(--crema-3,#f7f1e3);border:1px solid rgba(169,128,63,.35);text-align:center}
+.qr-cod__f{font:600 1rem var(--sans);color:var(--tinta)}
+.qr-cod__f b{display:inline-block;margin-left:6px;padding:2px 10px;border-radius:8px;background:var(--vino);color:var(--crema);font:800 1.2rem/1.2 var(--sans);letter-spacing:.18em}
+.qr-cod small{display:block;margin-top:4px;font:500 .85rem var(--sans);color:var(--tinta-2,#6f5f57)}
+.qr-cod__ap{color:#8a5a00!important}
+.qr-pide{display:flex;flex-direction:column;gap:12px;text-align:center}
+.qr-pide__in{font:800 2rem/1 var(--sans);letter-spacing:.4em;text-align:center;height:64px}
