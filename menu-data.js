@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:32:16-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:32:49-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1879,7 +1879,7 @@ window.CARTA = {
       {
        "id": "pizze-speciale",
        "n": "Speciale",
-       "g": "La Especial",
+       "g": "Especial",
        "d": "Carne, tocino, champiñones y aceitunas, para quien busca más sabor en cada porción.",
        "t": [
         [
@@ -3990,5 +3990,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:32:16-05:00"
+ "publicado": "2026-12-02T20:32:49-05:00"
 };
