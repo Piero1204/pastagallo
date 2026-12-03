@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:23:39-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:23:54-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3171,28 +3171,6 @@ window.CARTA = {
        "d_en": "Fresh and citrusy. Iced, at room temperature or frozen."
       },
       {
-       "id": "caffe-maracuya",
-       "n": "Maracuyá",
-       "d": "El sabor tropical y vibrante del maracuyá. Helada, a temperatura ambiente o frozen.",
-       "t": [
-        [
-         "1 Litro",
-         18
-        ],
-        [
-         "Medio Litro",
-         9
-        ]
-       ],
-       "foto": "fotos/caffe-maracuya-1795062446368.jpg",
-       "canal": "local",
-       "op": [
-        "temp-limonada"
-       ],
-       "g_en": "passion fruit juice",
-       "d_en": "The vibrant tropical taste of passion fruit. Iced, at room temperature or frozen."
-      },
-      {
        "id": "caffe-acqua",
        "n": "Acqua",
        "g": "agua sin gas",
@@ -3255,6 +3233,34 @@ window.CARTA = {
        "n_en": "Ice",
        "g_en": "ice",
        "d_en": "Extra ice for your drink."
+      }
+     ]
+    },
+    {
+     "titulo": "Refrescos",
+     "nota": "",
+     "items": [
+      {
+       "id": "caffe-maracuya",
+       "n": "Maracuyá",
+       "d": "El sabor tropical y vibrante del maracuyá. Helada, a temperatura ambiente o frozen.",
+       "t": [
+        [
+         "1 Litro",
+         18
+        ],
+        [
+         "1/2 Litro",
+         9
+        ]
+       ],
+       "foto": "fotos/caffe-maracuya-1795062446368.jpg",
+       "canal": "local",
+       "op": [
+        "temp-limonada"
+       ],
+       "g_en": "passion fruit juice",
+       "d_en": "The vibrant tropical taste of passion fruit. Iced, at room temperature or frozen."
       }
      ]
     },
@@ -4003,5 +4009,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:23:39-05:00"
+ "publicado": "2026-12-03T17:23:54-05:00"
 };
