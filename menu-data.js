@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:32:49-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:33:03-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -2198,7 +2198,6 @@ window.CARTA = {
       {
        "id": "pizze-abbuffata",
        "n": "Abbuffata",
-       "g": "un banquete",
        "d": "Salame, jamón, chorizo y tocino. «Abbuffata» significa banquete: ven con hambre.",
        "t": [
         [
@@ -3990,5 +3989,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:32:49-05:00"
+ "publicado": "2026-12-02T20:33:03-05:00"
 };
