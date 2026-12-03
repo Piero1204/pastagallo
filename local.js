@@ -1075,7 +1075,7 @@
     var b = h("section", "lc-card"); b.appendChild(h("h3", null, "Cobrado hoy · " + COMP.cobrados.length));
     if (!COMP.cobrados.length) b.appendChild(h("p", "lc-vacio", "Todavía no hay cobros hoy."));
     COMP.cobrados.forEach(function (c) { b.appendChild(filaComp({ ref: c.tipo === "mesa" ? { mesa: c.mesa } : { numero: c.numero }, tit: (c.tipo === "mesa" ? "🍽 Mesa " + c.mesa : "#" + c.numero + " " + (c.nombre || "")),
-      sub: c.hora + " · " + c.metodos.join(" + "), total: c.total, pedido: c.tipo === "mesa" ? "Mesa " + c.mesa : String(c.numero), emitido: c.emitido, cli: { nombre: c.nombre } })); });
+      sub: c.hora + " · " + c.metodos.join(" + "), total: c.total, pedido: c.tipo === "mesa" ? (c.cuenta ? String(c.cuenta) : "Mesa " + c.mesa) : String(c.numero), emitido: c.emitido, cli: { nombre: c.nombre } })); });
     g.appendChild(a); g.appendChild(b); w.appendChild(g);
   }
   function filaComp(o) {
