@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:22:57-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:23:23-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3145,7 +3145,7 @@ window.CARTA = {
    "mesa": true,
    "grupos": [
     {
-     "titulo": "",
+     "titulo": "Refrescos",
      "nota": "",
      "items": [
       {
@@ -3169,7 +3169,13 @@ window.CARTA = {
        ],
        "g_en": "lemonade",
        "d_en": "Fresh and citrusy. Iced, at room temperature or frozen."
-      },
+      }
+     ]
+    },
+    {
+     "titulo": "",
+     "nota": "",
+     "items": [
       {
        "id": "caffe-maracuya",
        "n": "Maracuyá",
@@ -4003,5 +4009,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:22:57-05:00"
+ "publicado": "2026-12-03T17:23:23-05:00"
 };
