@@ -101,7 +101,7 @@
     var ah = ahoraLugar(fecha || new Date());
     var hoy = C.horario.dias[ah.dia];
     if (hoy && ah.min >= minutos(hoy[0]) && ah.min < minutos(hoy[1])) {
-      return { abierto: true, cierra: fmt12(hoy[1]) };
+      return { abierto: true, cierra: fmt12(hoy[1]), faltan: minutos(hoy[1]) - ah.min };
     }
     /* "corto": versión breve para la barra superior (en 375 px no debe desbordarse) */
     if (hoy && ah.min < minutos(hoy[0])) {
@@ -184,13 +184,14 @@
     }
     return null;
   }
+  function fmtCorto(hhmm) { var p = hhmm.split(":"), hh = +p[0], suf = hh >= 12 ? "pm" : "am"; hh = hh % 12 || 12; return hh + (p[1] !== "00" ? ":" + p[1] : "") + suf; }
   function cuandoTxt(p) {
-    var h12 = fmt12(p.hora);
-    return p.dias === 0 ? t("cuHoy", { h: h12 }) : p.dias === 1 ? t("cuManana", { h: h12 }) : t("cuDia", { d: t("dias")[p.dia], h: h12 });
+    var h12 = fmtCorto(p.hora);
+    return p.dias === 0 ? h12 : p.dias === 1 ? t("cuMananaC", { h: h12 }) : String(t("dias")[p.dia]).slice(0, 3) + " " + h12;
   }
   function avisoHorario() {
     var e = estadoActual(), tiendaYa = tiendaAbiertaAhora();
-    if (e.abierto) return { abierto: true, texto: t("avAbierto") };
+    if (e.abierto) return { abierto: true, texto: e.faltan <= 15 ? t("avCocinaCierra", { n: e.faltan }) : t("avAbierto") };   // cuenta regresiva de los últimos 15 min
     var rp = proximaApertura(function (d) { var r = C.horario.dias[d]; return r ? [r] : []; });
     var restTxt = rp ? t("avRestAbre", { c: cuandoTxt(rp) }) : "";
     if (tiendaYa) return { abierto: true, tienda: true, texto: t("avTiendaAbierta") + (restTxt ? " · " + restTxt : "") };
@@ -199,7 +200,7 @@
     });
     var partes = [];
     if (tp) partes.push(t("avTiendaAbre", { c: cuandoTxt(tp) }));
-    if (rp) partes.push(tp && tp.dias === rp.dias && tp.dias > 0 ? t("avRestCorto", { c: cuandoTxt(rp).replace(/^(el [^ ]+|mañana|tomorrow|on [^ ]+) /, "") }) : restTxt);
+    if (rp) partes.push(restTxt);
     return { abierto: false, texto: partes.join(" · ") || t("cerrado") + t("pronto") };
   }
 
@@ -440,7 +441,7 @@
       var t1 = PED.tamDefTienda(it), orden = [t1].concat(it.t.map(function (x) { return x[0]; }).filter(function (x) { return x !== t1; }));
       a.appendChild(h("p", "it__pres", t("presentacionDe", { p: orden.map(PED.presTxt).join(I.lang === "en" ? " or " : " o ") })));
     }
-    if (it.canal === "local") a.appendChild(h("span", "etq", t("soloLocal")));
+    if (it.canal === "local" && !(PED && PED.modo === "mesa")) a.appendChild(h("span", "etq", t("soloLocal")));
     if (it.canal === "delivery" && !it.promo) a.appendChild(h("span", "etq", t("soloDelivery")));
     if (it.extra) a.appendChild(h("span", "mas", t("adicional") + dinero(it.extra)));
     if (conChips) {
@@ -570,6 +571,9 @@
         if (i.canal === "delivery" && modo === "mesa") return false;
         return true;
       });
+      // lo que se puede pedir ahora va primero; lo agotado o fuera de horario, al final del grupo (sort estable)
+      var noDisp = function (i) { return i.agotado || (COM && COM.aviso && i.tipo !== "salsa" ? !!COM.aviso(i, sec) : false) ? 1 : 0; };
+      g.items = g.items.map(function (i, k) { return { i: i, k: k, n: noDisp(i) }; }).sort(function (a, b) { return a.n - b.n || a.k - b.k; }).map(function (x) { return x.i; });
       // promociones: primero las de hoy, luego por la fecha más cercana
       g.items.sort(function (x, y) {
         if (!x.promo || !y.promo) return 0;
@@ -969,7 +973,7 @@
     var bloque = BLOQUE.filter(function (id) { return por[id]; }).map(function (id) { return por[id]; }).concat(otras);
     var promo = por.promociones ? [por.promociones] : [], italia = por.italia ? [por.italia] : [], tienda = por.tienda ? [por.tienda] : [];
     var abierto = estadoActual().abierto, lista;
-    if (PED && PED.modo === "mesa") lista = italia.concat(promo, bloque, tienda);
+    if (PED && PED.modo === "mesa") lista = promo.concat(bloque, tienda, italia);   // mesa: primero el restaurante, «Lo de Italia» al final (Piero 3-dic)
     else if (abierto) lista = promo.concat(italia, bloque, tienda);
     else {
       var promoYa = promo.length && COM && COM.avisoSec ? !COM.avisoSec(promo[0]) : false;

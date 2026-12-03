@@ -1105,3 +1105,12 @@ body.modo-mesa .prog,body.modo-mesa .pago-ayuda{background:var(--m-card);color:v
 .qr-cod__ap{color:#8a5a00!important}
 .qr-pide{display:flex;flex-direction:column;gap:12px;text-align:center}
 .qr-pide__in{font:800 2rem/1 var(--sans);letter-spacing:.4em;text-align:center;height:64px}
+
+/* nada se mueve de lado en el celular (clip no rompe los elementos pegados arriba) */
+html,body{overflow-x:clip;max-width:100%}
+img,video,svg{max-width:100%}
+/* reseña una vez por visita */
+.resena-v{display:flex;flex-direction:column;gap:10px;margin-top:10px;padding:12px;border-radius:14px;background:var(--crema-3,#f7f1e3)}
+.resena-v__e{display:flex;justify-content:center;gap:6px}
+.resena-v__s{width:44px;height:44px;border:0;background:none;font-size:2rem;color:#d9cdb3;cursor:pointer}
+.resena-v__s.on{color:#c9a45c}
