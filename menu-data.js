@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:04:06-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:13:52-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3196,7 +3196,6 @@ window.CARTA = {
       {
        "id": "caffe-coca-cola",
        "n": "Coca Cola",
-       "g": "gaseosa",
        "d": "Bebida gaseosa de sabor clásico e inconfundible, refrescante y perfecta para acompañar tus platos favoritos.",
        "t": [
         [
@@ -3995,5 +3994,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:04:06-05:00"
+ "publicado": "2026-12-02T20:13:52-05:00"
 };
