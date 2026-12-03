@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:20:20-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:20:51-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3193,34 +3193,6 @@ window.CARTA = {
        "d_en": "The vibrant tropical taste of passion fruit. Iced, at room temperature or frozen."
       },
       {
-       "id": "caffe-coca-cola",
-       "n": "Coca Cola",
-       "d": "Bebida gaseosa de sabor clásico e inconfundible, refrescante y perfecta para acompañar tus platos favoritos.",
-       "t": [
-        [
-         "300 ml",
-         3.5
-        ],
-        [
-         "600 ml",
-         4.5
-        ],
-        [
-         "1 Litro",
-         8
-        ],
-        [
-         "1½ Litro",
-         15
-        ]
-       ],
-       "foto": "fotos/caffe-coca-cola-1796250906722.jpg",
-       "op": [
-        "temp-bebida"
-       ],
-       "d_en": "A refreshing soft drink with a classic, unmistakable taste, perfect for pairing with your favorite dishes."
-      },
-      {
        "id": "caffe-inka-cola",
        "n": "Inka Cola",
        "d": "Gaseosa de sabor dulce, original e inconfundible, un clásico peruano ideal para acompañar tus platos favoritos.",
@@ -3395,6 +3367,40 @@ window.CARTA = {
        "n_en": "Ice",
        "g_en": "ice",
        "d_en": "Extra ice for your drink."
+      }
+     ]
+    },
+    {
+     "titulo": "Gaseosas",
+     "nota": "",
+     "items": [
+      {
+       "id": "caffe-coca-cola",
+       "n": "Coca Cola",
+       "d": "Bebida gaseosa de sabor clásico e inconfundible, refrescante y perfecta para acompañar tus platos favoritos.",
+       "t": [
+        [
+         "300 ml",
+         3.5
+        ],
+        [
+         "600 ml",
+         4.5
+        ],
+        [
+         "1 Litro",
+         8
+        ],
+        [
+         "1½ Litro",
+         15
+        ]
+       ],
+       "foto": "fotos/caffe-coca-cola-1796250906722.jpg",
+       "op": [
+        "temp-bebida"
+       ],
+       "d_en": "A refreshing soft drink with a classic, unmistakable taste, perfect for pairing with your favorite dishes."
       }
      ]
     }
@@ -4005,5 +4011,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:20:20-05:00"
+ "publicado": "2026-12-03T17:20:51-05:00"
 };
