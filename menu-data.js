@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:23:54-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:24:14-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3145,7 +3145,7 @@ window.CARTA = {
    "mesa": true,
    "grupos": [
     {
-     "titulo": "",
+     "titulo": "Refrescos",
      "nota": "",
      "items": [
       {
@@ -3170,76 +3170,6 @@ window.CARTA = {
        "g_en": "lemonade",
        "d_en": "Fresh and citrusy. Iced, at room temperature or frozen."
       },
-      {
-       "id": "caffe-acqua",
-       "n": "Acqua",
-       "g": "agua sin gas",
-       "d": "Agua sin gas, helada o sin helar.",
-       "t": [
-        [
-         "San Carlos",
-         3.5
-        ],
-        [
-         "San Luis",
-         4.5
-        ]
-       ],
-       "foto": "fotos/caffe-acqua-1796247973541.jpg",
-       "op": [
-        "temp-bebida"
-       ],
-       "g_en": "still water",
-       "d_en": "Still water, chilled or not."
-      },
-      {
-       "id": "caffe-acqua-frizzante",
-       "n": "Acqua Frizzante",
-       "g": "agua con gas",
-       "d": "Agua con gas, helada o sin helar.",
-       "t": [
-        [
-         "San Carlos",
-         3.5
-        ],
-        [
-         "San Luis",
-         4.5
-        ]
-       ],
-       "foto": "fotos/caffe-acqua-frizzante-1796248002573.jpg",
-       "op": [
-        "temp-bebida"
-       ],
-       "g_en": "sparkling water",
-       "d_en": "Sparkling water, chilled or not."
-      },
-      {
-       "id": "caffe-ghiaccio",
-       "n": "Hielo",
-       "d": "Hielo adicional para tu bebida.",
-       "t": [
-        [
-         "Grande",
-         3
-        ],
-        [
-         "Pequeño",
-         1
-        ]
-       ],
-       "foto": "fotos/caffe-ghiaccio-1796251715515.jpg",
-       "canal": "local",
-       "n_en": "Ice",
-       "g_en": "ice",
-       "d_en": "Extra ice for your drink."
-      }
-     ]
-    },
-    {
-     "titulo": "Refrescos",
-     "nota": "",
-     "items": [
       {
        "id": "caffe-maracuya",
        "n": "Maracuyá",
@@ -3399,6 +3329,76 @@ window.CARTA = {
         "temp-bebida"
        ],
        "d_en": "A refreshing cola soft drink with a bold, sweet flavor, perfect for enjoying alongside a delicious meal."
+      }
+     ]
+    },
+    {
+     "titulo": "",
+     "nota": "",
+     "items": [
+      {
+       "id": "caffe-acqua",
+       "n": "Acqua",
+       "g": "agua sin gas",
+       "d": "Agua sin gas, helada o sin helar.",
+       "t": [
+        [
+         "San Carlos",
+         3.5
+        ],
+        [
+         "San Luis",
+         4.5
+        ]
+       ],
+       "foto": "fotos/caffe-acqua-1796247973541.jpg",
+       "op": [
+        "temp-bebida"
+       ],
+       "g_en": "still water",
+       "d_en": "Still water, chilled or not."
+      },
+      {
+       "id": "caffe-acqua-frizzante",
+       "n": "Acqua Frizzante",
+       "g": "agua con gas",
+       "d": "Agua con gas, helada o sin helar.",
+       "t": [
+        [
+         "San Carlos",
+         3.5
+        ],
+        [
+         "San Luis",
+         4.5
+        ]
+       ],
+       "foto": "fotos/caffe-acqua-frizzante-1796248002573.jpg",
+       "op": [
+        "temp-bebida"
+       ],
+       "g_en": "sparkling water",
+       "d_en": "Sparkling water, chilled or not."
+      },
+      {
+       "id": "caffe-ghiaccio",
+       "n": "Hielo",
+       "d": "Hielo adicional para tu bebida.",
+       "t": [
+        [
+         "Grande",
+         3
+        ],
+        [
+         "Pequeño",
+         1
+        ]
+       ],
+       "foto": "fotos/caffe-ghiaccio-1796251715515.jpg",
+       "canal": "local",
+       "n_en": "Ice",
+       "g_en": "ice",
+       "d_en": "Extra ice for your drink."
       }
      ]
     }
@@ -4009,5 +4009,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:23:54-05:00"
+ "publicado": "2026-12-03T17:24:14-05:00"
 };
