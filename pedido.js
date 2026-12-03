@@ -369,6 +369,7 @@
     var grupo = h("div", "hoja__acc"); cab.insertBefore(grupo, x); grupo.appendChild(b); grupo.appendChild(x);
   }
   function cerrarHoja() {
+    if (QR.bloqueoHoja) return;   // pantalla del código de la mesa: no se cierra hasta unirse
     capa.classList.remove("on");
     document.body.classList.remove("sin-scroll");
     if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
@@ -700,6 +701,68 @@
     if (tt && !it.salsa && !(it.op && it.op.length)) { agregar(it, { tam: tt[0], salsa: "", cant: 1, nota: "", ops: {} }, tt[1]); return; }
     if (tieneOpciones(it)) abrirDetalle(it, sec, tt ? tt[0] : "");
     else agregar(it, { tam: "", salsa: "", cant: 1, nota: "", ops: {} }, it.p);
+  }
+
+  /* ---------- QR de mesa seguro (servidor v77, interruptor Config mesa_qr_sesion) ----------
+     El primer celular que entra abre la sesión de la mesa y ve un código de 4 dígitos; los demás lo escriben para unirse.
+     Al cerrar la mesa la sesión muere y hay que volver a escanear. Si el servidor no usa sesiones, todo sigue como antes. */
+  var QR = { disp: "", sesion: "", codigo: "", anfitrion: false, aprobada: true, nodo: null, porAprobar: false };
+  function qrDisp() {
+    var d = "";
+    try { d = localStorage.getItem("pg-mesa-disp") || ""; } catch (e) {}
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(d)) {
+      d = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+      try { localStorage.setItem("pg-mesa-disp", d); } catch (e) {}
+    }
+    return d;
+  }
+  function qrPost(o) { return fetch(CFG.api, { method: "POST", body: JSON.stringify(o) }).then(function (r) { return r.json(); }); }
+  function qrEntrar() {
+    if (MODO !== "mesa" || !mesaValida() || !CFG.api) return Promise.resolve();
+    QR.disp = QR.disp || qrDisp();
+    return qrPost({ ext: "mesa", op: "entrar", mesa: MESA, codigoQR: CODIGO, dispositivo: QR.disp }).then(function (r) {
+      if (r && r.ok && r.sesion) { QR.sesion = r.sesion; QR.codigo = r.codigo || ""; QR.anfitrion = !!r.anfitrion; QR.aprobada = r.aprobada !== false; qrPintar(); }
+      else if (r && r.pideCodigo) { QR.sesion = ""; qrPedirCodigo(r); }
+      // otro caso (sesiones apagadas en el servidor, error): la carta funciona como siempre
+    }).catch(function () {});
+  }
+  function qrPintar() {
+    var en = I.lang === "en";
+    if (!QR.nodo) { QR.nodo = h("div", "qr-cod"); var cab = document.querySelector(".mcab"); if (cab) cab.after(QR.nodo); else document.body.insertBefore(QR.nodo, document.body.firstChild); }
+    QR.nodo.textContent = "";
+    if (!QR.sesion) { QR.nodo.style.display = "none"; return; }
+    QR.nodo.style.display = "";
+    var f = h("p", "qr-cod__f");
+    f.appendChild(document.createTextNode(en ? "Table code " : "Código de la mesa "));
+    f.appendChild(h("b", null, QR.codigo || "····"));
+    QR.nodo.appendChild(f);
+    QR.nodo.appendChild(h("small", null, QR.anfitrion ? (en ? "Share it with your group so they can order from their phones." : "Compártelo con tu grupo para que pidan desde sus celulares.") : (en ? "You are connected to this table." : "Estás conectado a esta mesa.")));
+    if (!QR.aprobada) QR.nodo.appendChild(h("small", "qr-cod__ap", en ? "Your waiter will confirm the table with your first order." : "Tu mozo confirmará la mesa con tu primer pedido."));
+  }
+  /* pantalla para escribir el código (otros celulares de la misma mesa) */
+  function qrPedirCodigo(r) {
+    var en = I.lang === "en", c = h("div", "hoja__cuerpo qr-pide");
+    c.appendChild(h("h3", null, en ? "Enter the table code" : "Escribe el código de la mesa"));
+    c.appendChild(h("p", "hoja__ayuda", en ? "Ask the person who opened the table: it appears at the top of their screen." : "Pídeselo a quien abrió la mesa: lo ve arriba en su pantalla."));
+    var inp = h("input", "campo qr-pide__in"); inp.type = "text"; inp.inputMode = "numeric"; inp.maxLength = 4; inp.autocomplete = "one-time-code"; inp.setAttribute("aria-label", en ? "Table code" : "Código de la mesa");
+    var err = h("p", "hoja__err"); err.setAttribute("role", "alert");
+    if (r && r.bloqueado) err.textContent = en ? "Too many attempts. Try again in a few minutes." : "Demasiados intentos. Prueba otra vez en unos minutos.";
+    var ok = boton(en ? "Join the table" : "Unirme a la mesa", "btn-ped", function () {
+      var cod = inp.value.replace(/\D/g, "");
+      if (cod.length !== 4) { err.textContent = en ? "The code has 4 digits." : "El código tiene 4 dígitos."; return; }
+      ok.disabled = true; err.textContent = "";
+      qrPost({ ext: "mesa", op: "unirse", mesa: MESA, codigoQR: CODIGO, dispositivo: QR.disp, codigo: cod }).then(function (x) {
+        ok.disabled = false;
+        if (x && x.ok && x.sesion) { QR.sesion = x.sesion; QR.codigo = x.codigo || cod; QR.anfitrion = false; QR.aprobada = x.aprobada !== false; QR.bloqueoHoja = false; cerrarHoja(); qrPintar(); aviso(en ? "Connected to the table ✓" : "Conectado a la mesa ✓"); return; }
+        if (x && x.sinSesion) { QR.bloqueoHoja = false; cerrarHoja(); qrEntrar(); return; }
+        err.textContent = (x && x.bloqueado) ? (en ? "Too many attempts. Try again in 10 minutes." : "Demasiados intentos. Prueba otra vez en 10 minutos.") : ((x && x.error) || (en ? "Wrong code." : "Código incorrecto.")) + (x && x.intentos != null && !x.bloqueado ? (en ? " Attempts left: " : " Te quedan ") + x.intentos + (en ? "" : " intento(s).") : "");
+      }).catch(function () { ok.disabled = false; err.textContent = en ? "No connection. Try again." : "Sin conexión. Intenta de nuevo."; });
+    });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ok.click(); } });
+    c.appendChild(inp); c.appendChild(err); c.appendChild(ok);
+    QR.bloqueoHoja = true;
+    abrirHoja(c, t("mesa") + MESA, "hoja--qr");
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 200);
   }
 
   /* ---------- aviso flotante ---------- */
@@ -1456,7 +1519,8 @@
       programado: form.programado || "", programadoFecha: form.programado ? (form.programadoFecha || "") : "", notas: notasPedido(), mayorEdad: !!form.mayorEdad, origen: origen(), ref: form.ref || "",
       comprobante: form.comprobante || "", doc: form.comprobante ? String(form.doc || "").replace(/\D/g, "") : "",
       razon: form.comprobante ? (form.razon || "") : "", correo: form.comprobante ? String(form.correo || "").trim() : "",
-      ua: String((navigator && navigator.userAgent) || "").slice(0, 300),   // ficha del cliente: desde qué dispositivo pidió
+      ua: String((navigator && navigator.userAgent) || "").slice(0, 300),
+      sesion: MODO === "mesa" ? QR.sesion || "" : "", dispositivo: MODO === "mesa" && QR.sesion ? QR.disp : "",   // ficha del cliente: desde qué dispositivo pidió
       /* "Para llevar" desde la mesa: llevar:true (el servidor actual lo ignora) y la marca en la nota de la línea, que sí llega a cocina y comanda */
       items: carrito.map(function (l) { var it = { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: notaLinea(l), ops: l.ops || {}, mitad: l.mitad || "" }; if (l.llevar) it.llevar = true; return it; })
     };
@@ -1646,8 +1710,10 @@
       .then(function (r) { return r.json(); })
       .then(function (r) {
         clearTimeout(tm);
+        if (r && r.sesionMesa === false) { QR.sesion = ""; qrPintar(); qrEntrar(); return { error: r.error || (I.lang === "en" ? "Your table session ended. Enter the table code again." : "La sesión de tu mesa terminó. Vuelve a entrar con el código de la mesa.") }; }
         if (!r || !r.ok) return { error: (r && r.error) || t("errEnvio") };
         recordarCliente();
+        QR.porAprobar = !!r.porAprobar;
         exito(r.numero, r.total, r.detalle, false);
         return {};
       })
@@ -1664,7 +1730,7 @@
     c.appendChild(h("div", "exito__ic", "✓"));
     if (MODO === "mesa") {
       c.appendChild(h("h3", null, t("enviadoMesa", { n: numero })));
-      c.appendChild(h("p", null, t("mozoConfirma") + soles(totalServidor)));
+      c.appendChild(h("p", null, QR.porAprobar ? (I.lang === "en" ? "Your waiter will confirm the table in a moment and then it goes to the kitchen." : "Tu mozo confirmará la mesa en un momento y recién ahí pasa a cocina.") : t("mozoConfirma") + soles(totalServidor)));
       c.appendChild(listaEnviada(carrito));
       c.appendChild(boton(t("verCuenta"), "btn-ped btn-ped--linea", abrirCuenta));
       if (window.PG_COMERCIO) PG_COMERCIO.resena(c, h);   // comercio: botón de reseña (solo si hay enlace)
@@ -1928,6 +1994,7 @@
       barra.appendChild(barraTxt); barra.appendChild(barraTot);
       barra.addEventListener("click", abrirCarrito);
       document.body.appendChild(barra);
+      if (MODO === "mesa" && mesaValida()) setTimeout(qrEntrar, 0);
       if (MODO === "mesa" && mesaValida()) {
         /* Barra inferior del cliente en la mesa: tres botones iguales, con ícono y texto */
         var acc = h("nav", "mesa-acc"); acc.setAttribute("aria-label", t("mesa") + MESA);
