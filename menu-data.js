@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:38:55-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:19:48-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3337,11 +3337,19 @@ window.CARTA = {
        "n": "Acqua",
        "g": "agua sin gas",
        "d": "Agua sin gas, helada o sin helar.",
-       "p": 3.5,
+       "t": [
+        [
+         "San Carlos",
+         3.5
+        ],
+        [
+         "San Luis",
+         4.5
+        ]
+       ],
        "foto": "fotos/caffe-acqua-1796247973541.jpg",
        "op": [
-        "temp-bebida",
-        "tipoagua"
+        "temp-bebida"
        ],
        "g_en": "still water",
        "d_en": "Still water, chilled or not."
@@ -3989,5 +3997,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:38:55-05:00"
+ "publicado": "2026-12-03T17:19:48-05:00"
 };
