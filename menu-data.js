@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:37:48-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:38:32-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1312,7 +1312,7 @@ window.CARTA = {
         "frutosSecos",
         "lacteos"
        ],
-       "foto": "fotos/ref-festa-italiana.jpg",
+       "foto": "fotos/promociones-festa-italiana-1796261907439.jpg",
        "canal": "delivery",
        "op": [
         "tremarie-galleta",
@@ -3989,5 +3989,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:37:48-05:00"
+ "publicado": "2026-12-02T20:38:32-05:00"
 };
