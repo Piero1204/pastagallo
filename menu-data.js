@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:22:40-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-02T20:32:16-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3280,7 +3280,6 @@ window.CARTA = {
       {
        "id": "caffe-fanta",
        "n": "Fanta",
-       "g": "gaseosa",
        "d": "Gaseosa de delicioso sabor a naranja, con un equilibrio entre dulzura y frescura que la hace irresistible.",
        "t": [
         [
@@ -3991,5 +3990,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-02T20:22:40-05:00"
+ "publicado": "2026-12-02T20:32:16-05:00"
 };
