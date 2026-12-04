@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T15:55:53-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T15:56:23-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3025,6 +3025,7 @@ window.CARTA = {
        "n": "Tres Leches",
        "d": "Nuestro nuevo cuchareable de tres leches",
        "p": 14,
+       "agotado": true,
        "al": [
         "huevo",
         "gluten",
@@ -4016,5 +4017,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-04T15:55:53-05:00"
+ "publicado": "2026-12-04T15:56:23-05:00"
 };
