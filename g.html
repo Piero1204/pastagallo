@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Administración · Pasta Gallo</title>
+<title>Pasta Gallo</title>
 <link rel="icon" href="favicon.png">
 <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6efe2;color:#4a1519;font:500 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -17,15 +17,14 @@
 <script src="menu-data.js"></script>
 </head>
 <body>
-<div class="c" id="carga"><img src="gallo-oro.png" alt=""><div>Abriendo la administración…</div><div class="b"></div></div>
+<div class="c" id="carga"><img src="gallo-oro.png" alt=""><div>Cargando…</div><div class="b"></div></div>
 <script>
-/* Administración web (Fase 3): el MISMO panel de Apps Script (Panel.html), servido aquí.
-   El servidor (Hojas.gs, ext 'admin') manda el HTML del panel; google.script.run se reemplaza por llamadas POST { ext:'admin', fn, args }. */
+/* Panel web: solo abre con el código privado al final del enlace (#…). El código no está en este repo. */
 (function () {
-  var API = ((window.CARTA || {}).pedidos || {}).api;
-  var SHIM = "(" + function (API) {
+  var API = ((window.CARTA || {}).pedidos || {}).api, K = decodeURIComponent(location.hash.slice(1));
+  var SHIM = "(" + function (API, K) {
     function rpc(fn, args, ok, ko, u) {
-      fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", fn: fn, args: args }) })
+      fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", k: K, fn: fn, args: args }) })
         .then(function (r) { return r.json(); })
         .then(function (r) { if (r && r.ok) { if (ok) ok(r.r, u); } else if (ko) ko(new Error((r && r.error) || "No se pudo completar."), u); },
               function () { if (ko) ko(new Error("Sin conexión. Intenta de nuevo."), u); });
@@ -39,16 +38,18 @@
       } });
     }
     window.google = { script: { run: corredor(null, null, null), host: { close: function () {}, setHeight: function () {}, setWidth: function () {} } } };
-  } + ")(" + JSON.stringify(API) + ");";
+  } + ")(" + JSON.stringify(API) + "," + JSON.stringify(K) + ");";
   function fallo(msg) {
     var c = document.getElementById("carga");
     c.innerHTML = '<img src="gallo-oro.png" alt=""><div class="err"></div><button type="button">Reintentar</button>';
     c.querySelector(".err").textContent = msg; c.querySelector("button").onclick = function () { location.reload(); };
   }
-  if (!API) { fallo("Falta el enlace del sistema en la carta publicada."); return; }
-  fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", fn: "__html" }) })
+  function noExiste() { document.title = "Página no encontrada"; document.getElementById("carga").innerHTML = "<div>Página no encontrada.</div>"; }
+  if (!API || K.length !== 45) { noExiste(); return; }
+  fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", k: K, fn: "__html" }) })
     .then(function (r) { return r.json(); })
     .then(function (r) {
+      if (r && r.error === "No encontrado.") { noExiste(); return; }
       if (!r || !r.ok || !r.html) { fallo((r && r.error) || "No se pudo abrir el panel."); return; }
       var html = r.html.replace(/<head>/i, '<head><meta name="robots" content="noindex"><link rel="icon" href="favicon.png"><script>' + SHIM + "<\/script>");
       document.open(); document.write(html); document.close();
