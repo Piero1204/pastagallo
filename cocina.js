@@ -2,8 +2,9 @@
    Expone window.PG_APP_COCINA.iniciar(ctx), con ctx = { api, token, mozo, contenedor, h, toast, salir, cfg }.
    - Tres áreas (Pizzas / Pastas, lasagnas y parrillas / Bebidas y ensaladas). Si la persona tiene áreas asignadas (👥 Personal) solo ve esas;
      si no tiene ninguna ve todas con pestañas.
-   - Tarjetas por pedido y área en columnas Recibido / En preparación / Listo. Cada área avanza por separado; el pedido pasa a "Listo"
-     en el servidor cuando todas sus áreas lo están. En cada tarjeta se ve qué otras áreas faltan.
+   - DOS columnas: Pendiente y Listo (Piero, 3-dic). Tarjetas por pedido y área; cada PLATO se toca para marcarlo listo (servidor v80:
+     accion 'linea'). Cuando todos los platos del área están listos, la tarjeta pasa a Listo; el servidor actualiza el pedido solo.
+     Lo que el mozo o el local marcan entregado (ent) sale de la pantalla. Botón «Historial» con lo completado hoy.
    - Tiempo transcurrido con color (verde / ámbar / rojo según tiempo_tarde_min), hora programada destacada, observaciones y opciones.
    - Un aviso sonoro por pedido nuevo (se puede silenciar; se recuerda), pantalla siempre encendida (Wake Lock), modo oscuro / claro.
    - Tolera mala señal: los cambios de estado se guardan en el equipo y se reintentan solos (el servidor los acepta de forma idempotente).
@@ -13,7 +14,7 @@
 
   /* =========================== LÓGICA PURA =========================== */
   var L = {};
-  var ORDEN_EST = ["Recibido", "En preparación", "Listo"];
+  var ORDEN_EST = ["Pendiente", "Listo"];
   /** Color del tiempo: verde (menos del 60 % del límite), ámbar (hasta el límite), rojo (pasado). */
   L.color = function (min, tarde) { tarde = tarde > 0 ? tarde : 30; return min >= tarde ? "rojo" : (min >= tarde * 0.6 ? "ambar" : "verde"); };
   /** Color de un pedido programado: según los minutos que faltan para su hora. */
@@ -25,52 +26,42 @@
     if (p.canal === "recojo") return (p.origen === "barra" ? "BARRA" : "RECOJO") + " #" + p.nd;
     return "DELIVERY #" + p.nd;
   };
-  /** Siguiente estado de un área al tocar el botón grande. */
-  L.siguiente = function (e) { return e === "Recibido" ? "En preparación" : (e === "En preparación" ? "Listo" : ""); };
-  L.anterior = function (e) { return e === "Listo" ? "En preparación" : (e === "En preparación" ? "Recibido" : ""); };
-  /** Tarjetas (una por pedido y área) para la pestaña elegida, repartidas en columnas y ordenadas (lo más viejo / lo más urgente primero). */
+  /** Platos visibles de un área: los que no se entregaron todavía. Con servidor antiguo (sin «ok») se usa el estado del área. */
+  L.platos = function (x) { return (x.it || []).filter(function (it) { return !it.ent; }); };
+  L.areaLista = function (x) { var ps = L.platos(x); if (!ps.length) return false; if (ps.some(function (it) { return it.ok == null; })) return x.e === "Listo"; return ps.every(function (it) { return it.ok; }); };
+  /** Tarjetas (una por pedido y área) en dos columnas, lo más viejo / urgente primero en Pendiente y lo último terminado primero en Listo. */
   L.tarjetas = function (pedidos, tab) {
-    var cols = { "Recibido": [], "En preparación": [], "Listo": [] };
+    var cols = { "Pendiente": [], "Listo": [] };
     (pedidos || []).forEach(function (p) {
       Object.keys(p.areas || {}).forEach(function (a) {
         if (tab !== "todas" && tab !== a) return;
         var x = p.areas[a];
-        if (!cols[x.e]) return;
-        cols[x.e].push({ key: p.n + "|" + a, p: p, area: a, x: x });
+        if (!L.platos(x).length) return;   // todo entregado: sale de la pantalla
+        cols[L.areaLista(x) ? "Listo" : "Pendiente"].push({ key: p.n + "|" + a, p: p, area: a, x: x });
       });
     });
-    ORDEN_EST.forEach(function (e) {
-      cols[e].sort(function (a, b) { return e === "Listo" ? (b.x.l || 0) - (a.x.l || 0) : ((a.p.progMs || a.x.r || a.p.ts) - (b.p.progMs || b.x.r || b.p.ts)); });
-    });
+    cols.Pendiente.sort(function (a, b) { return (a.p.progMs || a.x.r || a.p.ts) - (b.p.progMs || b.x.r || b.p.ts); });
+    cols.Listo.sort(function (a, b) { return (b.x.l || 0) - (a.x.l || 0); });
     return cols;
   };
-  /** Pedidos nuevos (aún no vistos) con algo por recibir. vistos = { pedido: ts }. Devuelve los números nuevos. */
+  /** Pedidos nuevos (aún no vistos) con algún plato pendiente. vistos = { pedido: ts }. */
   L.nuevos = function (pedidos, vistos) {
     var n = [];
     (pedidos || []).forEach(function (p) {
       if (vistos[p.n]) return;
-      var hay = Object.keys(p.areas || {}).some(function (a) { return p.areas[a].e === "Recibido"; });
+      var hay = Object.keys(p.areas || {}).some(function (a) { return !L.areaLista(p.areas[a]) && L.platos(p.areas[a]).length; });
       if (hay) n.push(p.n);
     });
     return n;
   };
-  /** Aplica encima de los datos del servidor los cambios que aún no se confirmaron (para que no "salten" hacia atrás). */
-  L.conPendientes = function (pedidos, pend, ahora) {
+  /** Aplica encima de los datos del servidor las marcas de platos que aún no se confirmaron. pend = { "pedido|i": {valor} } */
+  L.conPendientes = function (pedidos, pend) {
     (pedidos || []).forEach(function (p) {
       Object.keys(p.areas || {}).forEach(function (a) {
-        var op = pend[p.n + "|" + a];
-        if (op) L.aplicar(p, a, op.estado, ahora);
+        (p.areas[a].it || []).forEach(function (it) { var op = pend[p.n + "|" + it.i]; if (op) it.ok = op.valor; });
       });
     });
     return pedidos;
-  };
-  /** Cambia el estado de un área dentro de un pedido (vista optimista) y calcula los estados de las demás. */
-  L.aplicar = function (p, a, estado, ahora) {
-    var x = p.areas[a]; if (!x) return;
-    x.e = estado; p.estados[a] = estado;
-    if (estado === "Recibido") { x.p = 0; x.l = 0; }
-    if (estado === "En preparación") { x.l = 0; if (!x.p) x.p = ahora; }
-    if (estado === "Listo") { if (!x.p) x.p = ahora; x.l = ahora; }
   };
   root.PG_COCINA_LIB = L;
   root.PG_APP_COCINA = { iniciar: function (ctx) { iniciar(ctx); }, _lib: L };
@@ -116,6 +107,13 @@
     ".ck-go.listo{background:var(--verde)}",
     ".ck-mini{min-height:56px;min-width:56px;border-radius:12px;background:rgba(127,100,60,.15);color:var(--tx);font-size:18px;font-weight:700}",
     ".ck-pend{font-size:12px;color:var(--ambar);font-weight:700}",
+    ".ck-cols{grid-template-columns:repeat(2,minmax(0,1fr))}",
+    ".ck-pl{display:grid;grid-template-columns:34px 1fr;gap:2px 10px;align-items:center;text-align:left;width:100%;padding:8px 10px;border-radius:10px;border:2px solid var(--ln);background:transparent;color:var(--tx);cursor:pointer}",
+    ".ck-pl i{width:30px;height:30px;border-radius:8px;border:3px solid var(--ln);font-style:normal;font-weight:900;display:flex;align-items:center;justify-content:center;color:#fff}",
+    ".ck-pl.ok{opacity:.6;text-decoration:line-through}.ck-pl.ok i{background:var(--verde);border-color:var(--verde)}",
+    ".ck-pl .ck-it{font-size:19px}.ck-pl .ck-d{grid-column:2;margin:0}",
+    ".ck-hist{display:grid;gap:8px;max-height:70vh;overflow:auto}.ck-hist div{padding:8px 10px;border:1px solid var(--ln);border-radius:10px;background:var(--panel)}",
+    ".ck-modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}.ck-modal>div{background:var(--bg);color:var(--tx);border-radius:14px;padding:14px;width:min(640px,100%);display:grid;gap:10px}",
     "@media (max-width:820px){.ck-cols{grid-template-columns:1fr;overflow-y:auto}.ck-col{min-height:auto}.ck-lista{overflow:visible}}"
   ].join("\n");
 
@@ -125,7 +123,7 @@
     function btn(txt, cls, fn) { var b = h("button", cls, txt); b.type = "button"; if (fn) b.addEventListener("click", fn); return b; }
     function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
     function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-    var K = { tema: "pg-coc-tema", mute: "pg-coc-mute", vistos: "pg-coc-vistos", pend: "pg-coc-pend", dato: "pg-coc-dato", tab: "pg-coc-tab" };
+    var K = { tema: "pg-coc-tema", mute: "pg-coc-mute", vistos: "pg-coc-vistos", pend: "pg-coc-pend2", dato: "pg-coc-dato", tab: "pg-coc-tab" };
     var S = { d: leer(K.dato, null), tab: leer(K.tab, "todas"), oscuro: leer(K.tema, "oscuro") === "oscuro", mute: leer(K.mute, false) === true,
       vistos: leer(K.vistos, {}), pend: leer(K.pend, {}), offline: false, ultimo: 0, skew: 0, primera: true, nuevos: {}, wake: null, audioOk: true, enVuelo: false, esperaMs: 6000 };
     var salido = false, tPoll = null, tTick = null, tFlush = null, ac = null;
@@ -190,7 +188,7 @@
       if (!r || !r.ok || !r.pedidos) return false;
       S.skew = r.ahora ? r.ahora - Date.now() : S.skew;
       S.ultimo = Date.now(); S.d = r;
-      L.conPendientes(S.d.pedidos, S.pend, ahora());
+      L.conPendientes(S.d.pedidos, S.pend);
       guardar(K.dato, r);
       var ids = (r.areas || []).map(function (a) { return a.id; });
       if (S.tab !== "todas" && ids.indexOf(S.tab) < 0) S.tab = "todas";
@@ -230,12 +228,10 @@
       });
     }
 
-    /* ---------- cambios de estado (cola local con reintentos) ---------- */
-    function cambiar(p, area, estado) {
-      var k = p.n + "|" + area;
-      S.pend[k] = { pedido: p.n, area: area, estado: estado, t: Date.now() };
+    /* ---------- platos listos (cola local con reintentos; solo cocina, no toca dinero ni impresión) ---------- */
+    function marcar(p, its, valor) {
+      its.forEach(function (it) { S.pend[p.n + "|" + it.i] = { pedido: p.n, i: it.i, valor: valor, t: Date.now() }; it.ok = valor; });
       guardar(K.pend, S.pend);
-      L.aplicar(p, area, estado, ahora());
       delete S.nuevos[p.n];
       pintar(); conectado(!S.offline);
       vaciar();
@@ -245,14 +241,14 @@
       clearTimeout(tFlush);
       var ks = Object.keys(S.pend);
       if (!ks.length || S.enviando) return;
-      var op = S.pend[ks[0]]; S.enviando = true;
-      llamar({ accion: "estado", pedido: op.pedido, area: op.area, estado: op.estado }).then(function (r) {
+      var op = S.pend[ks[0]], mismo = ks.map(function (k) { return S.pend[k]; }).filter(function (o) { return o.pedido === op.pedido && o.valor === op.valor; });
+      S.enviando = true;
+      llamar({ accion: "linea", pedido: op.pedido, lineas: mismo.map(function (o) { return o.i; }), valor: op.valor }).then(function (r) {
         S.enviando = false;
         if (!vivo()) return;
-        var actual = S.pend[op.pedido + "|" + op.area];
-        if (actual && actual.estado === op.estado) delete S.pend[op.pedido + "|" + op.area];   // si mientras tanto lo volvieron a cambiar, se manda el nuevo valor
+        mismo.forEach(function (o) { var k = o.pedido + "|" + o.i; if (S.pend[k] && S.pend[k].valor === o.valor) delete S.pend[k]; });
         guardar(K.pend, S.pend);
-        if (r && r.ok === false) { toast(r.error || "No se pudo cambiar el estado.", "mal"); sondear(); }
+        if (r && r.ok === false) { toast(r.error || "No se pudo marcar.", "mal"); sondear(); }
         else if (r && r.ok) { recibir(r); conectado(true); pintar(); }
         if (Object.keys(S.pend).length) vaciar();
       }).catch(function () {
@@ -261,6 +257,23 @@
         conectado(false); pintar();
         tFlush = setTimeout(vaciar, 4000);   // sin señal: se reintenta solo
       });
+    }
+    /* historial de lo completado hoy (servidor v80: accion 'historial') */
+    function historial() {
+      var m = h("div", "ck-modal"), box = h("div"), lista = h("div", "ck-hist");
+      box.appendChild(h("h2", "", "Completados hoy")); box.appendChild(lista); box.appendChild(btn("Cerrar", "ck-go", function () { m.remove(); }));
+      m.appendChild(box); m.addEventListener("click", function (e) { if (e.target === m) m.remove(); }); raiz.appendChild(m);
+      lista.appendChild(h("p", "ck-vacio", "Cargando…"));
+      llamar({ accion: "historial" }).then(function (r) {
+        lista.innerHTML = "";
+        var cs = (r && r.completados) || [];
+        if (!cs.length) { lista.appendChild(h("p", "ck-vacio", "Todavía nada completado hoy.")); return; }
+        cs.forEach(function (c) {
+          var d = h("div"); d.appendChild(h("b", "", (c.canal === "mesa" ? "MESA " + c.mesa : String(c.canal || "").toUpperCase() + " #" + c.nd) + " · " + (c.listo || "") + (c.min != null ? " · " + c.min + " min" : "")));
+          (c.it || []).forEach(function (it) { d.appendChild(h("div", "ck-d", it.c + "× " + it.n)); });
+          lista.appendChild(d);
+        });
+      }).catch(function () { lista.innerHTML = ""; lista.appendChild(h("p", "ck-vacio", "Sin conexión.")); });
     }
 
     /* ---------- pantalla ---------- */
@@ -277,6 +290,7 @@
       } else if (as.length === 1) top.appendChild(h("span", "ck-est", as[0].nombre));
       top.appendChild(h("span", "ck-esp"));
       top.appendChild(estadoEl);
+      top.appendChild(btn("Historial", "ck-ic", historial));
       top.appendChild(btn(S.mute ? "🔕" : "🔔", "ck-ic", function () {
         S.mute = !S.mute; guardar(K.mute, S.mute);
         if (!S.mute) { desbloquearAudio(); sonar(true); }
@@ -299,25 +313,27 @@
       var t = h("span", "ck-t"); t.setAttribute("data-t", "1"); cab.appendChild(t);
       card.appendChild(cab);
       if (p.prog) { var pr = h("div", "ck-prog"); pr.setAttribute("data-pr", "1"); card.appendChild(pr); }
-      x.it.forEach(function (it) {
-        var d = h("div", "ck-it"); d.appendChild(h("span", "", it.c + "×")); d.appendChild(document.createTextNode(it.n)); card.appendChild(d);
-        (it.d || []).forEach(function (t2) { card.appendChild(h("div", "ck-d" + (/^Nota:/i.test(t2) ? " nota" : ""), t2)); });
+      var platos = L.platos(x);
+      platos.forEach(function (it) {
+        var b = btn("", "ck-pl" + (it.ok ? " ok" : ""), function () { if (it.i == null) return; marcar(p, [it], !it.ok); });
+        b.title = it.ok ? "Listo: tocar para deshacer" : "Tocar cuando esté listo";
+        b.appendChild(h("i", "", it.ok ? "✓" : ""));
+        var d = h("div", "ck-it"); d.appendChild(h("span", "", it.c + "×")); d.appendChild(document.createTextNode(it.n)); b.appendChild(d);
+        (it.d || []).forEach(function (t2) { b.appendChild(h("div", "ck-d" + (/^Nota:/i.test(t2) ? " nota" : ""), t2)); });
+        if (S.pend[p.n + "|" + it.i]) b.appendChild(h("div", "ck-pend", "Por enviar…"));
+        card.appendChild(b);
       });
       if (p.notas) card.appendChild(h("div", "ck-obs", "📝 " + p.notas));
       var otras = (p.orden || []).filter(function (o) { return o !== a; });
       if (otras.length) {
         var o = h("div", "ck-otras"); o.appendChild(document.createTextNode("Otras áreas:"));
-        otras.forEach(function (id) { var ok = p.estados[id] === "Listo"; o.appendChild(h("span", ok ? "ok" : "", (ok ? "✓ " : "falta ") + nombreArea(id).split(",")[0].split(" y ")[0] + (ok ? "" : " · " + p.estados[id]))); });
+        otras.forEach(function (id) { var ok = p.areas[id] ? L.areaLista(p.areas[id]) : p.estados[id] === "Listo"; o.appendChild(h("span", ok ? "ok" : "", (ok ? "✓ " : "falta ") + nombreArea(id).split(",")[0].split(" y ")[0])); });
         card.appendChild(o);
       }
-      var acc = h("div", "ck-acc"), sig = L.siguiente(e), ant = L.anterior(e);
-      if (ant) acc.appendChild(btn("↩", "ck-mini", function () { cambiar(p, a, ant); }));
-      if (sig) acc.appendChild(btn(sig === "Listo" ? "✓ LISTO" : "▶ EMPEZAR", "ck-go" + (sig === "Listo" ? " listo" : ""), function () { cambiar(p, a, sig); }));
-      else acc.appendChild(h("div", "ck-go listo", "✓ Listo"));
-      acc.lastChild.style.cssText += sig ? "" : ";display:flex;align-items:center;justify-content:center;opacity:.6";
+      var acc = h("div", "ck-acc"), faltan = platos.filter(function (it) { return !it.ok && it.i != null; });
+      if (!listo && faltan.length > 1) acc.appendChild(btn("✓ TODO LISTO", "ck-go listo", function () { marcar(p, faltan, true); }));
       acc.appendChild(btn("🖨", "ck-mini", function () { reimprimir(p, a); }));
       card.appendChild(acc);
-      if (S.pend[p.n + "|" + a]) card.appendChild(h("div", "ck-pend", "Por enviar al servidor…"));
       return card;
     }
     function reimprimir(p, a) {
@@ -336,7 +352,7 @@
       ORDEN_EST.forEach(function (e) {
         var col = h("div", "ck-col"), hd = h("h2", "", e); hd.appendChild(h("span", "", String(cs[e].length)));
         var lista = h("div", "ck-lista");
-        if (!cs[e].length) lista.appendChild(h("p", "ck-vacio", e === "Recibido" ? "Sin pedidos nuevos" : "—"));
+        if (!cs[e].length) lista.appendChild(h("p", "ck-vacio", e === "Pendiente" ? "Sin pedidos pendientes" : "—"));
         cs[e].forEach(function (c) { lista.appendChild(tarjeta(c, e)); });
         col.appendChild(hd); col.appendChild(lista); cols.appendChild(col);
       });
