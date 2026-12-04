@@ -723,6 +723,7 @@
     return qrPost({ ext: "mesa", op: "entrar", mesa: MESA, codigoQR: CODIGO, dispositivo: QR.disp }).then(function (r) {
       if (r && r.ok && r.sesion) { QR.sesion = r.sesion; QR.codigo = r.codigo || ""; QR.anfitrion = !!r.anfitrion; QR.aprobada = r.aprobada !== false; qrPintar(); }
       else if (r && r.pideCodigo) { QR.sesion = ""; qrPedirCodigo(r); }
+      else if (r && r.cerrado) { QR.sesion = ""; QR.cerrado = r.error || (I.lang === "en" ? "We are closed for today. If you are at a table, ask your waiter." : "El restaurante ya cerró por hoy. Si estás en una mesa, pídele ayuda a tu mozo."); qrPintarCerrado(); }
       // otro caso (sesiones apagadas en el servidor, error): la carta funciona como siempre
     }).catch(function () {});
   }
@@ -738,6 +739,11 @@
     QR.nodo.appendChild(f);
     QR.nodo.appendChild(h("small", null, QR.anfitrion ? (en ? "Share it with your group so they can order from their phones." : "Compártelo con tu grupo para que pidan desde sus celulares.") : (en ? "You are connected to this table." : "Estás conectado a esta mesa.")));
     if (!QR.aprobada) QR.nodo.appendChild(h("small", "qr-cod__ap", en ? "Your waiter will confirm the table with your first order." : "Tu mozo confirmará la mesa con tu primer pedido."));
+  }
+  function qrPintarCerrado() {
+    if (!QR.nodo) { QR.nodo = h("div", "qr-cod"); var cab = document.querySelector(".mcab"); if (cab) cab.after(QR.nodo); else document.body.insertBefore(QR.nodo, document.body.firstChild); }
+    QR.nodo.textContent = ""; QR.nodo.style.display = "";
+    QR.nodo.appendChild(h("p", "qr-cod__f", QR.cerrado));
   }
   /* pantalla para escribir el código (otros celulares de la misma mesa) */
   function qrPedirCodigo(r) {
