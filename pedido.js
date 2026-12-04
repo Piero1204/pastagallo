@@ -404,6 +404,13 @@
     return w;
   }
 
+  /* Menú desplegable (Fase 2): para listas largas de una sola opción (mitad y mitad, grupos de 5 o más opciones). */
+  function desplegable(nombre, opciones, alCambiar) {
+    var s = h("select", "campo desp"); s.name = nombre; s.setAttribute("aria-label", nombre);
+    opciones.forEach(function (o) { var op = h("option", null, o.texto + (o.extra ? " · " + o.extra : "")); op.value = o.valor; if (o.marcado) op.selected = true; s.appendChild(op); });
+    s.addEventListener("change", function () { alCambiar(s.value ? [s.value] : []); });
+    return s;
+  }
   /* Casillas excluyentes que se pueden dejar sin marcar (pago y comprobante: sin marcar = no se usa). alCambiar("") si no queda ninguna. */
   function opcionesOpc(nombre, opciones, alCambiar) {
     var w = h("div", "opciones"); w.setAttribute("role", "group");
@@ -426,6 +433,7 @@
     opciones.forEach(function (o) {
       var l = h("label", "seg__o"), r = h("input"); r.type = "radio"; r.name = nombre; r.value = o.valor;
       if (o.marcado) r.checked = true;
+      if (o.off) { r.disabled = true; l.className += " seg__o--off"; }   // tamaño agotado (Fase 2)
       r.addEventListener("change", function () { alCambiar([o.valor]); });
       l.appendChild(r); l.appendChild(h("span", "seg__t", o.texto));
       if (o.extra) l.appendChild(h("span", "seg__p", o.extra));
@@ -435,6 +443,22 @@
   }
   function tarjeta(titulo) { var w = h("section", "tarj"); if (titulo) w.appendChild(h("h3", "hoja__sub", titulo)); return w; }
 
+  /* Página de cada salsa (Fase 2): «Disponible con estas pastas». Tocar una pasta abre su ficha con esta salsa ya elegida. */
+  function pastasDeSalsa(sa, sePuede) {
+    var w = tarjeta(I.lang === "en" ? "Available with these pastas" : "Disponible con estas pastas"), lista = h("div", "salsa-pastas");
+    if (!salsaPorId[sa.id]) { w.appendChild(h("p", "hoja__ayuda", I.lang === "en" ? "Not available today." : "Hoy no está disponible.")); return w; }
+    Object.keys(productos).forEach(function (id) {
+      var p = productos[id], sp = seccionDe[id];
+      if (!p.salsa || p.agotado || !puedePedir(p, sp)) return;
+      var precio = p.t ? p.t[0][1] : p.p, ex = Number(salsaPorId[sa.id].extra) || 0;
+      var b = boton("", "salsa-pasta", function () { cerrarHoja(); setTimeout(function () { abrirDetalle(p, sp, null, { salsa: sa.id }); }, 260); });
+      b.appendChild(h("span", null, tx(p, "n"))); if (precio != null) b.appendChild(h("small", null, soles(precio + ex)));
+      if (!sePuede) b.disabled = true;
+      lista.appendChild(b);
+    });
+    if (!lista.childNodes.length) lista.appendChild(h("p", "hoja__ayuda", I.lang === "en" ? "No pasta available right now." : "Ahora no hay pastas disponibles."));
+    w.appendChild(lista); return w;
+  }
   /* ---------- ficha del producto (detalle + opciones): foto grande, tarjetas de opciones, botón fijo abajo ---------- */
   function abrirDetalle(it, sec, tamPre, opts) {
     opts = opts || {};
@@ -481,6 +505,7 @@
         var pr = h("div", "detalle__precio"); pr.appendChild(P.precioEl(it.p)); c.appendChild(pr);
       }
       if (it.tipo !== "salsa") c.appendChild(h("p", "detalle__aviso", motivo || (MODO === "mesa" ? t("cerradoMesa") : t("cerradoAviso"))));
+      if (it.tipo === "salsa") c.appendChild(pastasDeSalsa(it, !sinAbrir));   // página de la salsa (Fase 2)
       c.appendChild(boton(t("volver"), "btn-ped btn-ped--linea", cerrarHoja));
       abrirHoja(c, tx(it, "n"), "hoja--detalle"); botonCompartir(it);
       return;
@@ -518,10 +543,14 @@
         w.appendChild(h("summary", "hoja__sub", t("extrasOpc", { g: tx(g, "n").toLowerCase() }) + (min ? " · " + t("masPrecio") + Number(min).toFixed(2) : "")));
         if ((sel.ops[gid] || []).length) w.open = true;
       } else w.appendChild(h("h3", "hoja__sub", tx(g, "n")));
-      w.appendChild(opcionesUI("g-" + gid, g.ops.map(function (o) {
+      var lsOp = g.ops.map(function (o) {
         return { valor: o.n, texto: tx(o, "n"), extra: o.p ? t("masPrecio") + Number(o.p).toFixed(2) : "",
           marcado: (sel.ops[gid] || []).indexOf(o.n) >= 0 };
-      }), g.tipo === "varias", function (v) { sel.ops[gid] = v; pintar(); }));
+      });
+      if (g.tipo !== "varias" && lsOp.length >= 5) {   // una sola opción entre muchas: menú desplegable
+        if (!g.req || !(sel.ops[gid] || []).length) lsOp.unshift({ valor: "", texto: g.req ? (I.lang === "en" ? "Choose…" : "Elige…") : (I.lang === "en" ? "None" : "Ninguno"), extra: "", marcado: !(sel.ops[gid] || []).length });
+        w.appendChild(desplegable("g-" + gid, lsOp, function (v) { sel.ops[gid] = v; pintar(); }));
+      } else w.appendChild(opcionesUI("g-" + gid, lsOp, g.tipo === "varias", function (v) { sel.ops[gid] = v; pintar(); }));
       return w;
     }
 
@@ -570,8 +599,12 @@
       pintarCant();
     } else if (it.t) {
       var tt = tarjeta(t("tamano"));
-      tt.appendChild(segmentos("tam", it.t.map(function (x) { return { valor: x[0], texto: I.tam(x[0]), extra: soles(x[1]), marcado: x[0] === sel.tam }; }),
-        function (v) { sel.tam = v[0]; pintarMitad(); pintar(); }));
+      var agT = it.at || [];   // tamaños agotados (Fase 2)
+      if (agT.indexOf(sel.tam) >= 0) { var libreT = it.t.filter(function (x) { return agT.indexOf(x[0]) < 0; })[0]; if (libreT) sel.tam = libreT[0]; }
+      tt.appendChild(segmentos("tam", it.t.map(function (x) { var off = agT.indexOf(x[0]) >= 0; return { valor: x[0], texto: I.tam(x[0]), extra: off ? (I.lang === "en" ? "Sold out" : "Agotado") : soles(x[1]), marcado: x[0] === sel.tam, off: off }; }),
+        function (v) { sel.tam = v[0]; fotoTam(); pintarMitad(); pintar(); }));
+      var fotoTam = function () { if (it.ft && it.ft[sel.tam]) { im.src = it.ft[sel.tam]; fotoW.className = "detalle__fw"; } else if (it.ft && it.foto) im.src = it.foto; };   // imagen por tamaño
+      fotoTam();
       c.appendChild(tt);
     }
     /* Mitad y mitad: pizzas Media y Famiglia pueden llevar 2 sabores; se cobra el precio del sabor más caro. */
@@ -593,7 +626,7 @@
       zonaMitad.appendChild(h("p", "hoja__ayuda", en ? "Pick a second flavour: you pay the price of the more expensive one." : "Elige un segundo sabor: se cobra el precio de la pizza más cara."));
       var lista = [{ valor: "", texto: en ? "One flavour only" : "Un solo sabor", extra: "", marcado: !sel.mitad }];
       otras.forEach(function (x) { lista.push({ valor: x.o.id, texto: tx(x.o, "n"), extra: soles(x.p), marcado: x.o.id === sel.mitad }); });
-      zonaMitad.appendChild(opcionesUI("mitad", lista, false, function (v) { sel.mitad = v[0] || ""; pintar(); }));
+      zonaMitad.appendChild(desplegable(en ? "Second flavour" : "Segundo sabor", lista, function (v) { sel.mitad = v[0] || ""; pintar(); }));   // desplegable (Fase 2)
     }
     c.appendChild(zonaMitad);
     pintarMitad();
@@ -601,9 +634,10 @@
     if (it.salsa) {
       var ts = tarjeta(t("eligeSalsa"));
       if (/tris/.test(it.id)) ts.appendChild(h("p", "hoja__ayuda", t("salsaTris")));
+      if (opts.salsa && salsaPorId[opts.salsa]) sel.salsa = opts.salsa;   // viene de la página de la salsa
       ts.appendChild(opcionesUI("salsa", salsas.map(function (s) {
         var sp = productos[s.id];
-        return { valor: s.id, texto: sp ? tx(sp, "n") : s.n, extra: s.extra ? t("masPrecio") + Number(s.extra).toFixed(2) : "" };
+        return { valor: s.id, texto: sp ? tx(sp, "n") : s.n, extra: s.extra ? t("masPrecio") + Number(s.extra).toFixed(2) : "", marcado: s.id === sel.salsa };
       }), false, function (v) {
         // limpiar opciones de la salsa anterior
         Object.keys(sel.ops).forEach(function (g) { if ((it.op || []).indexOf(g) < 0) delete sel.ops[g]; });
@@ -615,6 +649,7 @@
       }));
       c.appendChild(ts);
       c.appendChild(zonaSalsa);
+      if (sel.salsa) { var s0 = salsaPorId[sel.salsa]; (s0 && s0.op || []).forEach(function (gid) { if (GRUPOS[gid] && (it.op || []).indexOf(gid) < 0) zonaSalsa.appendChild(bloqueGrupo(gid)); }); }
     }
     (it.op || []).forEach(function (gid) { if (GRUPOS[gid]) c.appendChild(bloqueGrupo(gid)); });
 
@@ -633,6 +668,7 @@
     else if (!tiendaP) pie.appendChild(stepper(1, 1, 20, function (v) { sel.cant = v; pintar(); }));
     add = boton("", "btn-ped", function () {
       if (it.salsa && !sel.salsa) { err.textContent = t("eligeSalsaErr"); return; }
+      if (it.at && it.at.indexOf(sel.tam) >= 0) { err.textContent = I.lang === "en" ? "That size is sold out." : "Ese tamaño está agotado. Elige otro."; return; }
       var falta = gruposDe(it, sel.salsa).filter(function (g) { return GRUPOS[g].req && !(sel.ops[g] || []).length; })[0];
       if (falta) { err.textContent = t("eligeAlgo", { g: tx(GRUPOS[falta], "n").toLowerCase() }); return; }
       if (pres === "peso") lineasPeso(it, sel.cuartos).forEach(function (x) { agregar(it, { tam: x.tam, salsa: "", cant: x.cant, nota: sel.nota, ops: {}, mitad: "", llevar: sel.llevar }, x.unit); });

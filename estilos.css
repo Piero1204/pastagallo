@@ -1114,3 +1114,10 @@ img,video,svg{max-width:100%}
 .resena-v__e{display:flex;justify-content:center;gap:6px}
 .resena-v__s{width:44px;height:44px;border:0;background:none;font-size:2rem;color:#d9cdb3;cursor:pointer}
 .resena-v__s.on{color:#c9a45c}
+/* Fase 2: tamaño agotado y menús desplegables */
+.seg__o--off{opacity:.45;text-decoration:line-through;pointer-events:none}
+select.campo.desp{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 20px) 52%,calc(100% - 14px) 52%;background-size:6px 6px;background-repeat:no-repeat}
+.salsa-pastas{display:grid;gap:8px}
+.salsa-pasta{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 14px;border:1px solid rgba(169,128,63,.5);background:#fff;color:var(--tinta);font:600 15px/1.25 var(--sans);text-align:left;border-radius:10px;cursor:pointer}
+.salsa-pasta small{font-weight:500;opacity:.75;white-space:nowrap}
+.salsa-pasta:disabled{opacity:.5;cursor:default}
