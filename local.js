@@ -128,6 +128,7 @@
   function riel() {
     var r = h("nav", "lc-riel"); r.setAttribute("aria-label", "Secciones");
     TABS.forEach(function (t, i) {
+      if (t[0] === "cierre" && !horaDeCierre() && S.pest !== "cierre") return;   // Cierre solo aparece de 23:00 (mesas cerradas) o desde las 00:00
       var b = btn("", "lc-riel__b" + (S.vista !== "carta" && S.pest === t[0] ? " on" : ""), function () { irTab(t[0]); });
       b.title = t[1] + " (" + (i + 1) + ")";
       b.appendChild(svg(t[2], "lc-ic")); b.appendChild(h("span", null, t[1]));
@@ -1823,16 +1824,22 @@
     w.appendChild(g);
   }
   /* después de las 23:00 con todas las mesas cerradas, o desde las 00:00: aparece solo el aviso del cierre (una vez por día) */
+  /* ¿Es hora del cierre? Desde las 23:00 si ya no hay mesas abiertas, o desde las 00:00 hasta las 6:00 (el día de negocio cambia a las 6). */
+  function horaDeCierre() {
+    var hr = horaLima(); if (hr < 6) return true; if (hr < 23) return false;
+    try { return !MZ.mesasSalon().filter(function (m) { return m.estado !== "libre" && m.estado !== "unida"; }).length; } catch (e) { return false; }
+  }
   function avisoCierre() {
-    var hr = horaLima(), d = diaLima(), clave = "pg-local-cierre-aviso-" + d.toISOString().slice(0, 10);
+    var d = diaLima(); if (horaLima() < 6) d = new Date(d.getTime() - 86400000);   // pasada la medianoche sigue siendo el cierre de ayer
+    var clave = "pg-local-cierre-aviso-" + d.toISOString().slice(0, 10);
     if (S.pest === "cierre") return;
-    var abiertas = MZ.mesasSalon().filter(function (m) { return m.estado !== "libre" && m.estado !== "unida"; }).length;
-    if (!((hr >= 23 && !abiertas) || hr < 4)) return;
+    if (!horaDeCierre()) return;
     try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, "1"); } catch (e) { return; }
     var cuerpo = h("div"); cuerpo.appendChild(h("p", null, "Ya cerraron las mesas. ¿Vemos el resumen del día y cuadramos la caja?"));
     MZ.abrirModal("🌙 Cierre del día", [cuerpo], [btn("Ahora no", "btn", MZ.cerrarModal), btn("Ver el cierre", "btn prim", function () { MZ.cerrarModal(); irTab("cierre"); })]);
   }
-  setInterval(function () { try { if (S && S.recibido) avisoCierre(); } catch (e) {} }, 60000);
+  var ultHC = null;   // al entrar o salir del horario de cierre se repinta una vez para mostrar u ocultar la pestaña
+  setInterval(function () { try { if (S && S.recibido) { var hc = horaDeCierre(); if (ultHC !== null && hc !== ultHC) MZ.pintar(); ultHC = hc; avisoCierre(); } } catch (e) {} }, 60000);
 
   /* =========================== «CLIENTES» =========================== */
   var tBus = null;
