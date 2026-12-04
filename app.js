@@ -189,7 +189,21 @@
     var h12 = fmtCorto(p.hora);
     return p.dias === 0 ? h12 : p.dias === 1 ? t("cuMananaC", { h: h12 }) : String(t("dias")[p.dia]).slice(0, 3) + " " + h12;
   }
+  /* fases de cierre del servidor (v81): textos cortos y cuenta regresiva; si no hay datos, el cálculo local de siempre */
+  function avisoServidor() {
+    var c = window.PG_CARGA; if (!c || !c.fase) return null;
+    var pasa = Math.floor((Date.now() - (c.recibido || Date.now())) / 60000), en = I.lang === "en";
+    function quedan(x) { return x == null ? null : Math.max(0, x - pasa); }
+    var coc = quedan(c.cierraCocinaEn), lle = quedan(c.cierraLlevarEn), todo = quedan(c.cierraTodoEn);
+    if (c.fase === "normal" && coc != null && coc <= 15) return { abierto: true, texto: t("avCocinaCierra", { n: coc }) };
+    if (c.fase === "solo_llevar_cocina") return { abierto: true, texto: en ? "Kitchen: takeaway only" + (lle != null ? " · closes in " + lle + " min" : "") : "Cocina solo para llevar" + (lle != null ? " · cierra en " + lle + " min" : "") };
+    if (c.fase === "solo_no_cocina") return { abierto: true, texto: en ? "Kitchen closed · drinks and ready products" + (todo != null ? " until 12am" : "") : "Cocina cerrada · bebidas y productos listos" + (todo != null ? " hasta las 12am" : "") };
+    if (c.portada && c.portada.texto && I.lang !== "en") return { abierto: c.fase === "normal" || /abiert/i.test(c.portada.texto), texto: c.portada.texto };
+    return null;
+  }
   function avisoHorario() {
+    var sv = avisoServidor();
+    if (sv) return sv;
     var e = estadoActual(), tiendaYa = tiendaAbiertaAhora();
     if (e.abierto) return { abierto: true, texto: e.faltan <= 15 ? t("avCocinaCierra", { n: e.faltan }) : t("avAbierto") };   // cuenta regresiva de los últimos 15 min
     var rp = proximaApertura(function (d) { var r = C.horario.dias[d]; return r ? [r] : []; });
@@ -899,8 +913,8 @@
         .then(function (r) { return r.json(); })
         .then(function (r) {
           if (!r || r.ok !== true || !r.espera || typeof r.espera !== "object") { window.PG_CARGA = null; pintarEspera(); return; }
-          window.PG_CARGA = { espera: r.espera, alta: r.alta === true };
-          pintarEspera();
+          window.PG_CARGA = { espera: r.espera, alta: r.alta === true, fase: r.fase || "", cierraCocinaEn: r.cierraCocinaEn, cierraLlevarEn: r.cierraLlevarEn, cierraTodoEn: r.cierraTodoEn, portada: r.portada || null, recibido: Date.now() };
+          pintarEspera(); pintarEstado();
           document.dispatchEvent(new Event("pg-carga"));
         }).catch(function () {});
     } catch (e) {}
