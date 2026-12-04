@@ -559,6 +559,24 @@
           var a = ag(it), f = btn("", "agot__f" + (a ? " on" : ""), function () { cambiarDisp(it, a, pintarL); });
           f.appendChild(h("span", null, (MZ.nombreEs(it) || it.n) + (it._sec ? " · " + (it._sec.id === "tienda" ? "Tienda" : it._sec.titulo || "") : "")));
           f.appendChild(h("b", null, a ? "🚫 No disponible · reactivar" : "Disponible")); lista.appendChild(f);
+          // tamaños: agotar solo una variante (ej. la Familiar) — Fase 2
+          if (!a && !it._salsa && it.t && it.t.length > 1) {
+            var ft = h("div", "agot__tams");
+            it.t.forEach(function (x) {
+              var off = (it.at || []).indexOf(x[0]) >= 0;
+              ft.appendChild(btn((off ? "🚫 " : "") + MZ.tamEs(x[0]) + (off ? " agotada" : ""), "btn peq" + (off ? " on" : ""), function (ev) {
+                var b3 = ev.currentTarget; if (b3.disabled) return;
+                if (!off && !confirm("¿Marcar «" + (MZ.nombreEs(it) || it.n) + " " + MZ.tamEs(x[0]) + "» como agotada hoy?")) return;
+                b3.disabled = true; b3.textContent = "Guardando…";
+                llamar({ mz: "agotado", id: it.id, tam: x[0], agotado: !off }).then(function (r) {
+                  if (!r || !r.ok) { MZ.toast((r && r.error) || "No se pudo guardar.", "mal"); pintarL(); return; }
+                  var l2 = (it.at || []).filter(function (y) { return y !== x[0]; }); if (!off) l2.push(x[0]); if (l2.length) it.at = l2; else delete it.at;
+                  MZ.toast(off ? "✓ " + MZ.tamEs(x[0]) + " disponible otra vez" : "🚫 " + MZ.tamEs(x[0]) + " agotada hoy", "ok"); S.v = ""; pintarL();
+                }).catch(function () { MZ.toast("Sin conexión: no se guardó.", "mal"); pintarL(); });
+              }));
+            });
+            lista.appendChild(ft);
+          }
         });
     }
     bus.addEventListener("input", pintarL); pintarL();

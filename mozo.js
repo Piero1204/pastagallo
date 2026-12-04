@@ -199,7 +199,7 @@
     var f = (lista || []).slice().sort().join(",");
     if (f === firmaAgot) return false;
     firmaAgot = f;
-    Object.keys(PROD).forEach(function (k) { PROD[k].agotado = lista.indexOf(k) >= 0; });
+    Object.keys(PROD).forEach(function (k) { PROD[k].agotado = lista.indexOf(k) >= 0; var at = lista.filter(function (x) { return x.indexOf(k + "|") === 0; }).map(function (x) { return x.slice(k.length + 1); }); if (at.length) PROD[k].at = at; else delete PROD[k].at; });   // at = tamaños agotados (Fase 2)
     SALSAS_TODAS.forEach(function (x) { x.agotado = lista.indexOf(x.id) >= 0; });
     SALSAS = SALSAS_TODAS.filter(function (x) { return !x.agotado; });
     return true;
