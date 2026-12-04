@@ -30,13 +30,80 @@
     x.textContent = t; x.className = "toast on" + (tipo ? " " + tipo : "");
     clearTimeout(tT); tT = setTimeout(function () { x.className = "toast"; }, tipo === "mal" ? 6000 : 2600);
   }
-  function api(o) {
+  function api1(o) {
     if (!API) return Promise.reject(new Error("Falta el enlace del sistema (api) en la carta publicada."));
-    return fetch(API, { method: "POST", body: JSON.stringify(o) }).then(function (r) { return r.json(); }).then(function (r) {
-      if (r && r.sesion === false) { salir(); throw new Error(r.error); }
-      return r;
+    return fetch(API, { method: "POST", body: JSON.stringify(o) }).then(function (r) { return r.json(); }, function (e) { e.red = true; throw e; })
+      .catch(function (e) { if (!e.ses) e.red = true; throw e; })   // sin señal o respuesta rota de Google: se puede reintentar
+      .then(function (r) {
+        if (r && r.sesion === false) { salir(); var e = new Error(r.error); e.ses = true; throw e; }
+        return r;
+      });
+  }
+  /* ---------- acciones en segundo plano sin duplicados (Piero 4-dic) ----------
+     Toda acción que cambia algo lleva una clave única (idem). Se guarda en el equipo (cola) y se reintenta sola con la MISMA clave
+     hasta que el servidor responde (sin señal, la app cerrada y vuelta a abrir…). El servidor ignora la clave repetida y devuelve
+     la primera respuesta: nunca se registra dos veces. Las lecturas (estado, cuenta, búsquedas…) van directo. */
+  var K_COLA = "pg-cola1", enVuelo = {};
+  var LECT = { estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
+    l_disp: 1, l_estado: 1, l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1 };
+  function esCambio(o) {
+    if (!o) return false;
+    if (o.mz) return !LECT[o.mz];
+    return (o.ext === "tienda" || o.ext === "caja") && !/^(productos|historial|cbuscar|estado|cierre)$/.test(String(o.op || ""));
+  }
+  function colaQuitar(k) { var c = leer(K_COLA, {}); if (c[k]) { delete c[k]; guardar(K_COLA, c); } delete enVuelo[k]; }
+  function api(o) {
+    if (!esCambio(o)) return api1(o);
+    if (!o.idem) o.idem = uid();
+    var c = leer(K_COLA, {}); c[o.idem] = { o: o, t: Date.now() }; guardar(K_COLA, c); enVuelo[o.idem] = true;
+    return new Promise(function (res, rej) { intentar(o, 0, res, rej); });
+  }
+  function intentar(o, n, res, rej) {
+    api1(o).then(function (r) {
+      if (r && r.enCurso && n < 40) { setTimeout(function () { intentar(o, n + 1, res, rej); }, 2500); return; }   // el servidor todavía procesa esa misma clave
+      colaQuitar(o.idem); senal(true); res(r);
+    }, function (e) {
+      var c = leer(K_COLA, {})[o.idem];
+      if (!e.red || !c || Date.now() - c.t > 20 * 60000) { colaQuitar(o.idem); rej(e); return; }   // pasados 20 min se deja de intentar
+      senal(false);
+      setTimeout(function () { intentar(o, n + 1, res, rej); }, Math.min(15000, 1500 * (n + 1)));
     });
   }
+  /* aviso arriba mientras no hay señal y hay algo esperando */
+  function senal(ok) {
+    var x = document.getElementById("pgSinSenal");
+    if (ok || !Object.keys(enVuelo).length) { if (x) x.remove(); return; }
+    if (!x) { x = h("div", "sin-senal", "📶 Sin señal: lo que tocaste se guardó en este equipo y se envía solo al volver la conexión."); x.id = "pgSinSenal"; document.body.appendChild(x); }
+  }
+  /* al abrir la app: lo que quedó en la cola (se cerró sin señal) se manda otra vez, con su misma clave */
+  function vaciarCola() {
+    var c = leer(K_COLA, {}), n = 0;
+    Object.keys(c).forEach(function (k) {
+      if (enVuelo[k]) return;
+      if (!c[k] || Date.now() - c[k].t > 20 * 60000) { colaQuitar(k); return; }
+      n++; enVuelo[k] = true;
+      new Promise(function (res, rej) { intentar(c[k].o, 0, res, rej); }).then(function (r) {
+        if (r && r.ok === false) toast("No se pudo completar algo pendiente: " + (r.error || ""), "mal"); else { S.v = ""; try { sondear(); } catch (e) {} }
+      }, function () {});
+    });
+    if (n) toast("Enviando " + n + " acción(es) pendiente(s)…", "ok");
+  }
+  /* «✓ Listo» al instante: todo botón que se bloquea mientras espera al servidor (Guardando…, Enviando…, Imprimiendo…) se pinta
+     verde con una barrita que corre hasta que responde; sigue bloqueado para no mandar dos veces. */
+  var VERBO = [[/^(\S+ )?Guardando…?/, "✓ Guardado"], [/^(\S+ )?Enviando a SUNAT…?/, "✓ Enviado a SUNAT"], [/^(\S+ )?Enviando…?/, "✓ Enviado"], [/^(\S+ )?Registrando…?/, "✓ Registrado"],
+    [/^(\S+ )?Imprimiendo…?/, "✓ Enviado a imprimir"], [/^(\S+ )?Cobrando…?/, "✓ Cobrado"], [/^(\S+ )?Procesando…?/, "✓ Listo"]];
+  var lstPend = false;
+  function revisarListos() {
+    lstPend = false;
+    document.querySelectorAll("button").forEach(function (b) {
+      if (b.disabled) {
+        var t = b.textContent.trim();
+        for (var i = 0; i < VERBO.length; i++) if (VERBO[i][0].test(t)) { b.textContent = VERBO[i][1]; b.classList.add("lst"); break; }
+      } else if (b.classList.contains("lst")) b.classList.remove("lst");
+    });
+  }
+  if (window.MutationObserver) new MutationObserver(function () { if (!lstPend) { lstPend = true; requestAnimationFrame(revisarListos); } })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["disabled"] });
 
   /* ---------- marca de la app de tienda (rol cajero) y del panel local (rol local): nombre, tema, íconos y manifest propios ---------- */
   var tiendaModo = false, localModo = false, instalarEv = null;
@@ -600,6 +667,7 @@
     if (fotos === false) document.body.classList.add("sinfotos");
     mantenerPantalla();
     pintar(); sondear(); cargarNombres();
+    setTimeout(vaciarCola, 1500); window.addEventListener("online", vaciarCola);
   }
   var modalPedido = false;
   function pintar() {
