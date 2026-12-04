@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T15:16:16-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T15:16:18-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1398,7 +1398,6 @@ window.CARTA = {
        "g": "bruschetta de champiñones",
        "d": "Pan tostado coronado con funghi, rústico y lleno de sabor.",
        "p": 20,
-       "agotado": true,
        "al": [
         "gluten"
        ],
@@ -1412,7 +1411,6 @@ window.CARTA = {
        "g": "bruschetta a la siciliana",
        "d": "Pan tostado al estilo de Sicilia, con el sabor soleado del Mediterráneo.",
        "p": 18,
-       "agotado": true,
        "al": [
         "gluten"
        ],
@@ -4018,5 +4016,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-04T15:16:16-05:00"
+ "publicado": "2026-12-04T15:16:18-05:00"
 };
