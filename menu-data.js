@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-03T17:25:19-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T15:14:38-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3771,7 +3771,7 @@ window.CARTA = {
      "items": [
       {
        "id": "tienda-ravioles-carne",
-       "n": "Ravioles de carne",
+       "n": "Ravioles de Carne",
        "g": "ravioles de carne",
        "d": "Ravioles frescos rellenos de carne, los mismos que servimos en el restaurante. Listos para cocinar en casa en pocos minutos.",
        "p": 19,
@@ -3782,7 +3782,7 @@ window.CARTA = {
       },
       {
        "id": "tienda-ravioles-queso",
-       "n": "Ravioles de queso",
+       "n": "Ravioles de Queso",
        "g": "ravioles de queso ricotta",
        "d": "Ravioles frescos rellenos de ricotta, suaves y cremosos, hechos en nuestra fábrica. Listos para cocinar en casa en pocos minutos.",
        "p": 19,
@@ -3813,7 +3813,7 @@ window.CARTA = {
       },
       {
        "id": "tienda-spaghetti",
-       "n": "Espagueti",
+       "n": "Spaghetti",
        "d": "El clásico entre los clásicos, en pasta fresca hecha cada día en nuestra fábrica.",
        "p": 10,
        "foto": "fotos/tienda-spaghetti.jpg",
@@ -4015,5 +4015,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-03T17:25:19-05:00"
+ "publicado": "2026-12-04T15:14:38-05:00"
 };
