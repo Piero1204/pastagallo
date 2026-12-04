@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T15:16:18-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T15:39:34-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1424,7 +1424,6 @@ window.CARTA = {
        "g": "100 gramos",
        "d": "Jamón curado al estilo italiano, servido en finas láminas. Porción de 100 gramos.",
        "p": 30,
-       "agotado": true,
        "foto": "https://images.unsplash.com/photo-1598989519542-077da0f51c09?w=700&q=70&auto=format&fit=crop",
        "g_en": "100 grams",
        "d_en": "Italian-style cured ham, served in thin slices. 100-gram portion."
@@ -4016,5 +4015,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-04T15:16:18-05:00"
+ "publicado": "2026-12-04T15:39:34-05:00"
 };
