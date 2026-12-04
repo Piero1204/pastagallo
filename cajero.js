@@ -230,7 +230,11 @@
       "tienda-lasagna-carne": "Lasaña de carne", "tienda-lasagna-espinaca": "Lasaña de espinaca", "tienda-lasagna-champinones": "Lasaña de champiñones",
       "tienda-salsa-carne": "Salsa de carne", "tienda-salsa-tomate": "Salsa de tomate", "tienda-salsa-alfredo": "Salsa Alfredo", "tienda-salsa-amatriciana": "Salsa amatriciana",
       "tienda-salsa-pesto": "Salsa pesto", "tienda-salsa-champinones": "Salsa de champiñones" };
-    function enEspanol(lista) { (lista || []).forEach(function (p) { if (NOMBRE_ES[p.id]) p.nombre = NOMBRE_ES[p.id]; }); S.carro.forEach(function (l) { if (NOMBRE_ES[l.id]) l.nombre = NOMBRE_ES[l.id]; }); return lista; }
+    function enEspanol(lista) { (lista || []).forEach(function (p) {
+        if (NOMBRE_ES[p.id]) p.nombre = NOMBRE_ES[p.id];
+        // pastas sin presentación: paquete de 500 g para poder escribir los kilos (el servidor cobra el precio del producto)
+        if (p.seccion === "tienda" && p.unidad === "unid" && !(p.tam && p.tam.length) && p.precio != null && /ravio|fettu|espague|spaghe|tortell|masa/i.test(p.id + " " + p.nombre)) p.tam = [["1/2 kg", p.precio]];
+      }); S.carro.forEach(function (l) { if (NOMBRE_ES[l.id]) l.nombre = NOMBRE_ES[l.id]; }); return lista; }
     /* última lista de productos guardada en este equipo: se muestra al instante al abrir y se refresca por detrás */
     var K_PRODS = "pg-cajero-prods" + (RESTR ? "-local" : "");
     S.cargando = false; S.cargaOk = false;
@@ -267,6 +271,9 @@
         ".cj-l .t span{font-size:12px;color:var(--gris,#6f5f57)}.cj-l .s{font-weight:800;min-width:70px;text-align:right}",
         ".cj-l{flex-wrap:wrap}.cj-l .t{flex:1 1 100%}.cj-l .ed{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}",
         ".cj-l .ed output{min-width:44px;text-align:center;font-weight:800;font-size:15px}",
+        ".cj-mic{flex:0 0 auto;height:52px;min-width:120px;padding:0 18px;border-radius:14px;background:#4a5d23;color:#fff;font-weight:800;font-size:17px;border:0;box-shadow:0 3px 10px rgba(74,93,35,.35)}.cj-mic.on{background:#b6232a;animation:cjp 1s infinite}@keyframes cjp{50%{opacity:.7}}.cj-bus{display:flex;gap:8px;align-items:center}.cj-bus input{flex:1}" +
+        ".cj-imp2{height:54px;padding:0 16px;border-radius:12px;background:#fff;border:2px solid #d9480f;color:#d9480f;font-weight:700;font-size:15px}.cj-imp2:disabled{opacity:.6}" +
+        ".cj-chk{display:flex;align-items:center;gap:10px;margin:12px 0 4px;font-size:16px;font-weight:600;cursor:pointer}.cj-chk input{width:22px;height:22px}" +
         ".cj-go.cj-imp{background:#d9480f;border-color:#d9480f;color:#fff;font-size:18px;box-shadow:0 4px 14px rgba(217,72,15,.35)}.cj-go.cj-imp:disabled{background:#9a5a3c;opacity:1}",
         ".cj-pres1{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cj-pres1 button{height:72px;font-size:20px;border-radius:14px}",
         ".cj-del-b{height:44px;padding:0 12px;border-radius:10px;background:#fff;border:2px solid var(--vino,#4b5a24);color:var(--vino,#4b5a24);font-weight:800;font-size:14px}.cj-cli2{margin:4px 0}.cj-cli2 .bcli{margin-bottom:6px}",
@@ -413,6 +420,8 @@
       inBus.value = S.q; inBus.setAttribute("autocomplete", "off"); inBus.setAttribute("aria-label", "Buscar producto");
       inBus.addEventListener("input", function () { S.q = inBus.value; pintarProds(); });
       f.appendChild(inBus);
+      var SRc = root.SpeechRecognition || root.webkitSpeechRecognition;
+      if (SRc) { var mic = btn(S.oyendo ? "■ Detener" : "🎤 Dictar", "cj-mic" + (S.oyendo ? " on" : ""), function () { dictar(SRc, mic); }); mic.title = "Di el pedido: «un kilo de ravioles de carne y medio de salsa de carne»"; f.appendChild(mic); }
       cuerpo.appendChild(f);
       if (!S.prods.length) {
         // «no hay productos» SOLO si una carga terminó bien y trajo 0; mientras carga, esqueletos
@@ -432,6 +441,107 @@
       }
       zonaProds = h("div", "cj-prods"); wrap.appendChild(zonaProds); cuerpo.appendChild(wrap);
       pintarProds();
+    }
+    /* ---------- dictar por voz (Piero 4-dic): «un kilo de ravioles de carne, medio de salsa de carne y dos espaguetis» ---------- */
+    var recT = null;
+    function dictar(SRc, mic) {
+      if (recT) { try { recT.stop(); } catch (e) {} return; }
+      var r; try { r = new SRc(); } catch (e) { toast("No se pudo activar el micrófono.", "mal"); return; }
+      recT = r; r.lang = "es-PE"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 3;
+      var fin = "", alts = [];
+      S.oyendo = true; mic.textContent = "■ Detener"; mic.classList.add("on"); inBus.value = ""; inBus.placeholder = "Escuchando… habla ahora";
+      r.onresult = function (ev) {
+        var int = "";
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) { fin += ev.results[i][0].transcript + " "; for (var a = 1; a < ev.results[i].length; a++) alts.push(ev.results[i][a].transcript); }
+          else int += ev.results[i][0].transcript;
+        }
+        inBus.value = (fin + int).trim();
+      };
+      r.onerror = function (ev) { var c = ev && ev.error; if (c === "not-allowed" || c === "service-not-allowed") toast("Da permiso al micrófono en el navegador.", "mal"); else if (c === "no-speech") toast("No te escuché. Intenta de nuevo.", "mal"); };
+      r.onend = function () {
+        recT = null; S.oyendo = false; mic.textContent = "🎤 Dictar"; mic.classList.remove("on"); inBus.placeholder = "Buscar producto";
+        var txt = fin.trim(); inBus.value = ""; S.q = "";
+        if (txt) aplicarDictado(txt, alts);
+        pintarProds();
+      };
+      setTimeout(function () { if (recT === r) { try { r.stop(); } catch (e) {} } }, 30000);
+      try { r.start(); } catch (e) { recT = null; S.oyendo = false; mic.textContent = "🎤 Dictar"; mic.classList.remove("on"); }
+    }
+    var VOZ_NUM = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, medio: 0.5, media: 0.5, cuarto: 0.25 };
+    var VOZ_STOP = { de: 1, del: 1, la: 1, el: 1, los: 1, las: 1, con: 1, en: 1, por: 1, favor: 1, porfa: 1, quiero: 1, dame: 1, deme: 1, me: 1, da: 1, para: 1, llevar: 1, kilo: 1, kilos: 1, kg: 1, gramos: 1, g: 1, gr: 1, paquete: 1, paquetes: 1, bolsa: 1, bolsas: 1, unidad: 1, unidades: 1, y: 1, tambien: 1, mas: 1, ademas: 1 };
+    var VOZ_SIN = [[/\bsalsa de carne\b|\bbolo[gn]*[ne]+sa\b|\bbolognese\b|\bragu\b/g, "salsa carne"], [/\bblanca\b|\balfredo\b/g, "alfredo"], [/\bhongos\b|\bchampin+ones\b/g, "champinones"],
+      [/\btomate\b|\bpomodoro\b|\broja\b/g, "tomate"], [/\bfet+u+c*h?[ie]+n+[ie]s?\b/g, "fettuccine"], [/\bespaguet+i?s?\b|\bspag+h?et+i\b|\bspaghetti\b/g, "espagueti"],
+      [/\bravioli[s]?\b|\braviol\b/g, "ravioles"], [/\bricota\b|\bricotta\b/g, "queso"], [/\blasagna[s]?\b|\blasanas\b/g, "lasana"], [/\btortelini[s]?\b|\btortellinis\b/g, "tortellini"], [/\bverdes\b/g, "verde"], [/\bespinacas?\b/g, "espinaca"]];
+    function vozNorm(t) { var s = L.norm(t).replace(/ñ/g, "n").replace(/[¿?¡!.]/g, " "); VOZ_SIN.forEach(function (x) { s = s.replace(x[0], x[1]); }); return s.replace(/\s+/g, " ").trim(); }
+    function vozParecido(a, b) {   // tolera una letra de diferencia en palabras largas y plurales
+      if (a === b) return true;
+      if (a.replace(/e?s$/, "") === b.replace(/e?s$/, "")) return true;
+      if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+      var d = 0, i = 0, j = 0;
+      while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+      return d + (a.length - i) + (b.length - j) <= 1;
+    }
+    function vozProducto(pal) {
+      var mejor = null, pm = 0;
+      S.prods.forEach(function (p) {
+        var tp = vozNorm(p.nombre).split(" ").filter(function (w) { return w && !VOZ_STOP[w]; }); if (!tp.length) return;
+        var hit = 0; tp.forEach(function (w) { if (pal.some(function (q) { return vozParecido(q, w); })) hit++; });
+        var extra = pal.filter(function (q) { return !tp.some(function (w) { return vozParecido(q, w); }); }).length;
+        var sc = hit / tp.length - extra * 0.15 + (p.seccion === "tienda" ? 0.05 : 0);
+        if (hit && sc > pm) { pm = sc; mejor = p; }
+      });
+      return pm >= 0.5 ? mejor : null;
+    }
+    function aplicarDictado(txt, alts) {
+      var s = vozNorm(txt)
+        .replace(/\b(\d+|un|uno|dos|tres|cuatro|cinco) kilos? y medio\b/g, function (m, n) { return ((VOZ_NUM[n] || +n) + 0.5) + " kg"; })
+        .replace(/\b(\d+|un|uno|dos|tres|cuatro|cinco) kilos? y cuarto\b/g, function (m, n) { return ((VOZ_NUM[n] || +n) + 0.25) + " kg"; })
+        .replace(/\bkilo y medio\b/g, "1.5 kg")
+        .replace(/\btres cuartos( de kilo)?\b/g, "0.75 kg").replace(/\bmedio kilo\b|\b1\/2 kilo\b|\bmedio\b(?= de )/g, "0.5 kg").replace(/\b(un )?cuarto( de kilo)?\b|\b1\/4( kilo)?\b/g, "0.25 kg")
+        .replace(/\b(\d+) ?(gramos|gr|g)\b/g, function (m, n) { return (+n / 1000) + " kg"; })
+        .replace(/\b(\d+(?:[.,]\d+)?|un|uno|una|dos|tres|cuatro|cinco|seis) (kilos?|kg)\b/g, function (m, n) { return (VOZ_NUM[n] || +String(n).replace(",", ".")) + " kg"; })
+        .replace(/(^|[^\d.] )kilos?\b/g, "$11 kg");
+      var partes = s.split(/\s*(?:,| y | mas | tambien | ademas | luego | despues )\s*/), ok = [], no = [];
+      partes.forEach(function (pt) {
+        pt = pt.trim(); if (!pt) return;
+        var kg = null, n = null, m;
+        if ((m = pt.match(/(\d+(?:\.\d+)?) kg/))) { kg = +m[1]; pt = pt.replace(m[0], " "); }
+        var pal = pt.split(" ").filter(Boolean);
+        if (pal.length && (VOZ_NUM[pal[0]] != null || /^\d+$/.test(pal[0]))) { n = VOZ_NUM[pal[0]] != null ? VOZ_NUM[pal[0]] : +pal[0]; pal.shift(); if (n < 1) { kg = (kg || 1) * n; n = null; } }
+        pal = pal.filter(function (w) { return !VOZ_STOP[w] && VOZ_NUM[w] == null; });
+        if (!pal.length) return;
+        var p = vozProducto(pal);
+        if (!p) { no.push(pal.join(" ")); return; }
+        ok.push(vozAgregar(p, n, kg));
+      });
+      if (!ok.length && !no.length) return;
+      cambioCarro();
+      if (ok.length) toast("🎤 " + ok.join(" · ") + (no.length ? " — no entendí: " + no.join(", ") : ""), no.length ? "" : "ok");
+      else toast("No entendí: " + no.join(", ") + ". Intenta otra vez o escríbelo.", "mal");
+    }
+    function vozAgregar(p, n, kg) {
+      var cant = n || 1;
+      if (p.unidad === "kg" || p.unidad === "g" || p.unidad === "lt") {
+        var c = kg != null ? kg : cant; if (p.unidad === "g") c = c * 1000;
+        var exG = S.carro.filter(function (l) { return l.id === p.id; })[0];
+        if (exG) exG.cant = L.r2(exG.cant + c); else S.carro.push({ id: p.id, nombre: p.nombre, sku: p.sku, unidad: p.unidad, unit: p.precio, tam: "", cant: c });
+        return L.fmtCant(c, p.unidad) + " de " + minus(p.nombre);
+      }
+      var pm = modoPres(p);
+      if (p.tam && p.tam.length) {
+        if (pm === "peso") { var q = Math.max(1, Math.round((kg != null ? kg * cant : 0.5 * cant) / 0.25)); var ya = S.carro.filter(function (l) { return l.id === p.id; }).reduce(function (a, l) { return a + (l.tam === "1/2 kg" ? 2 : 1) * l.cant; }, 0); fijarCuartos(p, ya + q); return pesoTxt(q * 0.25) + " de " + minus(p.nombre); }
+        var tam = null;
+        if (kg != null) { tam = (p.tam.filter(function (t) { return Math.abs((kgDe(t[0]) || 0) - kg) < 0.001; })[0] || [null])[0]; if (!tam && pm === "paq") { cant = Math.max(1, Math.round(kg * cant / 0.5)); tam = "1/2 kg"; } }
+        tam = tam || tamDefecto(p);
+        var ex = S.carro.filter(function (l) { return l.id === p.id && l.tam === tam; })[0];
+        ponerLinea(p, tam, Math.min(999, (ex ? ex.cant : 0) + cant));
+        return cant + " × " + minus(p.nombre) + " (" + presTxt(tam) + ")";
+      }
+      if (kg != null && p.unidad === "unid" && /pasta|ravio|fettu|espague|tortell|lasa|salsa/.test(L.norm(p.nombre))) cant = Math.max(1, Math.round(kg / 0.5) * (n || 1));   // pastas: paquete de 500 g
+      var e2 = S.carro.filter(function (l) { return l.id === p.id && !l.tam; })[0];
+      if (e2) e2.cant = Math.min(99, e2.cant + cant); else S.carro.push({ id: p.id, nombre: p.nombre, sku: p.sku, unidad: p.unidad, unit: p.precio, tam: "", cant: cant });
+      return cant + " × " + minus(p.nombre);
     }
     function esqueletos() {
       var w = h("div", "cj-carga"); w.setAttribute("role", "status"); w.setAttribute("aria-live", "polite");
@@ -676,7 +786,10 @@
       if (u) tot.appendChild(btn("Vaciar", "", function () { if (root.confirm("¿Vaciar la venta?")) { S.carro = []; cambioCarro(); } }));
       if (u) tot.appendChild(btn("🛵 Es delivery", "cj-del-b", abrirDelivery));
       /* REGLA R34: primero «🖨 Imprimir comprobante» (grande); recién impreso ESE carrito aparece «Cobrar». Si el carrito cambia, se vuelve a imprimir. */
-      if (u && !carroImpreso()) {
+      if (RESTR) {   // panel del local (Piero 4-dic): «Registrar» directo, sin gastar papel; imprimir queda como opción
+        if (u) { var bi2 = btn(S.imprimiendo ? "🖨 Imprimiendo…" : carroImpreso() ? "🖨 Impreso ✓" : "🖨 Imprimir", "cj-imp2", imprimirComprobante); bi2.disabled = !!S.imprimiendo; tot.appendChild(bi2); }
+        var gr = btn("✓ Registrar", "cj-go", abrirCobro); gr.disabled = !u; tot.appendChild(gr);
+      } else if (u && !carroImpreso()) {
         var bi = btn(S.imprimiendo ? "🖨 Imprimiendo…" : "🖨 Imprimir comprobante", "cj-go cj-imp", imprimirComprobante); bi.disabled = !!S.imprimiendo; tot.appendChild(bi);
       } else {
         var go = btn("Cobrar", "cj-go", abrirCobro); go.disabled = !u; tot.appendChild(go);
@@ -696,7 +809,9 @@
     function abrirCobro() {
       var sub = L.totalCarro(S.carro), dTipo = "", dVal = null, dMot = null, metodo = "", compTipo = "";
       var cuerpoH = [], err = h("div", "cj-err"), totalTxt = h("div", "cj-res ok");
-      var ok = btn("Confirmar venta", "ok", enviar);
+      var ok = btn(RESTR ? "✓ Registrar venta" : "Confirmar venta", "ok", enviar);
+      var chkImp = null;
+      if (RESTR && !carroImpreso()) { chkImp = h("input"); chkImp.type = "checkbox"; }
       var bloqueDesc = h("div"), btnDesc = btn("＋ Descuento", "", function () { mostrarDesc(true); btnDesc.remove(); });
       function mostrarDesc(foco) {
         var chips = h("div", "cj-chips");
@@ -743,6 +858,11 @@
       fNom.setAttribute("maxlength", "120"); fDir.setAttribute("maxlength", "160");
       [fDoc, fNom, fDir, fMail].forEach(function (i) { i.addEventListener("input", recalcular); });
       fDoc.addEventListener("input", function () { var v = fDoc.value.replace(/\D/g, "").slice(0, compTipo === "Factura" ? 11 : 8); if (v !== fDoc.value) fDoc.value = v; });
+      var docUlt = "";   // DNI/RUC completo → nombre o razón social automáticos (panel local: window.PG_DOC)
+      fDoc.addEventListener("input", function () {
+        var n = fDoc.value.replace(/\D/g, ""); if (n === docUlt || !root.PG_DOC || (n.length !== 8 && n.length !== 11)) return; docUlt = n;
+        root.PG_DOC(n).then(function (r) { if (!r || !r.ok || fDoc.value.replace(/\D/g, "") !== n) { if (r && !r.ok) toast(r.error || "No se encontró ese documento.", "mal"); return; } fNom.value = r.razon || r.nombre || fNom.value; if (r.direccion && !fDir.value) fDir.value = r.direccion; recalcular(); });
+      });
       [["", "Sin comprobante"], ["Boleta", "Boleta"], ["Factura", "Factura"]].forEach(function (t) {
         var b = btn(t[1], t[0] === compTipo ? "on" : "", function () {
           compTipo = t[0]; Array.prototype.forEach.call(cChips.children, function (x) { x.classList.toggle("on", x === b); });
@@ -772,8 +892,10 @@
         err.textContent = !t.ok ? t.error : !v.ok ? v.error : "";
         return { t: t, total: total };
       }
-      cuerpoH.push(totalTxt); if (!RESTR) cuerpoH.push(btnDesc, bloqueDesc); cuerpoH.push(pag, bc, cb, err);
-      abrirHoja("Cobrar · " + L.soles(sub), cuerpoH, [btn("Volver", "", cerrarHoja), ok]);
+      cuerpoH.push(totalTxt); if (!RESTR) cuerpoH.push(btnDesc, bloqueDesc); cuerpoH.push(pag, bc, cb);
+      if (chkImp) { var lbImp = h("label", "cj-chk"); lbImp.appendChild(chkImp); lbImp.appendChild(doc.createTextNode(" 🖨 Imprimir ticket")); cuerpoH.push(lbImp); }
+      cuerpoH.push(err);
+      abrirHoja((RESTR ? "Registrar · " : "Cobrar · ") + L.soles(sub), cuerpoH, [btn("Volver", "", cerrarHoja), ok]);
       recalcular();
 
       function enviar() {
@@ -782,6 +904,7 @@
         if (dTipo) carga.descuento = { tipo: dTipo, valor: dVal.value, motivo: dMot.value.trim() };
         if (compTipo) carga.comp = datosComp();
         if (carroImpreso()) carga.sinTicket = true;   // ya se imprimió antes de cobrar: que no salga otra vez
+        else if (RESTR && !(chkImp && chkImp.checked)) carga.sinTicket = true;   // panel local: registrar sin imprimir salvo que lo marque
         var tel = celular(fTel.value);
         if (/^9\d{8}$/.test(tel) || cliSel) {   // ficha del cliente: se guarda al confirmar (nuevo o existente)
           carga.cliente = { tel: /^9\d{8}$/.test(tel) ? tel : celular(cliSel && cliSel.tel), nombre: (cliSel && cliSel.nombre) || (compTipo !== "Factura" ? fNom.value.trim() : "") || "",
@@ -790,13 +913,15 @@
         }
         var snapCli = S.cliente, snapLin = S.carro.map(function (l) { return { id: l.id, nombre: l.nombre, unidad: l.unidad, tam: l.tam || "", cant: l.cant, kilos: L.kilosDe(l), subtotal: L.subtotal(l.unit, l.cant) }; });
         var firma = JSON.stringify(carga);
-        if (!S.pend || S.pend.firma !== firma) S.pend = { firma: firma, cid: L.nuevoCid() };   // mismo contenido = mismo id: un reintento no duplica la venta
+        if (!S.pend) S.pend = leer("pg-cajero-pend", null);   // sobrevive a recargar: si la respuesta se perdió, el reintento usa el mismo cid
+        // el cid se mantiene hasta que el servidor confirme (aunque cambie un dato): si la venta ya entró, el servidor la reconoce y no la duplica
+        if (!S.pend) { S.pend = { firma: firma, cid: L.nuevoCid() }; guardar("pg-cajero-pend", S.pend); }
         carga.cid = S.pend.cid;
         ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
         llamar(carga).then(function (rs) {
-          if (!rs.ok) { ok.textContent = "Confirmar venta"; ok.disabled = false; err.textContent = rs.error || "No se pudo guardar."; if (/otros datos/.test(rs.error || "")) S.pend = null; return; }
+          if (!rs.ok) { ok.textContent = "Confirmar venta"; ok.disabled = false; err.textContent = rs.error || "No se pudo guardar."; if (/otros datos/.test(rs.error || "")) { S.pend = null; guardar("pg-cajero-pend", null); } return; }
           if (snapCli) { rs.venta.cliente = snapCli; registrarSalida(carga.cid, rs.venta.id, snapCli, snapLin); }
-          S.pend = null; S.carro = []; guardarCarro(); S.q = ""; S.cliente = null; guardar("pg-cajero-cliente", null); S.impFirma = ""; guardar(K_IMP_T, "");
+          S.carro = []; guardarCarro(); S.pend = null; guardar("pg-cajero-pend", null); S.q = ""; S.cliente = null; guardar("pg-cajero-cliente", null); S.impFirma = ""; guardar(K_IMP_T, "");
           cerrarHoja(); if (rs.repetida) toast("Esa venta ya estaba registrada: no se duplicó.", "ok");
           pintar();
           /* REGLA (Piero 28-nov): después de cobrar NO se abre otra pantalla (recibo / reimprimir / cerrar). El ticket sale solo

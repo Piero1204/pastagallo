@@ -22,6 +22,8 @@
 (function panelWeb(API, K, clave, montado, revalidar) {
   var prefijo = clave && 'pgc:' + clave + ':';
   var persistentes = ['listarCarta', 'listarOpciones', 'comercioLeer', 'inventarioRecetas', 'tiendaPanelDatos', 'encargosListar', 'enviosListar', 'tiendaCatalogo'];
+  /* Lo primero que se ve al abrir (inicio, pedidos, cuentas): se muestra al instante lo último guardado y se actualiza por detrás (como una app). */
+  var instantaneas = ['panelInicio', 'listarPedidos', 'listarComprobantes', 'cuentasMesas', 'cajaEstado', 'tiendaVentasHoyPanel', 'estadoImpresora', 'leerAjustes', 'equipoLocalEstado', 'clientesEstado', 'dispositivosListar'];
   var temporales = ['dashboard', 'reporteDashboard', 'personalListar', 'personalTurnosListar', 'comprasListar', 'personalRendimiento', 'reporteMozos', 'cocinaConfigListar', 'repartoConfig', 'inventarioConfig', 'cajaConfig'];
   /* Lecturas que se consultan seguido (pedidos cada pocos segundos, etc.): no cuentan como escritura, así no borran la caché. */
   var lecturas = ['versionPedidos', 'listarPedidos', 'panelInicio', 'estadoImpresora', 'listarComprobantes', 'cuentasMesas', 'cajaEstado', 'cajaHistorial',
@@ -29,7 +31,7 @@
     'dispositivosListar', 'estadoSensible', 'turnoHoyMozo', 'personasPanel', 'cuentasCerradas', 'lineasPrecuentaMesa', 'pedidoParaEditar', 'datosEmision',
     'tiendaReporte', 'personalHistorial', 'produccionDia', 'deliveryResumen', 'deliveryClientes', 'cocinaTiempos', 'reglasSalon', 'opinionesListar',
     'equipoLocalEstado', 'reporteMensualEstado', 'verCaptura', 'comprobantePdf', 'reporteDashCsv', 'deliveryCsv', 'clientesExportarCsv'];
-  var memoria = Object.create(null), pendientes = Object.create(null);
+  var memoria = Object.create(null), pendientes = Object.create(null), enVivo = Object.create(null);
   var version = 0, cicloSesion = 0, revocado = false;
   /* Tras una escritura, una copia persistente solo se muestra si ya se refrescó después (así no reaparece un dato viejo). */
   var sucioDesde = -1, limpio = Object.create(null);
@@ -110,7 +112,7 @@
   }
 
   function tipoCache(fn, args) {
-    if (persistentes.indexOf(fn) !== -1) return 'persistente';
+    if (persistentes.indexOf(fn) !== -1 || instantaneas.indexOf(fn) !== -1) return 'persistente';
     if (temporales.indexOf(fn) !== -1 ||
         (fn === 'finanzasPanel' && args[1] && args[1].accion === 'inicio')) return 'memoria';
     return '';
@@ -192,12 +194,18 @@
     if (tipo && !revocado) {
       var id = fn + JSON.stringify(args.slice(1)), anterior = leer(tipo, id);
       var usable = typeof anterior === 'string' && (sucioDesde < 0 || limpio[id] >= sucioDesde);
+      // instantáneas: la copia guardada solo para la PRIMERA lectura al abrir; luego siempre en vivo (pedidos nuevos sin retraso)
+      if (usable && instantaneas.indexOf(fn) !== -1) { if (enVivo[id]) usable = false; enVivo[id] = 1; }
       if (usable) {
         if (ok) setTimeout(function () { ok(JSON.parse(anterior), u); }, 0);
-        actualizar(fn, args, tipo, id, anterior).catch(function () {});
+        var fresca = actualizar(fn, args, tipo, id, anterior);
+        if (fn === 'panelInicio') fresca.then(function () { precargar(args[0]); }, function () {});
+        // si la sesión venció o el código fue revocado, la copia mostrada no vale: se avisa a la vista para que pida entrar de nuevo
+        fresca.catch(function (error) { var m = String((error && error.message) || ''); if (ko && (m.indexOf('SESION_VENCIDA') !== -1 || m === 'No encontrado.')) ko(error, u); });
         return;
       }
       solicitud = actualizar(fn, args, tipo, id, undefined);
+      if (fn === 'panelInicio') solicitud.then(function () { precargar(args[0]); }, function () {});
     } else {
       var ciclo = cicloSesion;
       solicitud = responder(fn, args).then(function (datos) {

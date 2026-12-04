@@ -463,3 +463,4 @@ button.lst:disabled { background: #2e7d32 !important; color: #fff !important; bo
 button.lst:disabled::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 35%; background: rgba(255,255,255,.85); border-radius: 2px; animation: lstBarra 1s ease-in-out infinite; }
 @keyframes lstBarra { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 .sin-senal { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9999; background: #333; color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.3); max-width: 92vw; text-align: center; }
+.kg-fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.kg-fila .lbl{margin:0}.kg-in{width:90px!important;font-size:18px;font-weight:700;text-align:center}.chip-kg{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--oro,#a9803f);background:#fff;font-weight:600;cursor:pointer}

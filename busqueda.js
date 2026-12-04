@@ -71,8 +71,10 @@
     [/^frittata di cipolla$/, ["tortilla de cebolla"]],
     [/^frittata mista$/, ["tortilla mixta"]],
     [/^crepe agli asparagi$/, ["crepes de esparragos", "crepe de esparragos", "crepa de esparragos", "crespelle"]],
-    [/^lasagna di spinaci$/, ["lasagna de espinaca", "lasagna espinaca"]],
-    [/^lasagna agli asparagi$/, ["lasagna de esparragos", "lasagna esparragos"]],
+    [/^lasagna di spinaci$/, ["lasagna de espinaca", "lasagna espinaca", "lasana de espinaca", "lasana verde"]],
+    [/^lasagna di carne$/, ["lasana de carne", "lasagna de carne", "lasagna bolognese", "lasagna bolonesa", "lasagna bolognesa", "lasana bolognesa", "lasana bolonesa", "lasana con carne", "lasagna con salsa de carne"]],
+    [/^fettuccine$/, ["fetuchini", "fetuccini", "fetuchine", "fettuccini", "fetucine"]],
+    [/^lasagna agli asparagi$/, ["lasagna de esparragos", "lasagna esparragos", "lasana de esparragos"]],
     [/^napoletana$/, ["napolitana"]],
     [/^quattro stagioni$/, ["cuatro estaciones", "quattro estaciones"]],
     [/^quattro formaggi$/, ["cuatro quesos", "quattro quesos"]],
@@ -114,6 +116,23 @@
     [/^te$/, ["te", "te caliente"]],
     [/^pina colada$/, ["pina colada"]],
     [/^calice di vino$/, ["copa de vino"]]
+  ];
+  /* Salsas: cómo las nombra la gente al hablar (Piero 4-dic: «bolognese también es salsa de carne»). */
+  var SALSIN = [
+    [/bolognese|ragu/, ["bolonesa", "bolognesa", "bolognese", "boloñesa", "bologna", "ragu", "ragu de carne", "salsa de carne", "de carne molida", "carne molida", "salsa roja con carne", "con carne"]],
+    [/huancaina/, ["a la huancaina", "huancaina", "guancaina", "wancaina", "salsa amarilla"]],
+    [/amatriciana/, ["marchigiana", "amatriciana", "matriciana", "tocino y tomate"]],
+    [/alfredo/, ["alfredo", "salsa blanca", "blanca", "a la crema", "con crema", "jamon y crema"]],
+    [/pesto/, ["pesto", "salsa verde", "al pesto", "tallarines verdes"]],
+    [/rosata/, ["rosata", "rosada", "salsa rosada"]],
+    [/gorgonzola/, ["gorgonzola", "queso azul", "gorgonsola"]],
+    [/quattro formaggi/, ["cuatro quesos", "4 quesos", "quatro formagi", "cuatro formaggi"]],
+    [/puttanesca/, ["putanesca", "puttanesca", "aceitunas y alcaparras"]],
+    [/aglio/, ["ajo y aceite", "aglio olio", "ajo aceite y aji", "al ajo y aceite"]],
+    [/lomo saltado/, ["lomo saltado", "al lomo", "con lomo"]],
+    [/funghi/, ["funghi", "salsa de hongos", "hongos", "con champinones"]],
+    [/carbonara/, ["carbonara", "carbonera", "huevo y tocino"]],
+    [/pomodoro/, ["pomodoro", "salsa de tomate", "tomate"]]
   ];
   /* Categorías genéricas: "una pizza", "pasta", "algo dulce"... → se pregunta cuál. palabra → secciones */
   var HEADS = { pizza: ["pizze"], pizze: ["pizze"], pasta: ["pasta"], fideo: ["pasta"], tallarin: ["pasta"], postre: ["dolci"], dulce: ["dolci"], vino: ["vini"],
@@ -218,9 +237,7 @@
       var dueno = { tipo: "salsa", id: s.id, s: s };
       addAlias(s.n, dueno);
       var b = plano(s.n);
-      if (/bolognese/.test(b)) { addAlias("bolonesa", dueno); addAlias("ragu", dueno); }
-      if (/huancaina/.test(b)) addAlias("a la huancaina", dueno);
-      if (/amatriciana/.test(b)) addAlias("marchigiana", dueno);
+      (SALSIN.filter(function (r) { return r[0].test(b); })[0] || [0, []])[1].forEach(function (x) { addAlias(x, dueno); });
     });
     Object.keys(HEADS).forEach(function (w) {
       var dueno = { tipo: "head", id: w, secs: HEADS[w] };
@@ -1029,7 +1046,8 @@
     function hablar(ta, mic, estadoV) {
       var r;
       try { r = new SR(); } catch (er) { estadoV.textContent = "No se pudo activar el micrófono. Puedes escribir tu pedido."; return; }
-      rec = r; r.lang = "es-PE"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+      rec = r; r.lang = "es-PE"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;   // continuo: no corta en las pausas; se detiene con el botón o a los 25 s
+      setTimeout(function () { if (rec === r) { try { r.stop(); } catch (er) { } } }, 25000);
       var base = ta.value ? ta.value.replace(/\s+$/, "") + " " : "", final = "";
       mic.textContent = "■ Detener"; mic.classList.add("bq-b--rec"); estadoV.textContent = "Escuchando… habla ahora.";
       r.onresult = function (ev) {
