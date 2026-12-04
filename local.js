@@ -1692,6 +1692,16 @@
     var t = h("a", "btn", "📞 Llamar"); t.href = "tel:" + c.tel; acc.appendChild(t);
     var wa = h("a", "btn", "WhatsApp"); wa.href = "https://wa.me/51" + c.tel; wa.target = "_blank"; wa.rel = "noopener"; acc.appendChild(wa);
     if (c.lat != null) { var m = h("a", "btn", "🗺 Ubicación"); m.href = MZ.mapsUrl({ lat: c.lat, lng: c.lng }); m.target = "_blank"; m.rel = "noopener"; acc.appendChild(m); }
+    // bloquear / desbloquear pedidos web de este celular (servidor Fase2.gs: Config telefonos_bloqueados)
+    if (c.bloqueado != null) acc.appendChild(btn(c.bloqueado ? "✓ Desbloquear pedidos web" : "🚫 Bloquear pedidos web", "btn peq", function (ev) {
+      var bq = !c.bloqueado, b2 = ev.currentTarget;
+      if (bq && !confirm("¿Bloquear los pedidos web del " + c.tel + "? No podrá pedir por la carta ni el QR hasta que lo desbloquees.")) return;
+      b2.disabled = true; b2.textContent = "Guardando…";
+      llamar({ mz: "l_bloquear", tel: c.tel, bloquear: bq }).then(function (r) {
+        if (!r || !r.ok) { b2.disabled = false; b2.textContent = bq ? "🚫 Bloquear pedidos web" : "✓ Desbloquear pedidos web"; MZ.toast((r && r.error) || "No se pudo.", "mal"); return; }
+        c.bloqueado = bq; MZ.toast(bq ? "🚫 " + c.tel + " bloqueado para pedidos web" : "✓ " + c.tel + " desbloqueado", "ok"); pintarFicha();
+      }).catch(function () { b2.disabled = false; MZ.toast("Sin conexión.", "mal"); });
+    }));
     d.appendChild(acc);
     d.appendChild(h("h3", null, "Últimos pedidos"));
     if (!CLI.ficha.historial) { d.appendChild(h("p", "lc-vacio", "Cargando…")); return; }

@@ -123,8 +123,8 @@
     function btn(txt, cls, fn) { var b = h("button", cls, txt); b.type = "button"; if (fn) b.addEventListener("click", fn); return b; }
     function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
     function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-    var K = { tema: "pg-coc-tema", mute: "pg-coc-mute", vistos: "pg-coc-vistos", pend: "pg-coc-pend2", dato: "pg-coc-dato", tab: "pg-coc-tab" };
-    var S = { d: leer(K.dato, null), tab: leer(K.tab, "todas"), oscuro: leer(K.tema, "oscuro") === "oscuro", mute: leer(K.mute, false) === true,
+    var K = { tema: "pg-coc-tema", mute: "pg-coc-mute", vistos: "pg-coc-vistos", pend: "pg-coc-pend2", dato: "pg-coc-dato", tab: "pg-coc-tab", voz: "pg-coc-voz" };
+    var S = { d: leer(K.dato, null), tab: leer(K.tab, "todas"), oscuro: leer(K.tema, "oscuro") === "oscuro", mute: leer(K.mute, false) === true, voz: leer(K.voz, true) !== false,
       vistos: leer(K.vistos, {}), pend: leer(K.pend, {}), offline: false, ultimo: 0, skew: 0, primera: true, nuevos: {}, wake: null, audioOk: true, enVuelo: false, esperaMs: 6000 };
     var salido = false, tPoll = null, tTick = null, tFlush = null, ac = null;
 
@@ -207,7 +207,28 @@
       Object.keys(S.vistos).forEach(function (k) { if (n0 - S.vistos[k] > 86400000) delete S.vistos[k]; });
       guardar(K.vistos, S.vistos);
       S.primera = false;
-      if (suena && nuevos.length) sonar(false);
+      if (suena && nuevos.length) { sonar(false); hablar(nuevos.filter(function (n) { return S.nuevos[n] === n0; })); }
+    }
+    /* ---------- voz (Fase 2): lee en voz alta cada pedido nuevo: «Mesa 3: una Peruanita familiar, dos pan al ajo» ---------- */
+    var NUM = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
+    function hablarPrueba() { if (root.speechSynthesis && root.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance("Voz de cocina activada"); u.lang = "es-PE"; speechSynthesis.speak(u); } }
+    function hablar(ns) {
+      if (S.mute || !S.voz || !ns.length || !root.speechSynthesis || !root.SpeechSynthesisUtterance) return;
+      ns.forEach(function (n) {
+        var p = S.d.pedidos.filter(function (x) { return x.n === n; })[0]; if (!p) return;
+        var pl = [];
+        Object.keys(p.areas || {}).forEach(function (a) {
+          if (S.tab !== "todas" && S.tab !== a) return;
+          L.platos(p.areas[a]).forEach(function (it) { if (!it.ok) pl.push((NUM[it.c] || String(it.c)) + " " + String(it.n).replace(/\(.*?\)/g, "")); });
+        });
+        if (!pl.length) return;
+        var et = L.etiqueta(p).toLowerCase().replace("#", "número ");
+        var u = new SpeechSynthesisUtterance("Pedido nuevo. " + et + ": " + pl.join(", ") + ".");
+        u.lang = "es-PE"; u.rate = 0.95;
+        var vs = speechSynthesis.getVoices().filter(function (v) { return /^es/i.test(v.lang); });
+        if (vs.length) u.voice = vs.filter(function (v) { return /PE|419|MX|US/.test(v.lang); })[0] || vs[0];
+        setTimeout(function () { speechSynthesis.speak(u); }, 900);   // después del timbre
+      });
     }
     function sondear() {
       if (!vivo()) return;
@@ -291,6 +312,7 @@
       top.appendChild(h("span", "ck-esp"));
       top.appendChild(estadoEl);
       top.appendChild(btn("Historial", "ck-ic", historial));
+      top.appendChild(btn(S.voz ? "🗣" : "🤐", "ck-ic", function () { S.voz = !S.voz; guardar(K.voz, S.voz); toast(S.voz ? "🗣 Voz activada: se leen los pedidos nuevos" : "Voz apagada", "ok"); if (S.voz) hablarPrueba(); pintarTop(); }));
       top.appendChild(btn(S.mute ? "🔕" : "🔔", "ck-ic", function () {
         S.mute = !S.mute; guardar(K.mute, S.mute);
         if (!S.mute) { desbloquearAudio(); sonar(true); }
