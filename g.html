@@ -7,54 +7,269 @@
 <title>Pasta Gallo</title>
 <link rel="icon" href="favicon.png">
 <style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6efe2;color:#4a1519;font:500 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-  .c{text-align:center;padding:24px}.c img{width:72px;height:72px;opacity:.9}
-  .b{width:160px;height:4px;margin:14px auto 0;border-radius:2px;background:rgba(74,21,25,.15);overflow:hidden;position:relative}
-  .b:after{content:"";position:absolute;left:0;top:0;height:100%;width:40%;background:#a9803f;animation:m 1s ease-in-out infinite}
-  @keyframes m{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
-  .err{color:#8b1c1c;margin-top:12px}button{margin-top:12px;padding:10px 16px;border-radius:10px;border:1px solid #a9803f;background:#fff;color:#4a1519;font:600 15px system-ui}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f3f1;color:#4a1519;font:500 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .c{text-align:center;padding:24px}
+  .rueda{width:32px;height:32px;border:3px solid #ded8cf;border-top-color:#a9803f;border-radius:50%;animation:giro .8s linear infinite}
+  @keyframes giro{to{transform:rotate(360deg)}}
+  .err{color:#8b1c1c}button{margin-top:12px;padding:10px 16px;border-radius:10px;border:1px solid #a9803f;background:#fff;color:#4a1519;font:600 15px system-ui}
 </style>
 <script src="menu-data.js"></script>
 </head>
 <body>
-<div class="c" id="carga"><img src="gallo-oro.png" alt=""><div>Cargando…</div><div class="b"></div></div>
+<div class="c" id="carga"><div class="rueda" role="status" aria-label="Abriendo el panel"></div></div>
 <script>
-/* Panel web: solo abre con el código privado al final del enlace (#…). El código no está en este repo. */
-(function () {
-  var API = ((window.CARTA || {}).pedidos || {}).api, K = decodeURIComponent(location.hash.slice(1));
-  var SHIM = "(" + function (API, K) {
-    function rpc(fn, args, ok, ko, u) {
-      fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", k: K, fn: fn, args: args }) })
-        .then(function (r) { return r.json(); })
-        .then(function (r) { if (r && r.ok) { if (ok) ok(r.r, u); } else if (ko) ko(new Error((r && r.error) || "No se pudo completar."), u); },
-              function () { if (ko) ko(new Error("Sin conexión. Intenta de nuevo."), u); });
-    }
-    function corredor(ok, ko, u) {
-      return new Proxy({}, { get: function (_, k) {
-        if (k === "withSuccessHandler") return function (f) { return corredor(f, ko, u); };
-        if (k === "withFailureHandler") return function (f) { return corredor(ok, f, u); };
-        if (k === "withUserObject") return function (o) { return corredor(ok, ko, o); };
-        return function () { rpc(String(k), Array.prototype.slice.call(arguments), ok, ko, u); };
-      } });
-    }
-    window.google = { script: { run: corredor(null, null, null), host: { close: function () {}, setHeight: function () {}, setWidth: function () {} } } };
-  } + ")(" + JSON.stringify(API) + "," + JSON.stringify(K) + ");";
-  function fallo(msg) {
-    var c = document.getElementById("carga");
-    c.innerHTML = '<img src="gallo-oro.png" alt=""><div class="err"></div><button type="button">Reintentar</button>';
-    c.querySelector(".err").textContent = msg; c.querySelector("button").onclick = function () { location.reload(); };
+/* El código privado llega en el fragmento del enlace. Solo su huella identifica las cachés. */
+(function panelWeb(API, K, clave, montado, revalidar) {
+  var prefijo = clave && 'pgc:' + clave + ':';
+  var persistentes = ['listarCarta', 'listarOpciones', 'comercioLeer', 'inventarioRecetas', 'tiendaPanelDatos', 'encargosListar', 'enviosListar', 'tiendaCatalogo'];
+  var temporales = ['dashboard', 'reporteDashboard', 'personalListar', 'personalTurnosListar', 'comprasListar', 'personalRendimiento', 'reporteMozos', 'cocinaConfigListar', 'repartoConfig', 'inventarioConfig', 'cajaConfig'];
+  /* Lecturas que se consultan seguido (pedidos cada pocos segundos, etc.): no cuentan como escritura, así no borran la caché. */
+  var lecturas = ['versionPedidos', 'listarPedidos', 'panelInicio', 'estadoImpresora', 'listarComprobantes', 'cuentasMesas', 'cajaEstado', 'cajaHistorial',
+    'cajaConciliacion', 'leerAjustes', 'hojasLeer', 'hojasLista', 'inventarioKardex', 'clientesBuscar', 'clientesFicha', 'clientesEstado', 'tiendaVentasHoyPanel',
+    'dispositivosListar', 'estadoSensible', 'turnoHoyMozo', 'personasPanel', 'cuentasCerradas', 'lineasPrecuentaMesa', 'pedidoParaEditar', 'datosEmision',
+    'tiendaReporte', 'personalHistorial', 'produccionDia', 'deliveryResumen', 'deliveryClientes', 'cocinaTiempos', 'reglasSalon', 'opinionesListar',
+    'equipoLocalEstado', 'reporteMensualEstado', 'verCaptura', 'comprobantePdf', 'reporteDashCsv', 'deliveryCsv', 'clientesExportarCsv'];
+  var memoria = Object.create(null), pendientes = Object.create(null);
+  var version = 0, cicloSesion = 0, revocado = false;
+  /* Tras una escritura, una copia persistente solo se muestra si ya se refrescó después (así no reaparece un dato viejo). */
+  var sucioDesde = -1, limpio = Object.create(null);
+
+  function peticion(fn, args) {
+    return fetch(API, { method: 'POST', body: JSON.stringify({ ext: 'admin', k: K, fn: fn, args: args }) })
+      .then(function (r) { return r.json(); });
   }
-  function noExiste() { document.title = "Página no encontrada"; document.getElementById("carga").innerHTML = "<div>Página no encontrada.</div>"; }
-  if (!API || K.length !== 45) { noExiste(); return; }
-  fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", k: K, fn: "__html" }) })
-    .then(function (r) { return r.json(); })
-    .then(function (r) {
-      if (r && r.error === "No encontrado.") { noExiste(); return; }
-      if (!r || !r.ok || !r.html) { fallo((r && r.error) || "No se pudo abrir el panel."); return; }
-      var html = r.html.replace(/<head>/i, '<head><meta name="robots" content="noindex"><link rel="icon" href="favicon.png"><script>' + SHIM + "<\/script>");
-      document.open(); document.write(html); document.close();
-    }, function () { fallo("Sin conexión. Revisa el internet e intenta de nuevo."); });
-})();
+
+  function huella() {
+    return Promise.resolve().then(function () {
+      return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(K));
+    }).then(function (buffer) {
+      var bytes = new Uint8Array(buffer), hex = '', i;
+      for (i = 0; i < bytes.length; i++) hex += ('0' + bytes[i].toString(16)).slice(-2);
+      return API + ':' + hex;
+    }, function () { return null; });
+  }
+
+  function copiaHtml(id, modo, html) {
+    if (!id) return Promise.resolve();
+    return new Promise(function (resolver) {
+      var abrir = window.indexedDB.open('pg-panel', 1);
+      abrir.onupgradeneeded = function () { abrir.result.createObjectStore('html'); };
+      abrir.onerror = abrir.onblocked = function () { resolver(); };
+      abrir.onsuccess = function () {
+        var db = abrir.result;
+        try {
+          var tx = db.transaction('html', modo === 'leer' ? 'readonly' : 'readwrite');
+          var almacen = tx.objectStore('html'), op;
+          if (modo === 'leer') op = almacen.get(id);
+          else if (modo === 'borrar') op = almacen.delete(id);
+          else op = almacen.put(html, id);
+          tx.oncomplete = function () { db.close(); resolver(op.result); };
+          tx.onabort = tx.onerror = function () { db.close(); resolver(); };
+        } catch (e) { db.close(); resolver(); }
+      };
+    }).catch(function () {});
+  }
+
+  function invalidar() {
+    memoria = Object.create(null);
+    pendientes = Object.create(null);
+    version++;
+    sucioDesde = version;
+    /* Las copias persistentes siguen visibles, pero cada lectura las revalida en red. */
+  }
+
+  function borrarDatos(id) {
+    cicloSesion++;
+    invalidar();
+    if (!id) return;
+    var inicio = 'pgc:' + id + ':';
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var nombre = localStorage.key(i);
+        if (nombre && nombre.indexOf(inicio) === 0) localStorage.removeItem(nombre);
+      }
+    } catch (e) {}
+  }
+
+  function revocar(id) {
+    revocado = true;
+    borrarDatos(id);
+    return copiaHtml(id, 'borrar');
+  }
+
+  function pedirHtml(id) {
+    return peticion('__html').then(function (r) {
+      if (r && r.error === 'No encontrado.') {
+        return revocar(id).then(function () { return r; });
+      }
+      if (!revocado && r && r.ok && r.html) {
+        return copiaHtml(id, 'guardar', r.html).then(function () { return r; });
+      }
+      return r;
+    });
+  }
+
+  function tipoCache(fn, args) {
+    if (persistentes.indexOf(fn) !== -1) return 'persistente';
+    if (temporales.indexOf(fn) !== -1 ||
+        (fn === 'finanzasPanel' && args[1] && args[1].accion === 'inicio')) return 'memoria';
+    return '';
+  }
+
+  function leer(tipo, id) {
+    if (tipo === 'memoria' || !prefijo) return memoria[id];
+    try {
+      var json = localStorage.getItem(prefijo + id);
+      if (json !== null) {
+        JSON.parse(json);
+        return json;
+      }
+    } catch (e) {}
+  }
+
+  function guardar(tipo, id, json) {
+    limpio[id] = version;
+    if (tipo === 'memoria' || !prefijo) memoria[id] = json;
+    else {
+      try { localStorage.setItem(prefijo + id, json); } catch (e) {}
+    }
+  }
+
+  function responder(fn, args) {
+    if (revocado) return Promise.reject(new Error('No encontrado.'));
+    return peticion(fn, args).then(function (r) {
+      if (r && r.ok) return r.r;
+      var mensaje = (r && r.error) || 'No se pudo completar.';
+      throw new Error(mensaje);
+    }, function () { throw new Error('Sin conexión. Intenta de nuevo.'); });
+  }
+
+  function registrarError(error, ciclo) {
+    if (error.message === 'No encontrado.') revocar(clave);
+    else if (ciclo === cicloSesion && error.message.indexOf('SESION_VENCIDA') !== -1) borrarDatos(clave);
+  }
+
+  function actualizar(fn, args, tipo, id, anterior) {
+    if (pendientes[id]) return pendientes[id];
+    var generacion = version, ciclo = cicloSesion;
+    var habiaCopia = typeof anterior === 'string';
+    var solicitud = responder(fn, args).then(function (datos) {
+      if (generacion === version) {
+        var json = JSON.stringify(datos);
+        if (json !== anterior) {
+          guardar(tipo, id, json);
+          if (habiaCopia) setTimeout(function () {
+            if (generacion === version) window.dispatchEvent(new CustomEvent('pg-fresco', { detail: { fn: fn } }));
+          }, 0);
+        }
+      }
+      return datos;
+    }, function (error) {
+      registrarError(error, ciclo);
+      throw error;
+    });
+    pendientes[id] = solicitud;
+    function liberar() { if (pendientes[id] === solicitud) delete pendientes[id]; }
+    solicitud.then(liberar, liberar);
+    return solicitud;
+  }
+
+  function precargar(sesion) {
+    var ciclo = cicloSesion;
+    persistentes.forEach(function (fn, i) {
+      setTimeout(function () {
+        if (ciclo !== cicloSesion) return;
+        var args = fn === 'encargosListar' ? [sesion, { estado: 'activos' }] : [sesion];
+        var id = fn + JSON.stringify(args.slice(1));
+        actualizar(fn, args, 'persistente', id, leer('persistente', id)).catch(function () {});
+      }, (i + 1) * 400);
+    });
+  }
+
+  function rpc(fn, args, ok, ko, u) {
+    var tipo = tipoCache(fn, args), solicitud;
+    if (fn === 'cerrarSesion') borrarDatos(clave);
+    if (tipo && !revocado) {
+      var id = fn + JSON.stringify(args.slice(1)), anterior = leer(tipo, id);
+      var usable = typeof anterior === 'string' && (sucioDesde < 0 || limpio[id] >= sucioDesde);
+      if (usable) {
+        if (ok) setTimeout(function () { ok(JSON.parse(anterior), u); }, 0);
+        actualizar(fn, args, tipo, id, anterior).catch(function () {});
+        return;
+      }
+      solicitud = actualizar(fn, args, tipo, id, undefined);
+    } else {
+      var ciclo = cicloSesion;
+      solicitud = responder(fn, args).then(function (datos) {
+        if (ciclo === cicloSesion) {
+          if (fn === 'panelInicio') precargar(args[0]);
+          else if (lecturas.indexOf(fn) === -1 && !(fn === 'finanzasPanel' && args[1] && args[1].accion === 'exportar')) invalidar();
+        }
+        return datos;
+      }, function (error) {
+        registrarError(error, ciclo);
+        throw error;
+      });
+    }
+    solicitud.then(function (datos) { if (ok) ok(datos, u); },
+      function (error) { if (ko) ko(error, u); });
+  }
+
+  function corredor(ok, ko, u) {
+    return new Proxy({}, { get: function (_, k) {
+      if (k === 'withSuccessHandler') return function (f) { return corredor(f, ko, u); };
+      if (k === 'withFailureHandler') return function (f) { return corredor(ok, f, u); };
+      if (k === 'withUserObject') return function (o) { return corredor(ok, ko, o); };
+      return function () { rpc(String(k), Array.prototype.slice.call(arguments), ok, ko, u); };
+    } });
+  }
+
+  if (montado) {
+    window.google = { script: { run: corredor(null, null, null), host: { close: function () {}, setHeight: function () {}, setWidth: function () {} } } };
+    /* Esta petición vive en el documento montado y solo actualiza la próxima apertura. */
+    if (revalidar) pedirHtml(clave).catch(function () {});
+    return;
+  }
+
+  function fallo(msg, reintentar) {
+    var c = document.getElementById('carga');
+    c.innerHTML = '<div class="err"></div>' + (reintentar ? '<button type="button">Reintentar</button>' : '');
+    c.querySelector('.err').textContent = msg;
+    if (reintentar) c.querySelector('button').onclick = function () { location.reload(); };
+  }
+
+  function montar(html, id, desdeCache) {
+    var args = JSON.stringify([API, K, id, true, desdeCache]).replace(/</g, '\\u003c');
+    var shim = '(' + panelWeb + ').apply(null,' + args + ');';
+    html = html.replace(/<head>/i, function (head) {
+      return head + '<meta name="robots" content="noindex"><link rel="icon" href="favicon.png"><script>' + shim + '<\/script>';
+    });
+    document.open();
+    document.write(html);
+    document.close();
+  }
+
+  if (!API || K.length !== 45) {
+    document.title = 'Página no encontrada';
+    fallo('Página no encontrada.', false);
+    return;
+  }
+  huella().then(function (id) {
+    return copiaHtml(id, 'leer').then(function (html) {
+      if (html) { montar(html, id, true); return; }
+      return pedirHtml(id).then(function (r) {
+        if (r && r.error === 'No encontrado.') {
+          document.title = 'Página no encontrada';
+          fallo('Página no encontrada.', true);
+        } else if (!r || !r.ok || !r.html) {
+          fallo((r && r.error) || 'No se pudo abrir el panel.', true);
+        } else montar(r.html, id, false);
+      });
+    });
+  }).catch(function () { fallo('Sin conexión. Revisa el internet e intenta de nuevo.', true); });
+})(((window.CARTA || {}).pedidos || {}).api, (function () {
+  try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; }
+})(), null, false, false);
 </script>
 </body>
 </html>

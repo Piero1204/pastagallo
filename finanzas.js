@@ -4,6 +4,8 @@
 (function () {
   "use strict";
   var API = (window.CARTA && CARTA.pedidos && CARTA.pedidos.api) || "";
+  /* 4-dic: Finanzas vive DENTRO del panel de administración (iframe). El panel presta su sesión: PG_FIN(o) → Promise. */
+  var PANEL = null; try { if (window.parent !== window && typeof window.parent.PG_FIN === "function") PANEL = window.parent.PG_FIN; } catch (e) { PANEL = null; }
   var K_TOKEN = "pgfin:t", K_CACHE = "pgfin:c:", K_PER = "pgfin:per";
   var app = document.getElementById("app");
   var S = { token: leer(K_TOKEN), tab: "resumen", periodo: leerJson(K_PER) || { periodo: "mes" }, mes: "", datos: null, cargando: false, lineaPL: "total" };
@@ -56,6 +58,7 @@
 
   /* ---------- API ---------- */
   function api(o) {
+    if (PANEL) return Promise.resolve(PANEL(o)).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || "No se pudo completar."); return r; });
     if (!API) return Promise.reject(new Error("No se encontró la dirección del servidor (menu-data.js)."));
     o.ext = "finanzas"; if (S.token && !o.token) o.token = S.token;
     return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), redirect: "follow", credentials: "omit" })
@@ -431,8 +434,10 @@
     h += item("supuestos", "ajustes", "Supuestos", (d.revisado ? "Revisados" : "Por revisar") + " · IGV, % de costo, comisiones, beneficios");
     h += item("lineas", "mapa", "Líneas de negocio", "Qué sección o producto va a cada línea");
     h += item("exportar", "bajar", "Exportar para el contador", "CSV de ventas, resultados, gastos, compras, planilla…");
-    h += item("clave", "llave", "Cambiar contraseña", "Cierra las demás sesiones");
-    h += item("salir", "salir", "Cerrar sesión", "Borra los datos guardados en este teléfono");
+    if (!PANEL) {
+      h += item("clave", "llave", "Cambiar contraseña", "Cierra las demás sesiones");
+      h += item("salir", "salir", "Cerrar sesión", "Borra los datos guardados en este teléfono");
+    }
     return h;
   }
   function vPersonal() {
@@ -582,5 +587,8 @@
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && S.token && S.datos && Date.now() - Date.parse(S.datos.generado) > 5 * 60000) cargar(); });
 
   if (!API) { app.innerHTML = '<div class="login"><div class="login-caja"><h1>Finanzas</h1><p>No se pudo leer la dirección del servidor. Recarga la página.</p></div></div>'; return; }
-  if (S.token) iniciar(); else pintarLogin();
+  if (PANEL) { document.documentElement.className += " en-panel"; S.token = "panel"; iniciar(); }
+  else if (window.parent === window) {   // ya no hay app aparte: Finanzas está dentro del panel de administración
+    app.innerHTML = '<div class="login"><div class="login-caja"><h1>Finanzas</h1><p>Finanzas ahora está dentro del panel de administración (área Finanzas).</p></div></div>';
+  } else if (S.token) iniciar(); else pintarLogin();
 })();
