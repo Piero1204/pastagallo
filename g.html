@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pasta Gallo</title>
+<link rel="icon" href="favicon.png">
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6efe2;color:#4a1519;font:500 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .c{text-align:center;padding:24px}.c img{width:72px;height:72px;opacity:.9}
+  .b{width:160px;height:4px;margin:14px auto 0;border-radius:2px;background:rgba(74,21,25,.15);overflow:hidden;position:relative}
+  .b:after{content:"";position:absolute;left:0;top:0;height:100%;width:40%;background:#a9803f;animation:m 1s ease-in-out infinite}
+  @keyframes m{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+  .err{color:#8b1c1c;margin-top:12px}button{margin-top:12px;padding:10px 16px;border-radius:10px;border:1px solid #a9803f;background:#fff;color:#4a1519;font:600 15px system-ui}
+</style>
+<script src="menu-data.js"></script>
+</head>
+<body>
+<div class="c" id="carga"><img src="gallo-oro.png" alt=""><div>Cargando…</div><div class="b"></div></div>
+<script>
+/* Panel web: solo abre con el código privado al final del enlace (#…). El código no está en este repo. */
+(function () {
+  var API = ((window.CARTA || {}).pedidos || {}).api, K = decodeURIComponent(location.hash.slice(1));
+  var SHIM = "(" + function (API, K) {
+    function rpc(fn, args, ok, ko, u) {
+      fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", k: K, fn: fn, args: args }) })
+        .then(function (r) { return r.json(); })
+        .then(function (r) { if (r && r.ok) { if (ok) ok(r.r, u); } else if (ko) ko(new Error((r && r.error) || "No se pudo completar."), u); },
+              function () { if (ko) ko(new Error("Sin conexión. Intenta de nuevo."), u); });
+    }
+    function corredor(ok, ko, u) {
+      return new Proxy({}, { get: function (_, k) {
+        if (k === "withSuccessHandler") return function (f) { return corredor(f, ko, u); };
+        if (k === "withFailureHandler") return function (f) { return corredor(ok, f, u); };
+        if (k === "withUserObject") return function (o) { return corredor(ok, ko, o); };
+        return function () { rpc(String(k), Array.prototype.slice.call(arguments), ok, ko, u); };
+      } });
+    }
+    window.google = { script: { run: corredor(null, null, null), host: { close: function () {}, setHeight: function () {}, setWidth: function () {} } } };
+  } + ")(" + JSON.stringify(API) + "," + JSON.stringify(K) + ");";
+  function fallo(msg) {
+    var c = document.getElementById("carga");
+    c.innerHTML = '<img src="gallo-oro.png" alt=""><div class="err"></div><button type="button">Reintentar</button>';
+    c.querySelector(".err").textContent = msg; c.querySelector("button").onclick = function () { location.reload(); };
+  }
+  function noExiste() { document.title = "Página no encontrada"; document.getElementById("carga").innerHTML = "<div>Página no encontrada.</div>"; }
+  if (!API || K.length !== 45) { noExiste(); return; }
+  fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", k: K, fn: "__html" }) })
+    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      if (r && r.error === "No encontrado.") { noExiste(); return; }
+      if (!r || !r.ok || !r.html) { fallo((r && r.error) || "No se pudo abrir el panel."); return; }
+      var html = r.html.replace(/<head>/i, '<head><meta name="robots" content="noindex"><link rel="icon" href="favicon.png"><script>' + SHIM + "<\/script>");
+      document.open(); document.write(html); document.close();
+    }, function () { fallo("Sin conexión. Revisa el internet e intenta de nuevo."); });
+})();
+</script>
+</body>
+</html>
