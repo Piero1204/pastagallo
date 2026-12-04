@@ -457,3 +457,9 @@ html.tienda .av.otro{background:#6f7d45}
 .qr-mz__b{flex:1 1 100%;min-height:52px;font-size:17px}
 .mesa .qrp{background:#c98a12;color:#fff}
 .qr-mz__ped{flex:1 1 100%;display:flex;align-items:center;gap:6px}.qr-mz__ped b{min-width:44px}
+
+/* «✓ Listo» al instante (4-dic): botón bloqueado esperando al servidor → verde con barrita que corre */
+button.lst:disabled { background: #2e7d32 !important; color: #fff !important; border-color: #2e7d32 !important; opacity: 1 !important; position: relative; overflow: hidden; cursor: progress; }
+button.lst:disabled::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 35%; background: rgba(255,255,255,.85); border-radius: 2px; animation: lstBarra 1s ease-in-out infinite; }
+@keyframes lstBarra { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.sin-senal { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9999; background: #333; color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.3); max-width: 92vw; text-align: center; }

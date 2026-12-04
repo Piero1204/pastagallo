@@ -1547,6 +1547,13 @@
     if (MODO === "mesa" && carrito.some(function (l) { return l.llevar; })) pre.push("PARA LLEVAR: " + (form.llevarHora ? "listo a las " + form.llevarHora : "listo al irse"));
     return (pre.concat(form.notas ? [form.notas] : [])).join(" · ").slice(0, 300);
   }
+  /* clave anti-duplicado (4-dic): el mismo carrito reintentado lleva la misma clave; el servidor registra el pedido una sola vez */
+  var idemPed = { f: "", k: "" };
+  function claveIdem() {
+    var f = JSON.stringify([carrito, MODO, MESA, form.canal]);
+    if (idemPed.f !== f || !idemPed.k) idemPed = { f: f, k: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+    return idemPed.k;
+  }
   function cuerpoPedido(trampa) {
     var cp = {
       canal: MODO === "mesa" ? "mesa" : form.canal, mesa: MESA, codigo: CODIGO, web: trampa || "", idioma: I.lang,
@@ -1561,6 +1568,7 @@
       /* "Para llevar" desde la mesa: llevar:true (el servidor actual lo ignora) y la marca en la nota de la línea, que sí llega a cocina y comanda */
       items: carrito.map(function (l) { var it = { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: notaLinea(l), ops: l.ops || {}, mitad: l.mitad || "" }; if (l.llevar) it.llevar = true; return it; })
     };
+    cp.idem = claveIdem();
     return window.PG_COMERCIO ? PG_COMERCIO.cuerpo(cp) : cp;   // comercio: origen de barra y sesión de mesa
   }
 
@@ -1687,6 +1695,7 @@
 
   /* analítica: un evento "pedido" por producto enviado */
   function marcarPedido() {
+    idemPed = { f: "", k: "" };   // pedido registrado: el próximo lleva clave nueva
     if (!window.PG_ANALITICA) return;
     carrito.forEach(function (l) { PG_ANALITICA.ev("pedido", l.id, seccionDe[l.id] ? seccionDe[l.id].id : ""); });
     PG_ANALITICA.enviar(false);
