@@ -339,32 +339,7 @@
     if (PED.mesa && PED.mesaValida()) in_.appendChild(h("span", "mcab__mesa", t("mesa") + PED.mesa));
     in_.appendChild(botonIdioma("idioma mcab__idioma"));
     c.appendChild(in_);
-    wifiMesa(c);
     return c;
-  }
-  /* Wi-Fi del local (Fase 4): el servidor lo da solo con el QR válido de la mesa; sin red configurada no se muestra nada */
-  function wifiMesa(c) {
-    var api = C.pedidos && C.pedidos.api;
-    if (!api || !PED || !PED.mesa || !PED.codigo || !window.fetch) return;
-    fetch(api, { method: "POST", body: JSON.stringify({ ext: "mesa", op: "wifi", mesa: PED.mesa, codigoQR: PED.codigo }) })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        if (!r || !r.ok || !r.red) return;
-        var w = h("div", "mcab__wifi");
-        w.appendChild(h("span", null, "📶 Wi-Fi: "));
-        w.appendChild(h("b", null, r.red));
-        if (r.clave) {
-          w.appendChild(h("span", null, " · " + (I.lang === "en" ? "password " : "clave ")));
-          w.appendChild(h("b", null, r.clave));
-          var b = h("button", "mcab__wifi-c", I.lang === "en" ? "Copy" : "Copiar"); b.type = "button";
-          b.addEventListener("click", function () {
-            var ok = function () { b.textContent = "✓"; setTimeout(function () { b.textContent = I.lang === "en" ? "Copy" : "Copiar"; }, 1600); };
-            try { navigator.clipboard.writeText(r.clave).then(ok, ok); } catch (e) { ok(); }
-          });
-          w.appendChild(b);
-        }
-        c.appendChild(w);
-      }).catch(function () {});
   }
 
   /* ---------- historia ---------- */
@@ -434,6 +409,10 @@
     top.appendChild(h("h4", "it__n", tx(it, "n")));
     var subEs = I.lang === "en" ? it.sub_en : it.sub;   // subtítulo en español bajo el nombre italiano (en inglés solo si hay traducción)
     if (subEs) top.appendChild(h("span", "it__sub", subEs));
+    if (tiendaP) {   // tienda (Piero 4-dic): producto normal, el peso solo como subtítulo («500 g»)
+      var t0 = PED.tamDefTienda(it), ord0 = [t0].concat(it.t.map(function (x) { return x[0]; }).filter(function (x) { return x !== t0; }));
+      top.appendChild(h("span", "it__sub it__peso", ord0.map(PED.presTxt).join(" · ")));
+    }
     var tamSel = it.t && it.t.length ? it.t[0][0] : "", cajaPrecio = null;
     function pintarPrecioTam() {
       cajaPrecio.textContent = "";
@@ -475,10 +454,6 @@
     if (it.promo && !it._hoy && it._prox) {
       var dp = diaDe(it._prox), ah = ahoraLugar(new Date());
       a.appendChild(h("p", "promo-prox", t("vuelve") + (it._prox === sumarDias(ah.fecha, 1) ? t("mananaCorto") : t("el") + t("dias")[dp])));
-    }
-    if (tiendaP) {
-      var t1 = PED.tamDefTienda(it), orden = [t1].concat(it.t.map(function (x) { return x[0]; }).filter(function (x) { return x !== t1; }));
-      a.appendChild(h("p", "it__pres", t("presentacionDe", { p: orden.map(PED.presTxt).join(I.lang === "en" ? " or " : " o ") })));
     }
     if (it.canal === "local" && !(PED && PED.modo === "mesa")) a.appendChild(h("span", "etq", t("soloLocal")));
     if (it.canal === "delivery" && !it.promo) a.appendChild(h("span", "etq", t("soloDelivery")));
@@ -797,25 +772,6 @@
     return b;
   }
 
-  /* «Dónde estamos» con mapa (Fase 4): la dirección abre Google Maps con la ruta; el mapa carga solo al llegar (lazy) */
-  function donde() {
-    var b = h("div"); b.appendChild(h("h3", null, t("donde")));
-    var L = C.pedidos && C.pedidos.deliveryTarifas && C.pedidos.deliveryTarifas.local, ll = L && L.lat && L.lng ? L.lat + "," + L.lng : "";
-    var a = h("a", "donde__dir", N.direccion);
-    a.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(ll || (N.direccion + ", Trujillo"));
-    a.target = "_blank"; a.rel = "noopener";
-    var p = h("p"); p.appendChild(a); b.appendChild(p);
-    if (ll && !(PED && PED.modo === "mesa")) {
-      var f = h("iframe", "donde__mapa");
-      f.loading = "lazy"; f.title = t("donde"); f.referrerPolicy = "no-referrer-when-downgrade";
-      f.src = "https://www.google.com/maps?q=" + encodeURIComponent(ll) + "&z=17&output=embed";
-      b.appendChild(f);
-      var r = h("a", "donde__ruta", I.lang === "en" ? "📍 Get directions" : "📍 Cómo llegar"); r.href = a.href; r.target = "_blank"; r.rel = "noopener";
-      b.appendChild(r);
-    }
-    return b;
-  }
-
   /* ---------- gracias ---------- */
   function gracias() {
     var s = h("footer", "gracias rev"); s.id = "gracias";
@@ -827,7 +783,7 @@
     i.appendChild(h("p", null, t("graciasTxt")));
     var d = h("div", "datos");
     function dato(t, x) { var b = h("div"); b.appendChild(h("h3", null, t)); b.appendChild(h("p", null, x)); return b; }
-    d.appendChild(donde());
+    d.appendChild(dato(t("donde"), N.direccion));
     d.appendChild(bloqueHorario());
     var rb = h("div"); rb.appendChild(h("h3", null, t("siguenos")));
     var rd = h("div", "redes");

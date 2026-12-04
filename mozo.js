@@ -30,12 +30,12 @@
     x.textContent = t; x.className = "toast on" + (tipo ? " " + tipo : "");
     clearTimeout(tT); tT = setTimeout(function () { x.className = "toast"; }, tipo === "mal" ? 6000 : 2600);
   }
-  function api1(o) {
+  function api1(o, signal) {
     if (!API) return Promise.reject(new Error("Falta el enlace del sistema (api) en la carta publicada."));
-    return fetch(API, { method: "POST", body: JSON.stringify(o) }).then(function (r) { return r.json(); }, function (e) { e.red = true; throw e; })
+    return fetch(API, { method: "POST", body: JSON.stringify(o), signal: signal }).then(function (r) { return r.json(); }, function (e) { e.red = true; throw e; })
       .catch(function (e) { if (!e.ses) e.red = true; throw e; })   // sin señal o respuesta rota de Google: se puede reintentar
       .then(function (r) {
-        if (r && r.sesion === false) { salir(); var e = new Error(r.error); e.ses = true; throw e; }
+        if (r && r.sesion === false) { if (o.t === S.t) salir(); var e = new Error(r.error); e.ses = true; throw e; }
         return r;
       });
   }
@@ -45,28 +45,59 @@
      la primera respuesta: nunca se registra dos veces. Las lecturas (estado, cuenta, búsquedas…) van directo. */
   var K_COLA = "pg-cola1", enVuelo = {};
   var LECT = { estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
-    l_disp: 1, l_estado: 1, l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1 };
+    l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_cpe_pendientes: 1 };
   function esCambio(o) {
     if (!o) return false;
     if (o.mz) return !LECT[o.mz];
     return (o.ext === "tienda" || o.ext === "caja") && !/^(productos|historial|cbuscar|estado|cierre)$/.test(String(o.op || ""));
   }
   function colaQuitar(k) { var c = leer(K_COLA, {}); if (c[k]) { delete c[k]; guardar(K_COLA, c); } delete enVuelo[k]; }
+  /* DNI (8) → nombre · RUC (11) → razón social, apenas se completa el número (servidor mz l_doc, con caché) */
+  var DOC_C = {};
+  function buscarDoc(n) {
+    if (window.PG_DOC) return window.PG_DOC(n);
+    if (DOC_C[n]) return Promise.resolve(DOC_C[n]);
+    return api({ mz: "l_doc", t: S.t, numero: n }).then(function (r) { if (r && r.ok) DOC_C[n] = r; return r; }).catch(function () { return null; });
+  }
+  function autoDocMozo(inp, alTraer) {
+    var ult = "";
+    inp.addEventListener("input", function () {
+      var n = inp.value.replace(/\D/g, ""); if (n === ult || (n.length !== 8 && n.length !== 11)) return; ult = n;
+      buscarDoc(n).then(function (r) { if (inp.value.replace(/\D/g, "") !== n) return; if (r && r.ok) { alTraer(r); toast("✓ " + (r.razon || r.nombre), "ok"); } });
+    });
+  }
   function api(o) {
     if (!esCambio(o)) return api1(o);
     if (!o.idem) o.idem = uid();
-    var c = leer(K_COLA, {}); c[o.idem] = { o: o, t: Date.now() }; guardar(K_COLA, c); enVuelo[o.idem] = true;
+    var c = leer(K_COLA, {});
+    c[o.idem] = { o: o, t: Date.now() };
+    try { localStorage.setItem(K_COLA, JSON.stringify(c)); } catch (e) {
+      var error = new Error("No hay espacio para guardar la acción en este equipo."); error.srv = true;
+      toast(error.message, "mal"); return Promise.reject(error);
+    }
+    enVuelo[o.idem] = true;
     return new Promise(function (res, rej) { intentar(o, 0, res, rej); });
   }
   function intentar(o, n, res, rej) {
-    api1(o).then(function (r) {
-      if (r && r.enCurso && n < 40) { setTimeout(function () { intentar(o, n + 1, res, rej); }, 2500); return; }   // el servidor todavía procesa esa misma clave
-      colaQuitar(o.idem); senal(true); res(r);
+    function reintentar(red) {
+      if (red) senal(false);
+      setTimeout(function () { intentar(o, n + 1, res, rej); }, Math.min(15000, 2500 * (n + 1)));
+    }
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var espera = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
+    api1(o, ctrl ? ctrl.signal : undefined).then(function (r) {
+      clearTimeout(espera);
+      if (!r || typeof r.ok !== "boolean" || r.enCurso || r.reintentar) { reintentar(!r); return; }
+      colaQuitar(o.idem); senal(true);
+      if (!r.ok) toast(r.error || "No se pudo completar la acción pendiente.", "mal");
+      res(r);
     }, function (e) {
-      var c = leer(K_COLA, {})[o.idem];
-      if (!e.red || !c || Date.now() - c.t > 20 * 60000) { colaQuitar(o.idem); rej(e); return; }   // pasados 20 min se deja de intentar
-      senal(false);
-      setTimeout(function () { intentar(o, n + 1, res, rej); }, Math.min(15000, 1500 * (n + 1)));
+      clearTimeout(espera);
+      if (!e.red) {
+        if (e.ses) colaQuitar(o.idem); else delete enVuelo[o.idem];
+        senal(true); toast(e.message || "No se pudo completar la acción pendiente.", "mal"); rej(e); return;
+      }
+      reintentar(true);
     });
   }
   /* aviso arriba mientras no hay señal y hay algo esperando */
@@ -80,10 +111,10 @@
     var c = leer(K_COLA, {}), n = 0;
     Object.keys(c).forEach(function (k) {
       if (enVuelo[k]) return;
-      if (!c[k] || Date.now() - c[k].t > 20 * 60000) { colaQuitar(k); return; }
+      if (!c[k] || !c[k].o) return;
       n++; enVuelo[k] = true;
       new Promise(function (res, rej) { intentar(c[k].o, 0, res, rej); }).then(function (r) {
-        if (r && r.ok === false) toast("No se pudo completar algo pendiente: " + (r.error || ""), "mal"); else { S.v = ""; try { sondear(); } catch (e) {} }
+        if (r && r.ok) { S.v = ""; try { sondear(); } catch (e) {} }
       }, function () {});
     });
     if (n) toast("Enviando " + n + " acción(es) pendiente(s)…", "ok");
@@ -229,7 +260,11 @@
     var grupos = [];
     (s.grupos || []).forEach(function (g) {
       var items = (g.items || []).filter(function (it) { return it.tipo !== "salsa"; });
-      items.forEach(function (it) { PROD[it.id] = it; it._sec = s; });
+      items.forEach(function (it) {
+        PROD[it.id] = it; it._sec = s;
+        // pastas de tienda sin presentación en la carta: el personal las pide por paquetes de 500 g o por kilos (el servidor cobra el precio del producto = 500 g)
+        if (s.id === "tienda" && !it.t && it.p != null && /ravio|fettu|espague|spaghe|tortell|masa/i.test(it.id + " " + it.n)) it.t = [["1/2 kg", it.p]];
+      });
       if (items.length) grupos.push({ titulo: g.titulo || "", items: items });
     });
     if (grupos.length) SECS.push({ id: s.id, titulo: SEC_ES[s.id] || s.titulo, grupos: grupos, sec: s });
@@ -239,8 +274,24 @@
     if (!it) return false;
     if (it._cargo) return modoActual() === "mesa";
     var s = it._sec || {}, canal = String(it.canal || "todos").toLowerCase();
+    if (it.promo && !promoVigente(it.promo)) return false;   // promos con días definidos: solo el día que tocan (Piero 4-dic)
     if (modoActual() === "mesa") return (!!s.mesa || s.id === "tienda") && canal !== "delivery";
     return !!s.delivery && canal !== "local" && canal !== "interno";
+  }
+  function promoVigente(pr) {
+    var iso = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);   // fecha de Lima (UTC-5)
+    if (pr.desde && iso < pr.desde) return false;
+    if (pr.hasta && iso > pr.hasta) return false;
+    if (pr.excluir && pr.excluir.indexOf(iso) >= 0) return false;
+    if (pr.extra && pr.extra.indexOf(iso) >= 0) return true;
+    var p = iso.split("-");
+    if (pr.dias != null && pr.dias.indexOf(new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()) < 0) return false;   // dias:[] = ningún día (igual que el servidor)
+    if (pr.horas && pr.horas.length === 2) {   // franja horaria (hora de Lima)
+      var d = new Date(Date.now() - 5 * 3600000), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+      var mi = function (x) { var q = String(x).split(":"); return (+q[0]) * 60 + (+q[1] || 0); };
+      if (m < mi(pr.horas[0]) || m >= mi(pr.horas[1])) return false;
+    }
+    return true;
   }
   /* Cargos adicionales (caja, taper, corcho, roturas…): solo para el mozo, vienen del servidor en "estado".
      No están en menu-data.js, así que nunca salen en la carta pública. Se guarda el último recibido.
@@ -878,7 +929,6 @@
         c.appendChild(h("div", "lbl", "Por método"));
         met.forEach(function (m) { var f = h("div", "fila-t"); f.appendChild(h("span", null, m)); f.appendChild(h("span", null, soles(r.porMetodo[m]) + (r.propinas[m] ? " · propina " + soles(r.propinas[m]) : ""))); c.appendChild(f); });
       } else c.appendChild(h("p", "vacio", "Todavía no cobraste mesas hoy."));
-      if (r.efectivoPorEntregar > 0.009) c.appendChild(h("p", "aviso-ef", "💵 Efectivo por entregar a caja: " + soles(r.efectivoPorEntregar)));
       if (r.cobros && r.cobros.length) {
         c.appendChild(h("div", "lbl", "Mis cobros de hoy · toca ✏️ si pagaron con otro método"));
         r.cobros.forEach(function (x) {
@@ -1642,6 +1692,7 @@
     function totalSel() { return pres === "peso" ? lineasPeso(it, sel.cuartos).reduce(function (a, x) { return a + x.unit * x.cant; }, 0) : precioDe(it, sel) * sel.cant; }
     function pintarBoton() {
       add.textContent = (linea ? "Guardar" : "Agregar") + " · " + soles(totalSel()); err.textContent = "";
+      if (kgI && document.activeElement !== kgI) kgI.value = String(sel.cant * 0.5);
       infoPres.textContent = pres === "paq" ? sel.cant + (sel.cant === 1 ? " paquete" : " paquetes") + " · " + fmtKg(sel.cant * 0.5) + " kg" : pres === "peso" ? fmtCuartos(sel.cuartos) + " kg (" + descPartes(sel.cuartos) + ")" : "";
     }
     function bloque(gid) {
@@ -1652,8 +1703,15 @@
       return w;
     }
     if (pres) {
-      cuerpo.push(h("div", "lbl", pres === "paq" ? "Paquete de 500 g · " + soles(precioTam(it, "1/2 kg")) : "Peso (de ¼ en ¼ kg) · " + soles(precioTam(it, "1/2 kg") * 2) + " el kg"));
+      cuerpo.push(h("div", "lbl", pres === "paq" ? "Paquete de 500 g · " + soles(precioTam(it, "1/2 kg")) + " (" + soles(precioTam(it, "1/2 kg") * 2) + " el kg)" : "Peso (de ¼ en ¼ kg) · " + soles(precioTam(it, "1/2 kg") * 2) + " el kg"));
       cuerpo.push(infoPres);
+      if (pres === "paq") {   // personal: también por kilos (Piero 4-dic); se redondea a paquetes de 500 g
+        var kgW = h("div", "kg-fila"), kgI = h("input", "campo kg-in"); kgI.type = "number"; kgI.min = "0.5"; kgI.step = "0.5"; kgI.inputMode = "decimal"; kgI.value = String(sel.cant * 0.5);
+        kgW.appendChild(h("span", "lbl", "o escribe los kilos:")); kgW.appendChild(kgI); kgW.appendChild(h("span", null, "kg"));
+        [0.5, 1, 1.5, 2, 3].forEach(function (k) { kgW.appendChild(btn(fmtKg(k) + " kg", "chip-kg", function () { kgI.value = String(k); kgI.dispatchEvent(new Event("input")); })); });
+        kgI.addEventListener("input", function () { var k = Number(String(kgI.value).replace(",", ".")); if (!(k > 0)) return; sel.cant = Math.max(1, Math.min(20, Math.round(k * 2))); if (out) out.textContent = String(sel.cant); pintarBoton(); });
+        cuerpo.push(kgW);
+      }
       if (pres === "peso") cuerpo.push(h("small", "pres-nota", NOTA_PESO));
     } else if (it.t) {
       cuerpo.push(h("div", "lbl", "Tamaño"));
@@ -2020,10 +2078,11 @@
         var f = h("div", "fila"), i = h("input", "campo");
         i.type = tipo || "text"; i.placeholder = ph; i.value = comp[k]; if (modo2) i.inputMode = modo2;
         i.addEventListener("input", function () { comp[k] = i.value; });
-        f.appendChild(h("label", null, rot)); f.appendChild(i); compDiv.appendChild(f);
+        f.appendChild(h("label", null, rot)); f.appendChild(i); compDiv.appendChild(f); return i;
       }
-      campo(comp.tipo === "Factura" ? "RUC" : "DNI (opcional)", "doc", comp.tipo === "Factura" ? "11 dígitos" : "8 dígitos", "text", "numeric");
-      campo(comp.tipo === "Factura" ? "Razón social" : "Nombre (opcional)", "razon", "");
+      var iDoc = campo(comp.tipo === "Factura" ? "RUC" : "DNI (opcional)", "doc", comp.tipo === "Factura" ? "11 dígitos" : "8 dígitos", "text", "numeric");
+      var iRaz = campo(comp.tipo === "Factura" ? "Razón social" : "Nombre (opcional)", "razon", "");
+      autoDocMozo(iDoc, function (r) { iRaz.value = comp.razon = r.razon || r.nombre || iRaz.value; });
       campo("Correo (opcional)", "correo", "cliente@correo.com", "email");
     }
     pintarComp();
@@ -2595,6 +2654,7 @@
     var comp = { tipo: "" }, fDoc = inp("", "text", 11), fRaz = inp("", "text", 120), fMail = inp("correo@ejemplo.com", "email", 120), zComp = h("div", "comp-z");
     fDoc.inputMode = "numeric";
     fDoc.addEventListener("input", function () { var v = fDoc.value.replace(/\D/g, "").slice(0, 11); if (v !== fDoc.value) fDoc.value = v; });
+    autoDocMozo(fDoc, function (r) { fRaz.value = r.razon || r.nombre || fRaz.value; });
     function pintarComp() {
       zComp.textContent = ""; if (!comp.tipo) return;
       var fac = comp.tipo === "Factura";

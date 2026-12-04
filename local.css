@@ -379,3 +379,37 @@ html.local body.lc-tab-tienda .av.otro{background:#6f7d45}
 .lc-det__masb .lc-a.mal{color:var(--rojo)}
 .lc-a.wa{display:inline-flex;align-items:center;background:#25a244;border-color:#25a244;color:#fff;text-decoration:none}
 .agot__tams{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 8px 12px}.agot__tams .btn.on{background:#7a1f1f;color:#fff}
+.lc-doc-est{display:block;font-size:12.5px;margin-top:4px;color:var(--tinta-2,#666)}.lc-doc-est.ok{color:#2f7a3a;font-weight:600}.lc-doc-est.mal{color:#b6232a}
+/* clientes: lista con filtros y orden (4-dic) */
+.lc-cli__barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 6px}
+.lc-cli__chips{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.lc-chipf{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--linea);background:var(--papel);font-size:13.5px;font-weight:600;cursor:pointer}
+.lc-chipf.on{background:var(--vino);border-color:var(--vino);color:#fff}
+.lc-cli__sel{max-width:180px;min-height:38px}
+.lc-cli__n{font-size:12.5px;color:var(--gris);margin:4px 2px}
+.lc-clif{display:grid!important;grid-template-columns:40px 1fr;column-gap:10px;align-items:center}
+.lc-clif>b,.lc-clif>small{grid-column:2}
+.lc-clif__av{grid-row:1/span 3;width:40px;height:40px;border-radius:50%;background:var(--vino);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+/* cierre del día (4-dic) */
+.lc-ci{display:flex;flex-direction:column;gap:14px}
+.lc-ci__top{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.lc-ci__k{background:var(--papel);border:1px solid var(--linea);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.lc-ci__k span{font-size:13px;color:var(--gris)}.lc-ci__k b{font-size:24px;color:var(--vino);font-variant-numeric:tabular-nums}.lc-ci__k small{font-size:12.5px;color:var(--gris)}
+.lc-ci__k.grande b{font-size:30px}.lc-ci__k.oro{background:#fff7e6;border-color:#e8cf95}.lc-ci__k.mal b{color:#b6232a}
+.lc-ci__av{display:flex;flex-wrap:wrap;gap:8px}.lc-ci__av span{background:#fff3e0;border:1px solid #f1c98b;color:#8a4b00;border-radius:999px;padding:6px 12px;font-weight:600;font-size:13.5px}
+.lc-ci__cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.lc-ci__col{display:flex;flex-direction:column;gap:14px}
+@media (max-width:900px){.lc-ci__cols{grid-template-columns:1fr}}
+.lc-ci__c h3{margin:0 0 8px}
+.lc-ci__f{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--linea)}.lc-ci__f:last-child{border-bottom:0}
+.lc-ci__f>span:first-child{min-width:110px}.lc-ci__f .esp{flex:1}.lc-ci__f b{font-variant-numeric:tabular-nums}.lc-ci__f.bajo span{color:#b6232a}
+.lc-ci__bar{flex:1;height:8px;background:#f1ece2;border-radius:99px;overflow:hidden}.lc-ci__bar i{display:block;height:100%;background:var(--vino);border-radius:99px}
+.lc-ci__esp{font-size:17px}.lc-ci__esp b{color:var(--vino);font-size:20px}
+.lc-ci__in{font-size:22px!important;font-weight:700}
+.lc-ci__dif{margin:6px 0;font-weight:700}.lc-ci__dif.ok{color:#2f7a3a}.lc-ci__dif.falta{color:#b6232a}.lc-ci__dif.sobra{color:#8a4b00}
+.lc-ci__seg{display:flex;gap:6px;margin:6px 0 8px}.lc-ci__seg button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--linea);background:var(--papel);font-weight:600;cursor:pointer}.lc-ci__seg button.on{background:var(--vino);color:#fff;border-color:var(--vino)}
+.lc-ci__caja .campo{margin-bottom:8px}.lc-ci__ok{width:100%;min-height:52px;font-size:17px}
+/* emisión en lote */
+.lc-lote{margin-top:14px}.lc-lote__l{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:420px;overflow:auto}
+.lc-lote__f{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--linea);border-radius:12px;background:var(--papel);cursor:pointer}
+.lc-lote__f input{width:20px;height:20px}.lc-lote__t{flex:1;display:flex;flex-direction:column}.lc-lote__t small{color:var(--gris)}
+.lc-lote__f.dni{opacity:.6}.lc-lote__pie{display:flex;align-items:center;gap:10px}.lc-lote__pie .esp{flex:1}
