@@ -378,3 +378,4 @@ html.local body.lc-tab-tienda .av.otro{background:#6f7d45}
 .lc-det__masb{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
 .lc-det__masb .lc-a.mal{color:var(--rojo)}
 .lc-a.wa{display:inline-flex;align-items:center;background:#25a244;border-color:#25a244;color:#fff;text-decoration:none}
+.agot__tams{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 8px 12px}.agot__tams .btn.on{background:#7a1f1f;color:#fff}

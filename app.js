@@ -503,7 +503,7 @@
     if (it.agotado && it.tipo !== "salsa") a.appendChild(h("span", "agotado", t("agotado")));
     else if (it.agotado) a.appendChild(h("span", "agotado", t("noDisponible")));
     var btnAdd = PED && PED.puedePedir(it, sec) ? PED.boton(it, sec, conChips ? function () { return tamSel; } : null) : null;
-    if (PED && it.tipo !== "salsa") {
+    if (PED) {   // las salsas también: abren su página con «Disponible con estas pastas» (Fase 2)
       a.className += " it--clic"; a.tabIndex = 0; a.setAttribute("role", "button");
       a.setAttribute("aria-label", t("verDetalle") + tx(it, "n"));
       var abrir = function (ev) { if (ev.target.closest(".agregar, .tam-chips")) return; PED.abrirDetalle(it, sec); };
@@ -1022,6 +1022,8 @@
       var lista = r.agotados;
       (C.salsas || []).forEach(function (x) { x.agotado = lista.indexOf(x.id) >= 0; });
       C.secciones.forEach(function (s) { s.grupos.forEach(function (g) { g.items.forEach(function (it) {
+        var at = lista.filter(function (x) { return x.indexOf(it.id + "|") === 0; }).map(function (x) { return x.slice(it.id.length + 1); });   // tamaños agotados (Fase 2)
+        if (at.length) it.at = at; else delete it.at;
         var ag = lista.indexOf(it.id) >= 0; if (!!it.agotado === ag) return;
         it.agotado = ag;
         var art = document.getElementById("p-" + it.id); if (!art) return;
