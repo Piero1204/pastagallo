@@ -155,7 +155,17 @@
     return calcularDelivery(tarifas(), { lat: form.lat, lng: form.lng });
   }
   function costoDelivery() { var e = entregaActual(); return e && e.ok ? e.costo : 0; }
-  function sumaPagar() { return total() + costoDelivery(); }
+  /* código de descuento (Fase 3): el servidor valida y descuenta; aquí solo se muestra. Solo delivery y recojo. */
+  var CUPON = null;   // { codigo, tipo:'%'|'monto', valor, minimo, tope }
+  function descCupon() {
+    if (!CUPON || MODO === "mesa") return 0;
+    var tp = Math.round(total() * 100) / 100;
+    if (CUPON.minimo && CUPON.minimo > tp) return 0;
+    var d = CUPON.tipo === "%" ? tp * Math.min(CUPON.valor, 100) / 100 : CUPON.valor;
+    if (CUPON.tope) d = Math.min(d, CUPON.tope);
+    return Math.round(Math.min(d, tp) * 100) / 100;
+  }
+  function sumaPagar() { return total() - descCupon() + costoDelivery(); }
 
   /* ---------- reglas ---------- */
   function enExtra() { // cocina extra tras el cierre: solo llevar y delivery (misma regla que el servidor)
@@ -460,6 +470,30 @@
     w.appendChild(lista); return w;
   }
   /* ---------- ficha del producto (detalle + opciones): foto grande, tarjetas de opciones, botón fijo abajo ---------- */
+  /* 3D / realidad aumentada (Fase 4): solo si el producto tiene modelo .glb (columna modelo_3d). El visor se descarga al tocar el botón. */
+  var mvCargado = null;
+  function ver3d(it) {
+    if (!mvCargado) mvCargado = new Promise(function (ok, ko) {
+      var sc = document.createElement("script"); sc.type = "module"; sc.src = "https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js";
+      sc.onload = ok; sc.onerror = function () { mvCargado = null; ko(); }; document.head.appendChild(sc);
+    });
+    var en = I.lang === "en", fondo = h("div", "v3d"), caja = h("div", "v3d__caja");
+    var cerrar = boton("✕", "v3d__x", function () { fondo.remove(); });
+    cerrar.setAttribute("aria-label", en ? "Close" : "Cerrar");
+    caja.appendChild(cerrar);
+    var est = h("p", "v3d__est", en ? "Loading 3D…" : "Cargando 3D…"); caja.appendChild(est);
+    fondo.appendChild(caja); document.body.appendChild(fondo);
+    fondo.addEventListener("click", function (ev) { if (ev.target === fondo) fondo.remove(); });
+    mvCargado.then(function () {
+      var mv = document.createElement("model-viewer");
+      mv.setAttribute("src", it.m3d); mv.setAttribute("alt", tx(it, "n"));
+      ["ar", "camera-controls", "auto-rotate", "touch-action"].forEach(function (k) { mv.setAttribute(k, k === "touch-action" ? "pan-y" : ""); });
+      mv.setAttribute("ar-modes", "webxr scene-viewer quick-look"); mv.setAttribute("shadow-intensity", "1");
+      if (it.foto) mv.setAttribute("poster", it.foto);
+      mv.className = "v3d__mv"; est.textContent = en ? "Drag to rotate · AR button: see it on your table" : "Arrastra para girar · botón AR: míralo sobre tu mesa";
+      caja.appendChild(mv);
+    }, function () { est.textContent = en ? "Could not load the 3D viewer." : "No se pudo cargar el visor 3D."; });
+  }
   function abrirDetalle(it, sec, tamPre, opts) {
     opts = opts || {};
     if (window.PG_ANALITICA) PG_ANALITICA.ev("abrir_producto", it.id, sec ? sec.id : "");
@@ -472,6 +506,7 @@
       im.onerror = function () { im.onerror = null; im.src = "gallo-oro.png"; im.className = "detalle__foto detalle__foto--vacia"; im.alt = ""; fotoW.className = "detalle__fw detalle__fw--vacia"; };
     } else { im.src = "gallo-oro.png"; im.className = "detalle__foto detalle__foto--vacia"; }
     fotoW.appendChild(im); c.appendChild(fotoW);
+    if (it.m3d) fotoW.appendChild(boton(I.lang === "en" ? "🧊 View in 3D / on your table" : "🧊 Ver en 3D / en tu mesa", "detalle__3d", function () { ver3d(it); }));
     var sb = I.lang === "en" ? it.sub_en : it.sub;
     if (sb) c.appendChild(h("p", "detalle__sub", sb));
     var avDet = window.PG_COMERCIO && PG_COMERCIO.aviso ? PG_COMERCIO.aviso(it, sec) : "";
@@ -1096,6 +1131,38 @@
     return w;
   }
 
+  /* «¿Tienes un código de descuento?»: un enlace que abre el campo; el servidor dice si vale y cuánto descuenta */
+  function cajaCupon(alCambiar) {
+    var en = I.lang === "en", w = h("div", "cupon");
+    function pintar(abierto, msj, mal) {
+      w.textContent = "";
+      if (CUPON) {
+        var ok = h("div", "cupon__ok");
+        ok.appendChild(h("span", null, "✓ " + (en ? "Code " : "Código ") + CUPON.codigo + " · " + CUPON.texto));
+        ok.appendChild(boton(en ? "Remove" : "Quitar", "cupon__quitar", function () { CUPON = null; pintar(false); alCambiar(); }));
+        w.appendChild(ok); return;
+      }
+      if (!abierto) { w.appendChild(boton(en ? "Have a discount code?" : "¿Tienes un código de descuento?", "cupon__abrir", function () { pintar(true); var x = w.querySelector("input"); if (x) x.focus(); })); return; }
+      var fila = h("div", "cupon__fila"), inp = h("input", "campo");
+      inp.placeholder = en ? "Code" : "Código"; inp.maxLength = 30; inp.autocapitalize = "characters"; inp.autocomplete = "off";
+      var b = boton(en ? "Apply" : "Aplicar", "btn cupon__aplicar", function () {
+        var cod = inp.value.trim(); if (!cod || !CFG.api) return;
+        b.disabled = true; b.textContent = "…";
+        fetch(CFG.api, { method: "POST", body: JSON.stringify({ cuponValidar: cod, total: total(), canal: form.canal || "", telefono: form.telefono || "" }) })
+          .then(function (r) { return r.json(); })
+          .then(function (r) {
+            if (r && r.ok) { CUPON = { codigo: r.codigo, tipo: r.tipo, valor: r.valor, minimo: r.minimo || 0, tope: r.tope || 0, texto: r.texto }; pintar(false); alCambiar(); }
+            else pintar(true, (r && r.error) || (en ? "That code is not valid." : "Ese código no es válido."), true);
+          }, function () { pintar(true, en ? "No connection. Try again." : "Sin conexión. Intenta de nuevo.", true); });
+      });
+      inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); b.click(); } });
+      fila.appendChild(inp); fila.appendChild(b); w.appendChild(fila);
+      if (msj) { var p = h("p", mal ? "hoja__err" : "hoja__ayuda", msj); p.setAttribute("role", "alert"); w.appendChild(p); }
+    }
+    pintar(false);
+    return w;
+  }
+
   function formulario(cont) {
     var f = h("form", "form"); f.noValidate = true; f.id = "form-pedido";
     var hp = h("input", "trampa"); hp.name = "web"; hp.tabIndex = -1; hp.autocomplete = "off"; hp.setAttribute("aria-hidden", "true");
@@ -1319,20 +1386,23 @@
       if (cobro) pintarCobro(cajaCobro, form.pago, true);
       var e = entregaActual();
       var fila = function (a, b, cls) { var d = h("div", cls); d.appendChild(h("span", null, a)); d.appendChild(h("span", null, b)); resumen.appendChild(d); };
-      if (!e) { fila(t("total"), soles(total()), "resumen__t"); return; }
+      var dc = descCupon(), tc = total() - dc;
+      if (!e) { if (dc) { fila(t("subtotal"), soles(total())); fila((I.lang === "en" ? "Code " : "Código ") + CUPON.codigo, "−" + soles(dc)); } fila(t("total"), soles(tc), "resumen__t"); return; }
       fila(t("subtotal"), soles(total()));
+      if (dc) fila((I.lang === "en" ? "Code " : "Código ") + CUPON.codigo, "−" + soles(dc));
       if (e.ok) {
         fila(t("entrega"), "S/ " + e.costo);
-        fila(t("total"), soles(total() + e.costo), "resumen__t");
+        fila(t("total"), soles(tc + e.costo), "resumen__t");
       } else if (e.fuera) {
-        fila(t("entrega"), "—"); fila(t("total"), soles(total()), "resumen__t");
+        fila(t("entrega"), "—"); fila(t("total"), soles(tc), "resumen__t");
         resumen.appendChild(h("p", "hoja__err", t("fueraZona")));
       } else {
-        fila(t("entrega"), "—"); fila(t("total"), soles(total()), "resumen__t");
+        fila(t("entrega"), "—"); fila(t("total"), soles(tc), "resumen__t");
         resumen.appendChild(h("p", "resumen__aviso", e.falta ? t("deliveryFalta") : e.error));
       }
     }
     refrescarResumen = pintarResumen;
+    if (MODO !== "mesa" && CFG.cupones !== false) pie.appendChild(cajaCupon(pintarResumen));
     pie.appendChild(resumen);
     pintarZona(); pintarResumen();
     var err = h("p", "hoja__err"); err.setAttribute("role", "alert");
@@ -1604,6 +1674,7 @@
       /* "Para llevar" desde la mesa: llevar:true (el servidor actual lo ignora) y la marca en la nota de la línea, que sí llega a cocina y comanda */
       items: carrito.map(function (l) { var it = { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: notaLinea(l), ops: l.ops || {}, mitad: l.mitad || "" }; if (l.llevar) it.llevar = true; return it; })
     };
+    if (CUPON && MODO !== "mesa" && descCupon() > 0) cp.cupon = CUPON.codigo;   // bajo el mínimo no se manda (el servidor lo rechazaría)
     cp.idem = claveIdem();
     return window.PG_COMERCIO ? PG_COMERCIO.cuerpo(cp) : cp;   // comercio: origen de barra y sesión de mesa
   }
@@ -1622,12 +1693,13 @@
       if (l.nota) L.push("    Nota: " + l.nota);
     });
     L.push("");
-    var ent = entregaActual(), prod = totalServidor != null ? totalServidor : total();
+    var ent = entregaActual(), prod = totalServidor != null ? totalServidor : total();   // sin confirmación del servidor el cupón no se descuenta aquí
     if (ent && ent.ok) {
       L.push("Productos: " + soles(prod));
       L.push("Delivery: S/ " + ent.costo + (ent.zona ? " · zona " + ent.zona : ""));
       L.push("*Total: " + soles(prod + ent.costo) + "*");
     } else L.push("*Total productos: " + soles(prod) + "*" + (form.canal === "delivery" ? " (+ delivery)" : ""));
+    if (CUPON && totalServidor == null && descCupon() > 0) L.push("Código de descuento: " + CUPON.codigo + " (por confirmar)");
     L.push("Nombre: " + (form.nombre || ""));
     L.push("Celular: " + (form.telefono || ""));
     if (form.canal === "delivery") {
@@ -1732,6 +1804,7 @@
   /* analítica: un evento "pedido" por producto enviado */
   function marcarPedido() {
     idemPed = { f: "", k: "" };   // pedido registrado: el próximo lleva clave nueva
+    CUPON = null;
     if (!window.PG_ANALITICA) return;
     carrito.forEach(function (l) { PG_ANALITICA.ev("pedido", l.id, seccionDe[l.id] ? seccionDe[l.id].id : ""); });
     PG_ANALITICA.enviar(false);
@@ -2036,7 +2109,7 @@
 
   /* ---------- API para app.js ---------- */
   window.PG_PEDIDO = {
-    modo: MODO, mesa: MESA,
+    modo: MODO, mesa: MESA, codigo: CODIGO,
     activo: function () { return activo(); },
     aceptaAhora: function () { return aceptaAhora(); },
     mesaValida: mesaValida,
