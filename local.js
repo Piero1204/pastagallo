@@ -1810,10 +1810,15 @@
      Servidor: mz l_cierre {fecha?} y l_cierre_guardar { contado, destino, monto_retirado, nota }. */
   var CI = { d: null, ts: 0, pidiendo: false, fecha: "" };
   function pedirCierre(forzar) {
-    if (CI.pidiendo || (!forzar && CI.d && Date.now() - CI.ts < 60000)) return;
-    CI.pidiendo = true;
-    llamar({ mz: "l_cierre", fecha: CI.fecha || "" }).then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r; CI.d = r && r.ok ? r : { ok: false, error: (r && r.error) || "No se pudo cargar el cierre." }; CI.ts = Date.now(); })
-      .catch(function () { if (!CI.d) CI.d = { ok: false, error: "Sin conexión." }; }).then(function () { CI.pidiendo = false; if (S.pest === "cierre") MZ.pintar(); });
+    if (CI.pidiendo) { if (forzar) CI.otra = true; return; }   // al terminar la consulta en curso se pide la fecha vigente
+    if (!forzar && CI.d && Date.now() - CI.ts < 60000) return;
+    CI.pidiendo = true; CI.otra = false;
+    var pedida = CI.fecha || "";
+    llamar({ mz: "l_cierre", fecha: pedida }).then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r;
+      if (pedida !== (CI.fecha || "")) return;   // respuesta de una selección anterior (Hoy/Ayer): se descarta
+      CI.d = r && r.ok ? r : { ok: false, error: (r && r.error) || "No se pudo cargar el cierre." }; CI.ts = Date.now(); })
+      .catch(function () { if (!CI.d && pedida === (CI.fecha || "")) CI.d = { ok: false, error: "Sin conexión." }; })
+      .then(function () { CI.pidiendo = false; if (CI.otra || pedida !== (CI.fecha || "")) { pedirCierre(true); return; } if (S.pest === "cierre") MZ.pintar(); });
   }
   /* detalle completo de un movimiento del cierre (pedido, mesa, cliente, entrega, ítems, pagos, comprobante): mz l_mov_detalle {ref} */
   function detalleMov(x) {
