@@ -1046,6 +1046,9 @@
     enviar(m && MZ.estadoMesa(m) === "cuenta");
   }
   function comprobanteMesa(mesa, total) {
+    // 5-dic: el comprobante de una mesa sale SIEMPRE de su cobro (ítems congelados al cobrar): así no se mezclan mesas ni visitas
+    MZ.toast("La boleta o factura de la mesa " + mesa + " se emite al cobrarla: en «Cobrar y cerrar» elige Boleta o Factura y escribe el DNI o RUC. Si ya se cobró, emítela en 🧾 Comprobantes › Cobrado hoy.", "ok");
+    return;
     function abrir() { formComp({ ref: { mesa: mesa }, tit: "Mesa " + mesa, total: total, pedido: "Mesa " + mesa, cli: {}, tipo: "Boleta" }); }
     if (COMP) { abrir(); return; }
     MZ.toast("Cargando datos de comprobantes…", "ok");
@@ -1096,10 +1099,47 @@
       sub: p.comprobante + (p.doc ? " · " + p.doc : "") + (p.razon ? " · " + p.razon : "") + " · " + p.dia + " " + p.hora, total: p.total, pedido: String(p.numero), cli: p, tipo: p.comprobante })); });
     var b = h("section", "lc-card"); b.appendChild(h("h3", null, "Cobrado hoy · " + COMP.cobrados.length));
     if (!COMP.cobrados.length) b.appendChild(h("p", "lc-vacio", "Todavía no hay cobros hoy."));
-    COMP.cobrados.forEach(function (c) { b.appendChild(filaComp({ ref: c.tipo === "mesa" ? { mesa: c.mesa } : { numero: c.numero }, tit: (c.tipo === "mesa" ? "🍽 Mesa " + c.mesa : "#" + c.numero + " " + (c.nombre || "")),
+    COMP.cobrados.forEach(function (c) { b.appendChild(filaComp({ ref: c.tipo === "mesa" ? { cobro: c.cobro || c.cuenta } : { numero: c.numero }, tit: (c.tipo === "mesa" ? "🍽 Mesa " + c.mesa : "#" + c.numero + " " + (c.nombre || "")),
       sub: c.hora + " · " + c.metodos.join(" + "), total: c.total, pedido: c.tipo === "mesa" ? (c.cuenta ? String(c.cuenta) : "Mesa " + c.mesa) : String(c.numero), emitido: c.emitido, cli: { nombre: c.nombre } })); });
     g.appendChild(a); g.appendChild(b); w.appendChild(g);
     if (elec) w.appendChild(bloqueLote());
+    if (elec) w.appendChild(bloqueEmitidos());
+  }
+  /* Emitidos hoy + ANULAR (Piero 5-dic). Anular = baja legal ante SUNAT; no se borra, queda ANULADO. */
+  var EMI = { d: null, ts: 0, pidiendo: false };
+  function pedirEmitidos(forzar) {
+    if (EMI.pidiendo || (!forzar && EMI.d && Date.now() - EMI.ts < 30000)) return;
+    EMI.pidiendo = true;
+    llamar({ mz: "cpe_lista" }).then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r; EMI.d = r && r.ok ? r.comprobantes || [] : []; })
+      .catch(function () {}).then(function () { EMI.pidiendo = false; EMI.ts = Date.now(); if (COMP) COMP.ts = Date.now(); MZ.refrescar(); });
+  }
+  function bloqueEmitidos() {
+    var c = h("section", "lc-card lc-emi"); c.appendChild(h("h3", null, "🧾 Emitidos hoy"));
+    if (!EMI.d) { pedirEmitidos(); c.appendChild(h("p", "lc-vacio", "Cargando…")); return c; }
+    if (!EMI.d.length) c.appendChild(h("p", "lc-vacio", "Todavía no se emitió ningún comprobante hoy."));
+    EMI.d.forEach(function (x) {
+      var anul = /anul/i.test(x.estado || ""), f = h("div", "lc-emi__f" + (anul ? " anulado" : ""));
+      f.appendChild(h("b", null, x.tipo + " " + x.serie + "-" + x.numero));
+      f.appendChild(h("span", null, [x.hora, x.mesa ? "Mesa " + x.mesa : x.canal, x.cliente || "Cliente varios", x.doc, x.tasa != null ? "IGV " + x.tasa + "%" : ""].filter(Boolean).join(" · ")));
+      f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(x.total || 0))); f.appendChild(h("span", "lc-chip" + (anul ? " mal" : ""), x.estado || ""));
+      if (x.anulable && !anul) f.appendChild(btn("Anular", "lc-a mal", function () { anularLocal(x); }));
+      c.appendChild(f);
+    });
+    return c;
+  }
+  function anularLocal(x) {
+    var sel = h("select", "campo"); ["Error en los datos del cliente", "Error en el monto o los productos", "Venta cancelada", "Emitido por error"].forEach(function (m) { var o = h("option", null, m); o.value = m; sel.appendChild(o); });
+    var b = btn("Anular comprobante", "btn prim", function () {
+      b.disabled = true; b.textContent = "Anulando…";
+      llamar({ mz: "cpe_anular", id: x.id, motivo: sel.value }).then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r;
+        if (!r || !r.ok) { b.disabled = false; b.textContent = "Anular comprobante"; MZ.toast((r && r.error) || "No se pudo anular.", "mal"); return; }
+        MZ.cerrarModal(); MZ.toast("🗑 " + x.tipo + " " + x.serie + "-" + x.numero + " · " + (r.estado || "Anulación enviada"), "ok"); pedirEmitidos(true); })
+        .catch(function () { b.disabled = false; b.textContent = "Anular comprobante"; MZ.toast("Sin conexión: no se anuló.", "mal"); });
+    });
+    var chk = h("input"); chk.type = "checkbox"; var lab = h("label", "chk-anular"); lab.appendChild(chk); lab.appendChild(document.createTextNode(" " + "Confirmo que el cliente NO se llevó este comprobante (o lo devolvió).")); b.disabled = true;
+    chk.addEventListener("change", function () { b.disabled = !chk.checked; });
+    MZ.abrirModal("🗑 Anular " + x.tipo + " " + x.serie + "-" + x.numero, [lab, h("p", null, "Total " + soles(x.total || 0) + "."), h("p", "lc-nota", "Se informa la baja a SUNAT. El comprobante no se borra: queda ANULADO. Si el cliente necesita otro, emítelo de nuevo."), sel],
+      [btn("Cancelar", "btn", MZ.cerrarModal), b]);
   }
   /* Emisión en lote (Piero 4-dic): boletas simples sin DNI de lo cobrado, filtradas por método (regla del panel admin), sin imprimir. */
   var LOTE = { d: null, ts: 0, pidiendo: false, met: "", sel: {}, enviando: false, res: null };
@@ -1216,13 +1256,12 @@
       L.forEach(function (l, i) {
         var f = h("div", "lc-lin"), d = inp(l.descripcion, "Descripción"), c = inp(l.cantidad, "Cant.", "number"), p = inp(l.precio || "", "Precio", "number"), sm = h("small", null, vu(l));
         c.min = "0"; c.step = "1"; p.min = "0"; p.step = "0.10"; c.inputMode = "decimal"; p.inputMode = "decimal";
-        var t = h("select", "campo"); [10.5, 18].concat([10.5, 18].indexOf(Number(l.tasa)) < 0 ? [Number(l.tasa)] : []).forEach(function (x) { var op = h("option", null, String(x).replace(".", ",") + " %"); op.value = String(x); t.appendChild(op); }); t.value = String(l.tasa);
-        t.setAttribute("aria-label", "IGV");
+        // el IGV NO se elige por línea: el sistema pone UNA tasa a todo el comprobante (boleta de mesa: tasa restaurante; factura, llevar, delivery y tienda: 18%)
+        var t = h("span", "lc-tasa-auto", "auto"); t.title = "El IGV lo calcula el sistema para todo el comprobante";
         function vivo() { sm.textContent = vu(l); totEl.textContent = "Total " + soles(total()); }
         d.addEventListener("input", function () { l.descripcion = d.value; });
         c.addEventListener("input", function () { l.cantidad = Number(c.value) || 0; vivo(); });
         p.addEventListener("input", function () { l.precio = Number(p.value) || 0; vivo(); });
-        t.addEventListener("change", function () { l.tasa = Number(t.value); vivo(); });
         d.classList.add("lc-lin__d"); c.classList.add("lc-lin__c"); p.classList.add("lc-lin__p"); t.classList.add("lc-lin__t");
         f.appendChild(c); f.appendChild(d); f.appendChild(p); f.appendChild(t); f.appendChild(sm);
         f.appendChild(btn("✕", "lc-a ic lc-lin__x", function () { L.splice(i, 1); if (!L.length) L.push({ descripcion: "", cantidad: 1, precio: 0, tasa: tR }); pintarL(); }, "Quitar línea"));
@@ -1236,24 +1275,36 @@
     }
     pintarL();
     // detalle real del pedido o de la mesa (datosEmision del servidor)
-    function cargarDatos(ref, avisar) {
-      return llamar({ mz: "l_compdatos", ref: ref }).then(function (r) {
+    var partesEl = h("p", "lc-partes");
+    // datos reales de la venta (líneas, cliente, tasa y partes) calculados por el servidor; tipoElegido = recalcular para ese tipo sin cambiarlo
+    function cargarDatos(ref, avisar, tipoElegido) {
+      var q = { mz: "l_compdatos", ref: ref }; if (tipoElegido) q.tipo = tipoElegido;
+      return llamar(q).then(function (r) {
         var d = r && r.ok && (r.r || r);
-        if (!d || !d.lineas || !d.lineas.length) { if (avisar) err.textContent = (r && r.error) || "Ese pedido no tiene líneas para el comprobante."; return false; }
-        L = d.lineas.map(function (l) { return { descripcion: l.descripcion, cantidad: Number(l.cantidad), precio: Number(l.precio), tasa: Number(l.tasa) || tR }; }); pintarL();
+        if (!d || !d.lineas || !d.lineas.length) { err.textContent = (r && r.error) || "Esa venta no tiene líneas para el comprobante."; return false; }
+        var tS = Number(d.tasa) || 0; L = d.lineas.map(function (l) { return { descripcion: l.descripcion, cantidad: Number(l.cantidad), precio: Number(l.precio), tasa: Number(l.tasa) || tS || tR }; }); pintarL();
         var c = d.cliente || {}; if (c.doc && !doc.value) doc.value = c.doc; if (c.razon && !razon.value) razon.value = c.razon; if (c.correo && !correo.value) correo.value = c.correo; if (c.direccion && !dir.value) dir.value = c.direccion;
-        if (c.tipo === "Factura" || c.tipo === "Boleta") tipo.value = c.tipo;
+        var tc = c.comprobante || c.tipo; if (!tipoElegido && (tc === "Factura" || tc === "Boleta")) tipo.value = tc;
+        partesEl.textContent = (d.partes && d.partes.length > 1) ? "Se emitirán " + d.partes.length + " boletas: " + d.partes.map(function (x) { return x.etiqueta + " (IGV " + x.tasa + "%) " + soles(x.total); }).join(" + ") : (tS ? "IGV " + tS + "% (automático)" : "");
+        err.textContent = "";
         if (avisar) MZ.toast("Líneas cargadas (" + L.length + ")", "ok");
         return true;
-      }).catch(function () { if (avisar) err.textContent = "Sin conexión: no se pudieron cargar las líneas."; return false; });
+      }).catch(function () { err.textContent = "Sin conexión: no se pudieron cargar los datos de la venta."; return false; });
     }
-    if (COMP.datos && o.ref) cargarDatos(o.ref, false);
+    var conRef = !!(COMP.datos && o.ref), listo = !conRef;   // con venta de referencia: no se emite hasta tener sus datos reales
+    function recargar(tipoElegido) {
+      if (!conRef) { if (tipo.value === "Factura") partesEl.textContent = "Factura: IGV 18% (automático)."; return; }
+      listo = false; if (ok) ok.disabled = true; partesEl.textContent = "Calculando IGV…";
+      cargarDatos(o.ref, false, tipoElegido).then(function (b) { listo = b; if (ok) { ok.disabled = false; ok.textContent = b ? rotOk : "Reintentar carga"; } });
+    }
+    cuerpo.appendChild(partesEl);
+    tipo.addEventListener("change", function () { recargar(tipo.value); });
     cuerpo.appendChild(err);
     function datos() {
-      return { tipo: tipo.value, doc: doc.value.replace(/\D/g, ""), razon: razon.value.trim(), direccion: dir.value.trim(), correo: correo.value.trim(), whatsapp: wa.value.replace(/\D/g, ""), pedido: o.pedido || "",
+      return { tipo: tipo.value, doc: doc.value.replace(/\D/g, ""), razon: razon.value.trim(), direccion: dir.value.trim(), correo: correo.value.trim(), whatsapp: wa.value.replace(/\D/g, ""), pedido: o.pedido || "", ref: o.nuevo ? null : (o.ref || null),   // con ref el servidor usa lo congelado de esa venta (no las líneas escritas)
         serie: serie ? serie.value : "", numero: numero ? numero.value : "",
-        items: L.filter(function (l) { return String(l.descripcion || "").trim() && l.cantidad > 0 && l.precio > 0; }).map(function (l) { return { descripcion: String(l.descripcion).trim(), cantidad: l.cantidad, precio: l.precio, tasa: l.tasa }; }),
-        detalle: L.map(function (l) { return l.cantidad + " x " + String(l.descripcion).toUpperCase() + " · v.u. sin IGV " + valorUnit(l.cantidad, l.precio, l.tasa) + " · IGV " + l.tasa + "%"; }).join("\n") };
+        items: L.filter(function (l) { return String(l.descripcion || "").trim() && l.cantidad > 0 && l.precio > 0; }).map(function (l) { return { descripcion: String(l.descripcion).trim(), cantidad: l.cantidad, precio: l.precio }; }),   // sin tasa: la decide el servidor
+        detalle: L.map(function (l) { return l.cantidad + " x " + String(l.descripcion).toUpperCase(); }).join("\n") };
     }
     function validar(d) {
       if (!d.items.length) return "Agrega al menos una línea con descripción, cantidad y precio.";
@@ -1275,22 +1326,32 @@
       var d = datos(), txt = d.tipo.toUpperCase() + (d.doc ? " · " + d.doc : "") + (d.razon ? " · " + d.razon : "") + "\n" + d.detalle;
       try { navigator.clipboard.writeText(txt).then(function () { MZ.toast("Detalle copiado", "ok"); }); } catch (e) { MZ.toast("No se pudo copiar.", "mal"); }
     });
-    var ok = btn(elec ? (su.modo === "beta" ? "Emitir PRUEBA en SUNAT" : "Emitir en SUNAT") : "Registrar comprobante", "btn prim", function () {
+    var rotOk = elec ? (su.modo === "beta" ? "Emitir PRUEBA en SUNAT" : "Emitir en SUNAT") : "Registrar comprobante";
+    var ok = btn(rotOk, "btn prim", function () {
+      if (!listo) { if (conRef && ok.textContent === "Reintentar carga") { recargar(tipo.value); return; } err.textContent = "Cargando los datos de la venta… espera un segundo."; return; }
       var d = datos(), v = validar(d); err.textContent = v; if (v) return;
       var tot = d.items.reduce(function (a, l) { return a + l.cantidad * l.precio; }, 0);
-      if (elec && !confirm("¿Emitir " + d.tipo.toUpperCase() + " por " + soles(tot) + "?" + (su.modo === "produccion" ? "\n\nSe envía a SUNAT y no se puede deshacer (solo anular con nota de crédito)." : ""))) return;
+      if (elec && !confirm("¿Emitir " + d.tipo.toUpperCase() + " por " + soles(tot) + "?" + (su.modo === "produccion" ? "\n\nSe envía a SUNAT. Si te equivocas, se anula desde «Emitidos hoy» (comunicación de baja)." : ""))) return;
       ok.disabled = true; ok.textContent = elec ? "Enviando a SUNAT…" : "Guardando…";
       if (elec) { delete d.serie; delete d.numero; }
       llamar({ mz: elec ? "l_emitir" : "l_registrar", datos: d }).then(function (r) {
-        if (!r.ok) { ok.disabled = false; ok.textContent = "Reintentar"; err.textContent = r.error || "No se pudo."; return; }
-        MZ.cerrarModal();
         var x = r.r && typeof r.r === "object" ? r.r : r, c = x.comprobante || x;
-        MZ.toast("✓ " + (c.tipo || d.tipo) + " " + (c.codigo || c.numero || "") + " " + (elec ? "emitida" : "registrada"), "ok");
+        var cps = (r.cpes && r.cpes.length) ? r.cpes : (x.cpes && x.cpes.length) ? x.cpes : null;   // mesa con productos de Tienda: 2 boletas (restaurante + tienda)
+        if (!r.ok || (cps && cps.some(function (k) { return !k.ok; }))) {
+          ok.disabled = false; ok.textContent = "Reintentar";
+          err.textContent = (cps ? cps.map(function (k) { return k.ok ? "✓ " + k.tipo + " " + k.serie + "-" + k.numero + " emitida" : "✕ " + (k.tipo || d.tipo) + " NO emitida: " + (k.error || "pendiente"); }).join(" · ") + ". Reintentar solo emite la que falta." : (r.error || "No se pudo."));
+          if (cps) { pedirEmitidos(true); pedirComp(true); }
+          return;
+        }
+        MZ.cerrarModal();
+        if (cps) MZ.toast(cps.map(function (k) { return k.ok ? "✓ " + k.tipo + " " + k.serie + "-" + k.numero + " emitida" : "⚠ " + (k.tipo || d.tipo) + " NO emitida: " + (k.error || "pendiente"); }).join(" · "), cps.some(function (k) { return !k.ok; }) ? "mal" : "ok");
+        else MZ.toast("✓ " + (c.tipo || d.tipo) + " " + (c.codigo || c.numero || "") + " " + (elec ? "emitida" : "registrada"), "ok");
         // una sola impresión: el comprobante sale por la impresora del local desde el servidor (antes salía además por Chrome = 2 boletas)
         pedirComp(true); pedirTablero(true);
       }).catch(function () { ok.disabled = false; ok.textContent = "Reintentar"; err.textContent = "Sin conexión. Revisa antes de reintentar que no se haya emitido."; });
     });
     var pie = [btn("Cancelar", "btn", MZ.cerrarModal)]; if (!elec) pie.push(copiar); pie.push(ok);
+    if (conRef) recargar(null);
     var m = MZ.abrirModal(o.nuevo ? "🧾 Nuevo comprobante" : (elec ? "Emitir " : "Registrar ") + "boleta / factura · " + o.tit, [cuerpo], pie); m.classList.add("lc-modal-ancho");
   }
   /* consulta automática de documento: al completar 8 (DNI) u 11 (RUC) dígitos trae el nombre / razón social (servidor mz l_doc, con caché) */

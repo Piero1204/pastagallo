@@ -45,7 +45,7 @@
      la primera respuesta: nunca se registra dos veces. Las lecturas (estado, cuenta, búsquedas…) van directo. */
   var K_COLA = "pg-cola1", enVuelo = {};
   var LECT = { estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
-    l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_cpe_pendientes: 1 };
+    l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_cpe_pendientes: 1, cpe_lista: 1, cpe_previa: 1 };
   function esCambio(o) {
     if (!o) return false;
     if (o.mz) return !LECT[o.mz];
@@ -2044,6 +2044,7 @@
     if (!S.cuenta.pedidos.length) { toast("La mesa " + S.mesa + " no tiene cuenta abierta.", "mal"); return; }
     if (!comandaImpresa(S.mesa)) { toast("Primero imprime la comanda de la mesa " + S.mesa + ".", "mal"); pintarOrden(); return; }
     if (!reintento && carro().length && !confirm("Hay platos sin enviar a cocina en esta mesa. ¿Cobrar igual? (no se incluyen en la cuenta)")) return;
+    var idsCuenta = (S.cuenta.pedidos || []).filter(function (p) { return p.id; }).map(function (p) { return p.id; });   // copia al abrir: si la cuenta cambia, el servidor responde cambio:true
     var total = S.cuenta.total, saldo = S.cuenta.saldo != null ? S.cuenta.saldo : total, pagadoAntes = S.cuenta.pagado || 0, metodos = S.metodos, cid = uid();
     var objetivo = parte ? Math.min(parte.monto, saldo) : saldo;   // lo que se cobra en esta ventana
     var inicial = metodos.filter(function (m) { return sugerido && norm(sugerido).indexOf(norm(m)) >= 0; })[0] || "";
@@ -2144,6 +2145,11 @@
       var iRaz = campo(comp.tipo === "Factura" ? "Razón social" : "Nombre (opcional)", "razon", "");
       autoDocMozo(iDoc, function (r) { iRaz.value = comp.razon = r.razon || r.nombre || iRaz.value; });
       campo("Correo (opcional)", "correo", "cliente@correo.com", "email");
+      // el IGV lo decide el sistema (boleta de mesa: tasa restaurante; factura, llevar, delivery y tienda: 18%): solo se muestra
+      var pv = h("p", "cpe-prev", "Calculando IGV…"); compDiv.appendChild(pv);
+      api({ mz: "cpe_previa", t: S.t, mesa: S.mesa, tipo: comp.tipo }).then(function (r) {
+        pv.textContent = !(r && r.ok) ? "" : (r.partes && r.partes.length > 1) ? "Se emiten " + r.partes.length + " boletas: " + r.partes.map(function (x) { return x.etiqueta + " IGV " + x.tasa + "% " + soles(x.total); }).join(" + ") : "IGV " + r.tasa + "% · " + (r.motivo || "") + (r.total != null ? " · total " + soles(r.total) : "");
+      }).catch(function () { pv.textContent = ""; });
     }
     pintarComp();
     var cab = h("div", "tot"); cab.appendChild(h("span", null, "Total de la cuenta")); cab.appendChild(h("span", null, soles(total)));
@@ -2164,9 +2170,10 @@
       if (!m) { err.textContent = parte ? "Los montos deben sumar " + soles(objetivo) + " (la parte de " + (parte.etiqueta || "esta persona") + ")." : "Los montos deben sumar " + soles(saldo) + " (o menos, para un pago parcial)."; return; }
       if (m === "total" && comp.tipo === "Factura" && (!/^\d{11}$/.test(comp.doc.replace(/\D/g, "")) || comp.razon.trim().length < 3)) { err.textContent = "Para factura escribe el RUC (11 dígitos) y la razón social."; return; }
       if (m === "total" && comp.tipo === "Boleta" && comp.doc && !/^(\d{8}|\d{11})$/.test(comp.doc.replace(/\D/g, ""))) { err.textContent = "El DNI tiene 8 dígitos."; return; }
+      if (m === "total" && comp.tipo === "Boleta" && total > 700 && (!/^(\d{8}|\d{11})$/.test(comp.doc.replace(/\D/g, "")) || comp.razon.trim().length < 3)) { err.textContent = "Boleta de más de S/ 700: SUNAT pide DNI y nombre del cliente."; return; }
       var envio = pagos.filter(function (p) { return (Number(p.monto) || 0) > 0 || (Number(p.propina) || 0) > 0; });
       enviando = true; ok.disabled = true; ok.textContent = "Registrando…";
-      api({ mz: m === "parcial" ? "cobrarparcial" : "cobrar", t: S.t, mesa: S.mesa, total: total, pagos: envio, cid: cid, comp: m === "total" && comp.tipo ? comp : null,
+      api({ mz: m === "parcial" ? "cobrarparcial" : "cobrar", t: S.t, mesa: S.mesa, total: total, pagos: envio, cid: cid, comp: m === "total" && comp.tipo ? comp : null, ids: idsCuenta,
         parte: parte ? { modo: parte.modo, etiqueta: parte.etiqueta, items: parte.items || [], k: parte.k || 0, n: parte.n || 0 } : (m === "parcial" ? { modo: "persona", etiqueta: "Pago parcial" } : null) }).then(function (r) {
         enviando = false;
         if (!r.ok) {
@@ -2175,7 +2182,11 @@
           return;
         }
         cerrarModal();
-        if (r.repetido) { toast("Ese cobro ya estaba registrado.", "ok"); S.v = ""; sondear(); cargarCuenta(); return; }
+        if (r.repetido) {
+          var rc = (r.cpes && r.cpes.length) ? r.cpes : (r.cpe ? [r.cpe] : []);
+          toast("Ese cobro ya estaba registrado." + rc.map(function (c) { return c.ok ? " · 🧾 " + c.tipo + " " + c.serie + "-" + c.numero : " · ⚠ " + (c.tipo || "") + " NO emitida: " + (c.error || "pendiente en 🧾"); }).join(""), rc.some(function (c) { return !c.ok; }) ? "mal" : "ok");
+          S.v = ""; sondear(); cargarCuenta(); return;
+        }
         if (r.parcial) {
           toast("✓ Pago parcial de " + soles(suma()) + " registrado · saldo " + soles(r.saldo), "ok");
           S.cuenta.pagado = r.pagado; S.cuenta.saldo = r.saldo;
@@ -2185,7 +2196,10 @@
           if (luego) luego(); else pintarOrden();
           return;
         }
-        toast("✓ Mesa " + r.mesa + " cobrada" + (comp.tipo ? " · " + comp.tipo + " por emitir" : "") + (r.propina ? " · propina " + soles(r.propina) : ""), "ok");
+        var cps = (r.cpes && r.cpes.length) ? r.cpes : (r.cpe ? [r.cpe] : []), cpeMal = !!comp.tipo && (!cps.length || cps.some(function (c) { return !c.ok; }));
+        var cpeTxt = !comp.tipo ? "" : !cps.length ? " · ⚠ " + comp.tipo + " NO emitida: queda pendiente en 🧾" : cps.map(function (c) { return c.ok ? " · 🧾 " + c.tipo + " " + c.serie + "-" + c.numero + " emitida" : " · ⚠ " + (c.tipo || comp.tipo) + " NO emitida: " + (c.error || "queda pendiente en 🧾"); }).join("");
+        toast("✓ Mesa " + r.mesa + " cobrada" + cpeTxt + (r.propina ? " · propina " + soles(r.propina) : ""), cpeMal ? "mal" : "ok");
+        CPL.ts = 0;
         delete divEstado[S.mesa];
         S.cuenta = { pedidos: [], total: 0 }; S.vista = "mesas"; S.v = ""; pintar(); sondear();
       }).catch(function () { enviando = false; ok.disabled = false; pintarResumen(); err.textContent = "Sin conexión. Intenta de nuevo (no se cobrará dos veces)."; });
@@ -2338,7 +2352,7 @@
   function barraPest() {
     var w = h("div", "pest");
     var tabs = h("div", "pest__tabs"), nT = itemsTodos("todo").length, nL = S.externos.length + legadoLlevar().length;
-    [["todos", "Todos", nT], ["mesas", "Mesas", 0], ["llevar", window.innerWidth >= 480 ? "Llevar y delivery" : "Llevar/Delivery", nL]].forEach(function (x) {
+    [["todos", "Todos", nT], ["mesas", "Mesas", 0], ["llevar", window.innerWidth >= 480 ? "Llevar y delivery" : "Llevar/Delivery", nL], ["comp", "🧾", 0]].forEach(function (x) {
       var b = btn("", "pest__tab" + (S.pest === x[0] ? " on" : ""), function () { irPest(x[0]); });
       b.appendChild(document.createTextNode(x[1])); if (x[2]) b.appendChild(h("span", "pest__n", String(x[2])));
       b.setAttribute("aria-pressed", S.pest === x[0] ? "true" : "false");
@@ -2359,10 +2373,58 @@
     cont.appendChild(barraPest());
     if (S.pest === "todos") cont.appendChild(vistaTodos());
     else if (S.pest === "llevar") cont.appendChild(vistaLlevar());
+    else if (S.pest === "comp") cont.appendChild(vistaComprobantes());
     else cont.appendChild(vistaMesas());
     w.appendChild(cont);
     ultimaFirmaPest = firmaPest();
     return w.childNodes.length === 1 ? w.firstChild : w;
+  }
+  /* ---------- 🧾 Comprobantes emitidos (Piero 5-dic): ver y ANULAR desde el mozo ----------
+     Anular = baja legal ante SUNAT (comunicación de baja en facturas, resumen diario en boletas). Nunca se borra: queda ANULADO. */
+  var CPL = { lista: null, ts: 0, cargando: false, err: "" };
+  function cargarCpe(forzar) {
+    if (CPL.cargando || (!forzar && CPL.lista && Date.now() - CPL.ts < 30000)) return;
+    CPL.cargando = true;
+    api({ mz: "cpe_lista", t: S.t }).then(function (r) { CPL.cargando = false; CPL.ts = Date.now(); if (r && r.ok) { CPL.lista = r.comprobantes || []; CPL.err = ""; } else CPL.err = (r && r.error) || "No se pudo cargar."; if (S.pest === "comp") pintar(); })
+      .catch(function () { CPL.cargando = false; CPL.err = "Sin conexión."; if (S.pest === "comp") pintar(); });
+  }
+  function vistaComprobantes() {
+    cargarCpe(false);
+    var w = h("div", "cpl");
+    var cab = h("div", "cpl__cab"); cab.appendChild(h("b", null, "🧾 Comprobantes de hoy")); cab.appendChild(h("span", "esp")); cab.appendChild(btn("↻", "btn peq", function () { cargarCpe(true); pintar(); })); w.appendChild(cab);
+    if (CPL.err) w.appendChild(h("p", "err", CPL.err));
+    if (!CPL.lista) { w.appendChild(h("p", "vacio", "Cargando…")); return w; }
+    if (!CPL.lista.length) { w.appendChild(h("p", "vacio", "Todavía no hay comprobantes emitidos hoy.")); return w; }
+    CPL.lista.forEach(function (c) {
+      var anul = /anul/i.test(c.estado || ""), d = h("div", "cpl__f" + (anul ? " anulado" : ""));
+      var tx = h("div", "cpl__tx");
+      tx.appendChild(h("b", null, (c.tipo || "") + " " + (c.serie || "") + "-" + (c.numero || "")));
+      tx.appendChild(h("small", null, [c.hora, c.mesa ? "Mesa " + c.mesa : c.canal, c.cliente || "Cliente varios", c.doc, (c.tasa != null ? "IGV " + c.tasa + "%" : "")].filter(Boolean).join(" · ")));
+      d.appendChild(tx);
+      var der = h("div", "cpl__der"); der.appendChild(h("b", null, soles(c.total || 0))); der.appendChild(h("span", "cpl__est" + (anul ? " mal" : /emitid|acept/i.test(c.estado || "") ? " ok" : ""), c.estado || ""));
+      if (c.anulable && !anul) der.appendChild(btn("Anular", "btn peq mal", function () { anularCpe(c); }));
+      else if (!anul && c.motivoNo) der.appendChild(h("small", null, c.motivoNo));
+      d.appendChild(der); w.appendChild(d);
+    });
+    return w;
+  }
+  function anularCpe(c) {
+    var motivo = "Error en los datos del cliente", sel = h("select", "campo");
+    ["Error en los datos del cliente", "Error en el monto o los productos", "Venta cancelada", "Emitido por error"].forEach(function (m) { var o = h("option", null, m); o.value = m; sel.appendChild(o); });
+    sel.addEventListener("change", function () { motivo = sel.value; });
+    var cuerpo = [h("p", null, "Vas a anular la " + c.tipo + " " + c.serie + "-" + c.numero + " por " + soles(c.total || 0) + "."),
+      h("p", "aviso-ef", "Se informa la baja a SUNAT. El comprobante no se borra: queda ANULADO. Si el cliente necesita otro, emítelo de nuevo con los datos correctos."), sel];
+    var chk = h("input"); chk.type = "checkbox"; var lab = h("label", "chk-anular"); lab.appendChild(chk); lab.appendChild(document.createTextNode(" " + "Confirmo que el cliente NO se llevó este comprobante (o lo devolvió).")); cuerpo.push(lab);
+    chk.addEventListener("change", function () { b.disabled = !chk.checked; });
+    var b = btn("Anular comprobante", "btn prim mal", function () {
+      b.disabled = true; b.textContent = "Anulando…";
+      api({ mz: "cpe_anular", t: S.t, id: c.id, motivo: motivo }).then(function (r) {
+        if (!r || !r.ok) { b.disabled = false; b.textContent = "Anular comprobante"; toast((r && r.error) || "No se pudo anular.", "mal"); return; }
+        cerrarModal(); toast("🗑 " + c.tipo + " " + c.serie + "-" + c.numero + " · " + (r.estado || "Anulación enviada"), "ok"); cargarCpe(true);
+      }).catch(function () { b.disabled = false; b.textContent = "Anular comprobante"; toast("Sin conexión: no se anuló. Intenta de nuevo.", "mal"); });
+    });
+    b.disabled = true;
+    abrirModal("🗑 Anular comprobante", cuerpo, [btn("Cancelar", "btn", cerrarModal), b]);
   }
   /* nuevo pedido sin mesa: abre la carta con su propio carrito */
   function nuevoExterno(cual) { S.pest = "llevar"; abrirMesa(cual); }

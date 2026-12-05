@@ -464,3 +464,13 @@ button.lst:disabled::after { content: ""; position: absolute; left: 0; bottom: 0
 @keyframes lstBarra { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 .sin-senal { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9999; background: #333; color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.3); max-width: 92vw; text-align: center; }
 .kg-fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.kg-fila .lbl{margin:0}.kg-in{width:90px!important;font-size:18px;font-weight:700;text-align:center}.chip-kg{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--oro,#a9803f);background:#fff;font-weight:600;cursor:pointer}
+
+/* 🧾 comprobantes del mozo (5-dic) */
+.cpl{display:flex;flex-direction:column;gap:8px;padding:8px 0}.cpl__cab{display:flex;align-items:center;gap:8px}.cpl__cab .esp{flex:1}
+.cpl__f{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--card,#fff);border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cpl__f.anulado{opacity:.55}.cpl__f.anulado b{text-decoration:line-through}
+.cpl__tx{display:flex;flex-direction:column;gap:2px;min-width:0}.cpl__tx small{opacity:.7}
+.cpl__der{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.cpl__est{font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(127,127,127,.15)}
+.cpl__est.ok{background:rgba(46,125,50,.15);color:#2e7d32}.cpl__est.mal{background:rgba(192,57,43,.15);color:#c0392b}
+.btn.mal{background:#c0392b;color:#fff;border-color:#c0392b}.cpe-prev{margin:4px 0 0;font-size:13px;color:#b8860b;font-weight:600}
+.chk-anular{display:flex;gap:.5rem;align-items:flex-start;margin:.6rem 0;font-weight:600}
