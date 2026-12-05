@@ -413,3 +413,9 @@ html.local body.lc-tab-tienda .av.otro{background:#6f7d45}
 .lc-lote__f{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--linea);border-radius:12px;background:var(--papel);cursor:pointer}
 .lc-lote__f input{width:20px;height:20px}.lc-lote__t{flex:1;display:flex;flex-direction:column}.lc-lote__t small{color:var(--gris)}
 .lc-lote__f.dni{opacity:.6}.lc-lote__pie{display:flex;align-items:center;gap:10px}.lc-lote__pie .esp{flex:1}
+
+.lc-emi{display:flex;flex-direction:column;gap:6px;margin-top:14px}.lc-emi__f{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(127,127,127,.15);font-size:14px}
+.lc-emi__f .esp{flex:1}.lc-emi__f.anulado{opacity:.55}.lc-emi__f.anulado b:first-child{text-decoration:line-through}.lc-chip.mal{background:rgba(192,57,43,.15);color:#c0392b}.lc-a.mal{color:#c0392b}
+.lc-tasa-auto{font-size:12px;opacity:.6;align-self:center}
+.lc-partes{margin:.4rem 0;font-size:.9rem;color:var(--tx2,#555);font-weight:600}
+.chk-anular{display:flex;gap:.5rem;align-items:flex-start;margin:.6rem 0;font-weight:600}
