@@ -194,6 +194,10 @@
     if (tipo && !revocado) {
       var id = fn + JSON.stringify(args.slice(1)), anterior = leer(tipo, id);
       var usable = typeof anterior === 'string' && (sucioDesde < 0 || limpio[id] >= sucioDesde);
+      if (usable && fn === 'dashboard') {
+        var copia = JSON.parse(anterior);
+        usable = !!copia && Number(copia.hastaOperativo) > Date.now();
+      }
       // instantáneas: la copia guardada solo para la PRIMERA lectura al abrir; luego siempre en vivo (pedidos nuevos sin retraso)
       if (usable && instantaneas.indexOf(fn) !== -1) { if (enVivo[id]) usable = false; enVivo[id] = 1; }
       if (usable) {
