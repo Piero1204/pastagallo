@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T15:56:23-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T20:56:42-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1158,7 +1158,6 @@ window.CARTA = {
        "g": "fettuccine + pan al ajo + Pepsi",
        "d": "Una porción de fettuccine all’Alfredo, cremosos y generosos, con tres porciones de pan al ajo y una Pepsi. El fettuccine verde está sujeto a disponibilidad.",
        "p": 35,
-       "agotado": true,
        "al": [
         "huevo",
         "gluten",
@@ -4017,5 +4016,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-04T15:56:23-05:00"
+ "publicado": "2026-12-04T20:56:42-05:00"
 };
