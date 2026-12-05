@@ -1664,7 +1664,7 @@
      sin «Enviar a cocina» (Piero 5-dic). Se juntan los toques de ~1 s en un solo pedido; va por la cola con idem (no se duplica). */
   var NC = {}; (leer("pg-mozo-nc", []) || []).forEach(function (id) { NC[id] = 1; });
   function sinCocina(it) {
-    if (!it || it._cargo) return false;
+    if (!it) return false;   // cargos (taper, caja, corcho…) también van directo a la cuenta si en la hoja dicen cocina = NO
     if (NC[it.id]) return true;
     return !!(it._sec && it._sec.id === "tienda") || String(it.id).indexOf("tienda-") === 0;
   }
