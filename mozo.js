@@ -45,7 +45,7 @@
      la primera respuesta: nunca se registra dos veces. Las lecturas (estado, cuenta, búsquedas…) van directo. */
   var K_COLA = "pg-cola1", enVuelo = {};
   var LECT = { estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
-    l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_cpe_pendientes: 1, cpe_lista: 1, cpe_previa: 1 };
+    l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_mov_detalle: 1, l_cpe_pendientes: 1, cpe_lista: 1, cpe_previa: 1 };
   function esCambio(o) {
     if (!o) return false;
     if (o.mz) return !LECT[o.mz];

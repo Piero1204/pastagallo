@@ -388,9 +388,15 @@
         '<div class="in"><input class="inp num" inputmode="decimal" placeholder="Recibido S/" aria-label="Recibido ' + esc(x.metodo + " " + x.dia) + '" value="' + (x.recibido == null ? "" : esc(x.recibido)) + '" data-rec="' + esc(x.id) + '"><button class="btn chico" data-conc="' + esc(x.id) + '">Guardar</button>' +
         (x.recibido == null ? '<button class="btn sec chico" data-igual="' + esc(x.id) + '" data-esp="' + esc(x.esperado) + '">Igual</button>' : "") + "</div></div>";
     }).join("") + (c.conciliacion.length > lc.length ? '<button class="btn sec full" style="margin-top:10px" data-conctodo="1">Ver los ' + c.conciliacion.length + " registros</button>" : "") + "</div>";
-    h += '<h2 class="seccion-t">Cobros digitales por día</h2><div class="tarjeta"><div class="tabla-scroll"><table class="tabla"><tr><th>Día (S/)</th><th>Yape/Plin</th><th>Transf.</th><th>Tarjeta</th><th>Total</th></tr>' +
-      c.digital.slice(0, 31).map(function (x) { var m = x.metodos; return "<tr><td>" + esc(fechaCorta(x.dia)) + "</td><td>" + corto(n(m.Yape) + n(m.Plin) + n(m["Yape o Plin"])) + "</td><td>" + corto(m.Transferencia || 0) + "</td><td>" + corto(m.Tarjeta || 0) + "</td><td><b>" + corto(x.total) + "</b></td></tr>"; }).join("") +
-      "</table></div></div>";
+    var metodosDigitales = ["Yape", "Plin", "Tarjeta", "Transferencia"], antiguo = "Yape/Plin (antiguo)";
+    if (c.digital.some(function (x) { return x.metodos[antiguo] > 0; })) metodosDigitales.push(antiguo);
+    h += '<h2 class="seccion-t">Cobros digitales por día</h2><div class="tarjeta"><div class="tabla-scroll"><table class="tabla"><tr><th>Día (S/)</th>' +
+      metodosDigitales.map(function (m) { return "<th>" + esc(m) + "</th>"; }).join("") + '<th>Total</th></tr>' +
+      c.digital.slice(0, 31).map(function (x) {
+        return "<tr><td>" + esc(fechaCorta(x.dia)) + "</td>" + metodosDigitales.map(function (m) {
+          return "<td>" + corto(x.metodos[m] || 0) + "</td>";
+        }).join("") + "<td><b>" + corto(x.total) + "</b></td></tr>";
+      }).join("") + "</table></div></div>";
     h += '<h2 class="seccion-t">Flujo de caja<small>12 meses</small></h2><div class="tarjeta">' + gResultado12(c.flujo.map(function (f) { return { mes: f.mes, ventas: f.entradas, resultado: f.neto }; })).replace("Resultado operativo", "Flujo neto").replace(">Ventas<", ">Entradas<") +
       '<div class="tabla-scroll"><table class="tabla"><tr><th>Mes (S/)</th><th>Entradas</th><th>Salidas</th><th>Neto</th><th>Acum.</th></tr>' +
       c.flujo.slice().reverse().map(function (f) { return '<tr title="Compras ' + soles(f.compras, 0) + " · gastos " + soles(f.gastos + f.cajaMenores, 0) + " · planilla " + soles(f.planilla, 0) + '"><td>' + esc(nombreMes(f.mes, true) + " " + f.mes.slice(2, 4)) + "</td><td>" + corto(f.entradas) + "</td><td>" + corto(f.salidas) + '</td><td class="' + (f.neto < 0 ? "neg" : "pos") + '">' + corto(f.neto) + "</td><td>" + corto(f.acumulado) + "</td></tr>"; }).join("") +
