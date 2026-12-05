@@ -178,7 +178,7 @@
     function info(p) {
       var precios = p.t && p.t.length ? p.t.map(function (x) { return { n: x[0], p: x[1] }; }) : (p.p != null ? [{ n: "", p: p.p }] : []);
       return { id: p.id, nombre: p.n, sub: p.g || "", tienda: !!p.tienda, foto: p.foto || "", precios: precios,
-               etiqueta: p.tienda ? "Precocida para llevar" : "Del restaurante" };
+               etiqueta: p.tienda ? "Precocida para casa" : "Del restaurante" };
     }
     /* ¿Las alternativas mezclan un plato del restaurante con su equivalente de la tienda? → se pregunta dónde lo quiere comer. */
     function mezclaOrigen(alts) {
@@ -1200,7 +1200,7 @@
     function fotoSegura(u) { u = String(u || ""); return /^(fotos\/|https:\/\/)[^\s"'<>]+$/.test(u) ? u : ""; }
     function preguntaOrigen(alt, l, ix) {
       var cont = e("div");
-      cont.appendChild(e("p", "bq-pre", "¿Para comer en el restaurante (caliente, lista para servir) o para llevar y cocinar en casa (precocida)?"));
+      cont.appendChild(e("p", "bq-pre", "¿Para comer en el restaurante (caliente, lista para servir) o para cocinar en casa (precocida)?"));
       var lista = e("div", "bq-orig"); lista.setAttribute("role", "group"); lista.setAttribute("aria-label", "Elige dónde lo quieres");
       alt.slice().sort(function (a, b) { return (a.tienda ? 1 : 0) - (b.tienda ? 1 : 0); }).forEach(function (a) {
         lista.appendChild(tarjetaOpcion(a, a.id === l.id, function () { cambiarProducto(ix, a.id); }));
@@ -1228,7 +1228,7 @@
     }
     function preguntaSalsaTienda(l, ix) {
       var cont = e("div");
-      cont.appendChild(e("p", "bq-pre", "¿Quieres la salsa para llevar y calentar en casa (precocida), sin pasta del restaurante?"));
+      cont.appendChild(e("p", "bq-pre", "¿Quieres la salsa para calentar en casa (precocida), sin pasta del restaurante?"));
       var lista = e("div", "bq-orig");
       l.salsaTienda.forEach(function (a) { lista.appendChild(tarjetaOpcion(a, false, function () { cambiarProducto(ix, a.id); })); });
       cont.appendChild(lista);
