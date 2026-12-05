@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-05T01:16:27-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-05T01:17:16-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3319,7 +3319,7 @@ window.CARTA = {
         ]
        ],
        "ft": {
-        "300 ml": "fotos/caffe-fanta-300-ml-1796451276439.jpg",
+        "300 ml": "fotos/caffe-fanta-300-ml-1796451431232.jpg",
         "600 ml": "fotos/caffe-fanta-600-ml-1796451370391.jpg"
        },
        "foto": "fotos/caffe-fanta-1796451383948.jpg",
@@ -4033,5 +4033,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-05T01:16:27-05:00"
+ "publicado": "2026-12-05T01:17:16-05:00"
 };
