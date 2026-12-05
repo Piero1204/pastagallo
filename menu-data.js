@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T20:56:42-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T20:57:56-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1100,6 +1100,12 @@ window.CARTA = {
    "op": [
     "picante"
    ]
+  },
+  {
+   "id": "pasta-pomodoro",
+   "n": "Pomodoro",
+   "extra": 0,
+   "agotado": false
   }
  ],
  "secciones": [
@@ -2758,6 +2764,13 @@ window.CARTA = {
         "picante"
        ],
        "d_en": "A silky, golden emulsion of sautéed yellow chili, fresh cheese, and creamy notes. Velvety on the palate, it balances subtle heat with enveloping richness—an icon of Peruvian cuisine."
+      },
+      {
+       "id": "pasta-pomodoro",
+       "n": "Pomodoro",
+       "g": "Salsa de Tomate",
+       "d": "La clásica salsa de tomate al estilo italiano.",
+       "tipo": "salsa"
       }
      ]
     }
@@ -4016,5 +4029,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-04T20:56:42-05:00"
+ "publicado": "2026-12-04T20:57:56-05:00"
 };
