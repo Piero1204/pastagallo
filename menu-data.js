@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-04T20:57:56-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-05T00:39:25-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -2770,7 +2770,8 @@ window.CARTA = {
        "n": "Pomodoro",
        "g": "Salsa de Tomate",
        "d": "La clásica salsa de tomate al estilo italiano.",
-       "tipo": "salsa"
+       "tipo": "salsa",
+       "foto": "fotos/pasta-pomodoro-1796449161684.jpg"
       }
      ]
     }
@@ -4029,5 +4030,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-04T20:57:56-05:00"
+ "publicado": "2026-12-05T00:39:25-05:00"
 };
