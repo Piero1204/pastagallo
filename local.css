@@ -427,3 +427,38 @@ html.local body.lc-tab-tienda .av.otro{background:#6f7d45}
 .lc-ci__auto{background:var(--papel);padding:8px 12px;border-radius:8px;font-weight:600;margin:0 0 10px}
 .lc-det__f,.lc-det__it{display:flex;gap:12px;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--linea)}.lc-det__f span{opacity:.75}.lc-det__it .esp{flex:1}.lc-det__n{display:block;opacity:.7;padding:0 0 4px 14px}
 html.local .lc-tienda .cj-tot{position:sticky;bottom:0;z-index:2}html.local .lc-tienda .cj-go--fijo{margin-left:auto;min-width:210px;min-height:52px;font-size:18px}.cj-del-op{margin-top:8px;width:100%}
+/* «Cobros y comprobantes» (5-dic): todo lo cobrado con su estado fiscal */
+.lc-cb__top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
+.lc-cb__kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.lc-cb__k{background:#fff;border:1px solid var(--linea,#dccdb0);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.lc-cb__k small{font-size:12px;opacity:.75}.lc-cb__k b{font-size:22px}
+.lc-cb__k.alerta{border-color:#c98a1b;background:#fff7e6}
+.lc-cb__pide{border-left:5px solid #c98a1b}
+.lc-cb__filtros{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+.lc-cb__q{flex:1 1 220px;min-width:200px;max-width:360px}
+.lc-chipf.alerta{border-color:#b6232a;color:#b6232a;font-weight:700}
+.lc-cb__lista{padding:4px 0}
+.lc-cb__f{display:grid;grid-template-columns:56px minmax(0,1fr) auto minmax(150px,auto) auto;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--linea,#e8dcc4)}
+.lc-cb__f:last-child{border-bottom:0}
+.lc-cb__f.pend{background:#fffaf0}.lc-cb__f.tarjeta{background:#fff1ef;box-shadow:inset 4px 0 0 #b6232a}
+.lc-cb__f.anul{opacity:.6}
+.lc-cb__h{font-weight:700;font-variant-numeric:tabular-nums;opacity:.8}
+.lc-cb__t{min-width:0}.lc-cb__t>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-cb__mets{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.lc-cb__met{font-size:12px;padding:2px 8px;border-radius:999px;background:#f1eadb}
+.lc-cb__met.tar{background:#fde3df;color:#8f1c22;font-weight:700}
+.lc-cb__m{font-size:17px;font-variant-numeric:tabular-nums;text-align:right}
+.lc-cb__est{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end}
+.lc-cb__badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#eee}
+.lc-cb__badge.pend{background:#ffe9bf;color:#7a4b00}.lc-cb__badge.ok{background:#dcefd6;color:#2d5a1f}
+.lc-cb__badge.env{background:#e0e8f7;color:#1f3f7a}.lc-cb__badge.anul{background:#eee;color:#666}.lc-cb__badge.nr{background:#f1f1f1;color:#777}
+.lc-cb__cpe{font-size:12px;font-weight:700;padding:4px 9px;border-radius:8px;border:1px solid #9cc28d;background:#f3faf0;color:#2d5a1f;min-height:30px}
+.lc-cb__cpe.anul{border-color:#ccc;background:#f6f6f6;color:#777;text-decoration:line-through}
+.lc-cb__acc{display:flex;gap:6px;justify-content:flex-end}
+.lc-cb__mas{display:flex;flex-direction:column;gap:8px}.lc-cb__mas .lc-a{min-height:46px;font-size:16px;text-align:left;justify-content:flex-start}
+.lc-imp-chk{display:flex;align-items:center;gap:8px;font-weight:700;margin:10px 0;padding:10px 12px;border-radius:10px;background:#f6f1e6}
+.lc-imp-chk input{width:22px;height:22px}
+details.lc-cu--elim{margin-top:12px;padding:10px 14px}details.lc-cu--elim summary{cursor:pointer;font-weight:700}
+@media(max-width:1100px){.lc-cb__f{grid-template-columns:48px minmax(0,1fr) auto;grid-template-areas:"h t m" "e e a"}.lc-cb__h{grid-area:h}.lc-cb__t{grid-area:t}.lc-cb__m{grid-area:m}.lc-cb__est{grid-area:e;justify-content:flex-start}.lc-cb__acc{grid-area:a}}
+@media(max-width:700px){.lc-cb__kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lc-cb__acc .lc-a,.lc-cb__cpe{min-height:44px}.lc-cb__acc .lc-a.ic{min-width:44px}
