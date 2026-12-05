@@ -52,7 +52,7 @@
   function origen() { try { return sessionStorage.getItem("pg-origen") || ""; } catch (e) { return ""; } }
   /* Día de negocio (America/Lima): cambia a las 5:00 am, ya cerrado el local. Lo que quedó sin enviar en una mesa se borra solo al
      abrir la carta otro día de negocio, en cualquier celular (cada uno guarda su propio carrito y lo revisa al cargar). */
-  function diaNegocio() { return P.ahoraLugar(new Date(Date.now() - 5 * 3600 * 1000)).fecha; }
+  function diaNegocio() { return new Date(Date.now() - (5 + 10) * 3600000).toISOString().slice(0, 10); }
   function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify({ t: Date.now(), d: diaNegocio(), c: carrito })); } catch (e) {} }
   function cargar() {
     try {
@@ -155,17 +155,7 @@
     return calcularDelivery(tarifas(), { lat: form.lat, lng: form.lng });
   }
   function costoDelivery() { var e = entregaActual(); return e && e.ok ? e.costo : 0; }
-  /* código de descuento (Fase 3): el servidor valida y descuenta; aquí solo se muestra. Solo delivery y recojo. */
-  var CUPON = null;   // { codigo, tipo:'%'|'monto', valor, minimo, tope }
-  function descCupon() {
-    if (!CUPON || MODO === "mesa") return 0;
-    var tp = Math.round(total() * 100) / 100;
-    if (CUPON.minimo && CUPON.minimo > tp) return 0;
-    var d = CUPON.tipo === "%" ? tp * Math.min(CUPON.valor, 100) / 100 : CUPON.valor;
-    if (CUPON.tope) d = Math.min(d, CUPON.tope);
-    return Math.round(Math.min(d, tp) * 100) / 100;
-  }
-  function sumaPagar() { return total() - descCupon() + costoDelivery(); }
+  function sumaPagar() { return total() + costoDelivery(); }
 
   /* ---------- reglas ---------- */
   function enExtra() { // cocina extra tras el cierre: solo llevar y delivery (misma regla que el servidor)
@@ -470,30 +460,6 @@
     w.appendChild(lista); return w;
   }
   /* ---------- ficha del producto (detalle + opciones): foto grande, tarjetas de opciones, botón fijo abajo ---------- */
-  /* 3D / realidad aumentada (Fase 4): solo si el producto tiene modelo .glb (columna modelo_3d). El visor se descarga al tocar el botón. */
-  var mvCargado = null;
-  function ver3d(it) {
-    if (!mvCargado) mvCargado = new Promise(function (ok, ko) {
-      var sc = document.createElement("script"); sc.type = "module"; sc.src = "https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js";
-      sc.onload = ok; sc.onerror = function () { mvCargado = null; ko(); }; document.head.appendChild(sc);
-    });
-    var en = I.lang === "en", fondo = h("div", "v3d"), caja = h("div", "v3d__caja");
-    var cerrar = boton("✕", "v3d__x", function () { fondo.remove(); });
-    cerrar.setAttribute("aria-label", en ? "Close" : "Cerrar");
-    caja.appendChild(cerrar);
-    var est = h("p", "v3d__est", en ? "Loading 3D…" : "Cargando 3D…"); caja.appendChild(est);
-    fondo.appendChild(caja); document.body.appendChild(fondo);
-    fondo.addEventListener("click", function (ev) { if (ev.target === fondo) fondo.remove(); });
-    mvCargado.then(function () {
-      var mv = document.createElement("model-viewer");
-      mv.setAttribute("src", it.m3d); mv.setAttribute("alt", tx(it, "n"));
-      ["ar", "camera-controls", "auto-rotate", "touch-action"].forEach(function (k) { mv.setAttribute(k, k === "touch-action" ? "pan-y" : ""); });
-      mv.setAttribute("ar-modes", "webxr scene-viewer quick-look"); mv.setAttribute("shadow-intensity", "1");
-      if (it.foto) mv.setAttribute("poster", it.foto);
-      mv.className = "v3d__mv"; est.textContent = en ? "Drag to rotate · AR button: see it on your table" : "Arrastra para girar · botón AR: míralo sobre tu mesa";
-      caja.appendChild(mv);
-    }, function () { est.textContent = en ? "Could not load the 3D viewer." : "No se pudo cargar el visor 3D."; });
-  }
   function abrirDetalle(it, sec, tamPre, opts) {
     opts = opts || {};
     if (window.PG_ANALITICA) PG_ANALITICA.ev("abrir_producto", it.id, sec ? sec.id : "");
@@ -506,7 +472,6 @@
       im.onerror = function () { im.onerror = null; im.src = "gallo-oro.png"; im.className = "detalle__foto detalle__foto--vacia"; im.alt = ""; fotoW.className = "detalle__fw detalle__fw--vacia"; };
     } else { im.src = "gallo-oro.png"; im.className = "detalle__foto detalle__foto--vacia"; }
     fotoW.appendChild(im); c.appendChild(fotoW);
-    if (it.m3d) fotoW.appendChild(boton(I.lang === "en" ? "🧊 View in 3D / on your table" : "🧊 Ver en 3D / en tu mesa", "detalle__3d", function () { ver3d(it); }));
     var sb = I.lang === "en" ? it.sub_en : it.sub;
     if (sb) c.appendChild(h("p", "detalle__sub", sb));
     var avDet = window.PG_COMERCIO && PG_COMERCIO.aviso ? PG_COMERCIO.aviso(it, sec) : "";
@@ -1131,38 +1096,6 @@
     return w;
   }
 
-  /* «¿Tienes un código de descuento?»: un enlace que abre el campo; el servidor dice si vale y cuánto descuenta */
-  function cajaCupon(alCambiar) {
-    var en = I.lang === "en", w = h("div", "cupon");
-    function pintar(abierto, msj, mal) {
-      w.textContent = "";
-      if (CUPON) {
-        var ok = h("div", "cupon__ok");
-        ok.appendChild(h("span", null, "✓ " + (en ? "Code " : "Código ") + CUPON.codigo + " · " + CUPON.texto));
-        ok.appendChild(boton(en ? "Remove" : "Quitar", "cupon__quitar", function () { CUPON = null; pintar(false); alCambiar(); }));
-        w.appendChild(ok); return;
-      }
-      if (!abierto) { w.appendChild(boton(en ? "Have a discount code?" : "¿Tienes un código de descuento?", "cupon__abrir", function () { pintar(true); var x = w.querySelector("input"); if (x) x.focus(); })); return; }
-      var fila = h("div", "cupon__fila"), inp = h("input", "campo");
-      inp.placeholder = en ? "Code" : "Código"; inp.maxLength = 30; inp.autocapitalize = "characters"; inp.autocomplete = "off";
-      var b = boton(en ? "Apply" : "Aplicar", "btn cupon__aplicar", function () {
-        var cod = inp.value.trim(); if (!cod || !CFG.api) return;
-        b.disabled = true; b.textContent = "…";
-        fetch(CFG.api, { method: "POST", body: JSON.stringify({ cuponValidar: cod, total: total(), canal: form.canal || "", telefono: form.telefono || "" }) })
-          .then(function (r) { return r.json(); })
-          .then(function (r) {
-            if (r && r.ok) { CUPON = { codigo: r.codigo, tipo: r.tipo, valor: r.valor, minimo: r.minimo || 0, tope: r.tope || 0, texto: r.texto }; pintar(false); alCambiar(); }
-            else pintar(true, (r && r.error) || (en ? "That code is not valid." : "Ese código no es válido."), true);
-          }, function () { pintar(true, en ? "No connection. Try again." : "Sin conexión. Intenta de nuevo.", true); });
-      });
-      inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); b.click(); } });
-      fila.appendChild(inp); fila.appendChild(b); w.appendChild(fila);
-      if (msj) { var p = h("p", mal ? "hoja__err" : "hoja__ayuda", msj); p.setAttribute("role", "alert"); w.appendChild(p); }
-    }
-    pintar(false);
-    return w;
-  }
-
   function formulario(cont) {
     var f = h("form", "form"); f.noValidate = true; f.id = "form-pedido";
     var hp = h("input", "trampa"); hp.name = "web"; hp.tabIndex = -1; hp.autocomplete = "off"; hp.setAttribute("aria-hidden", "true");
@@ -1386,23 +1319,20 @@
       if (cobro) pintarCobro(cajaCobro, form.pago, true);
       var e = entregaActual();
       var fila = function (a, b, cls) { var d = h("div", cls); d.appendChild(h("span", null, a)); d.appendChild(h("span", null, b)); resumen.appendChild(d); };
-      var dc = descCupon(), tc = total() - dc;
-      if (!e) { if (dc) { fila(t("subtotal"), soles(total())); fila((I.lang === "en" ? "Code " : "Código ") + CUPON.codigo, "−" + soles(dc)); } fila(t("total"), soles(tc), "resumen__t"); return; }
+      if (!e) { fila(t("total"), soles(total()), "resumen__t"); return; }
       fila(t("subtotal"), soles(total()));
-      if (dc) fila((I.lang === "en" ? "Code " : "Código ") + CUPON.codigo, "−" + soles(dc));
       if (e.ok) {
         fila(t("entrega"), "S/ " + e.costo);
-        fila(t("total"), soles(tc + e.costo), "resumen__t");
+        fila(t("total"), soles(total() + e.costo), "resumen__t");
       } else if (e.fuera) {
-        fila(t("entrega"), "—"); fila(t("total"), soles(tc), "resumen__t");
+        fila(t("entrega"), "—"); fila(t("total"), soles(total()), "resumen__t");
         resumen.appendChild(h("p", "hoja__err", t("fueraZona")));
       } else {
-        fila(t("entrega"), "—"); fila(t("total"), soles(tc), "resumen__t");
+        fila(t("entrega"), "—"); fila(t("total"), soles(total()), "resumen__t");
         resumen.appendChild(h("p", "resumen__aviso", e.falta ? t("deliveryFalta") : e.error));
       }
     }
     refrescarResumen = pintarResumen;
-    if (MODO !== "mesa" && CFG.cupones !== false) pie.appendChild(cajaCupon(pintarResumen));
     pie.appendChild(resumen);
     pintarZona(); pintarResumen();
     var err = h("p", "hoja__err"); err.setAttribute("role", "alert");
@@ -1456,7 +1386,7 @@
           });
           return;
         }
-        enviarPorWhatsapp(hp.value); return;
+        var wa = enviarPorWhatsapp(hp.value); if (wa && wa.error) err.textContent = wa.error; return;
       }
       enviar.style.display = "none"; confirmar.textContent = "";
       confirmar.appendChild(h("p", "confirma__t", t("confirmarCocina")));
@@ -1653,12 +1583,110 @@
     if (MODO === "mesa" && carrito.some(function (l) { return l.llevar; })) pre.push("PARA LLEVAR: " + (form.llevarHora ? "listo a las " + form.llevarHora : "listo al irse"));
     return (pre.concat(form.notas ? [form.notas] : [])).join(" · ").slice(0, 300);
   }
-  /* clave anti-duplicado (4-dic): el mismo carrito reintentado lleva la misma clave; el servidor registra el pedido una sola vez */
-  var idemPed = { f: "", k: "" };
+  var PREF_PENDIENTE = "pg-pedido-pendiente:", enviosActivos = {}, timerPendientes;
+  var idemPed = { f: "", k: "", ref: "" };
+  function huellaEnvio() { return JSON.stringify([carrito, MODO, MESA, esBarra()]); }
   function claveIdem() {
-    var f = JSON.stringify([carrito, MODO, MESA, form.canal]);
-    if (idemPed.f !== f || !idemPed.k) idemPed = { f: f, k: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+    var f = huellaEnvio() + "|" + form.canal;
+    if (idemPed.f !== f || !idemPed.k) {
+      idemPed = { f: f, k: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), ref: codigoCorto() };
+    }
     return idemPed.k;
+  }
+  function referenciaEnvio() { claveIdem(); return idemPed.ref; }
+  function guardarEnvio(cuerpo, conCaptura) {
+    var k = PREF_PENDIENTE + cuerpo.idem, previo = leerJson(k);
+    var p = previo || { ref: cuerpo.ref, huella: huellaEnvio() };
+    if (conCaptura) {
+      p.formulario = Object.assign({}, form);
+      delete p.formulario.captura;
+    }
+    p.cuerpo = cuerpo;
+    localStorage.setItem(k, JSON.stringify(p));
+  }
+  function programarPendientes() {
+    clearTimeout(timerPendientes);
+    timerPendientes = setTimeout(reintentarPendientes, 15000);
+  }
+  function enviarGuardado(cuerpo, ms, conCaptura, fondo) {
+    var k = PREF_PENDIENTE + cuerpo.idem;
+    if (enviosActivos[k]) {
+      if (!fondo) enviosActivos[k].manual = true;
+      return enviosActivos[k];
+    }
+    try { guardarEnvio(cuerpo, conCaptura); } catch (e) { return Promise.resolve({ ok: false, error: t("errEnvio") }); }
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms);
+    function enviar(cp) {
+      return fetch(CFG.api, { method: "POST", body: JSON.stringify(cp), signal: ctrl ? ctrl.signal : undefined, keepalive: !cp.captura })
+        .then(function (r) { return r.json(); });
+    }
+    enviosActivos[k] = enviar(cuerpo).then(function (r) {
+      if (r && !r.ok && cuerpo.captura && esGrande(r.error)) {
+        delete cuerpo.captura;
+        guardarEnvio(cuerpo);
+        return enviar(cuerpo).then(function (x) { if (x && x.ok) x.sinCaptura = true; return x; });
+      }
+      return r;
+    }).then(function (r) {
+      if (!r || typeof r.ok !== "boolean" || r.enCurso || r.reintentar) {
+        programarPendientes();
+        return { ok: false, pendiente: true, error: r && r.error };
+      }
+      try { localStorage.removeItem(k); } catch (e) {}
+      if (conCaptura && r.ok) r.sinCaptura = !r.conCaptura;
+      return r;
+    }).catch(function () {
+      programarPendientes();
+      return { ok: false, pendiente: true, sinRed: true };
+    }).then(function (r) {
+      clearTimeout(tm);
+      delete enviosActivos[k];
+      return r;
+    });
+    return enviosActivos[k];
+  }
+  function avisoEnvio(r, ref) {
+    if (r && !r.ok && !r.pendiente) aviso((r.error || t("errEnvio")) + (ref ? " · " + t("codigoPedido") + ref : ""));
+  }
+  function reintentarPendientes() {
+    if (!CFG.api) return;
+    var claves = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(PREF_PENDIENTE) === 0) claves.push(k);
+      }
+    } catch (e) { return; }
+    claves.forEach(function (k) {
+      if (enviosActivos[k]) return;
+      var p = leerJson(k);
+      if (!p || !p.cuerpo) return;
+      if (carrito.length && p.huella === huellaEnvio() && !idemPed.k) {
+        idemPed = { f: p.huella + "|" + form.canal, k: p.cuerpo.idem, ref: p.ref };
+      }
+      var envio = enviarGuardado(p.cuerpo, 40000, false, true);
+      envio.then(function (r) {
+        if (envio.manual) return;
+        avisoEnvio(r, p.ref);
+        if (!r.ok || !carrito.length || idemPed.k !== p.cuerpo.idem || p.huella !== huellaEnvio()) return;
+        if (MODO === "mesa") {
+          QR.porAprobar = !!r.porAprobar;
+          exito(r.numero, r.total, r.detalle, false);
+        } else if (esBarra()) {
+          exitoBarra(r);
+        } else if (p.formulario) {
+          Object.assign(form, p.formulario);
+          form.ref = p.ref;
+          r.sinCaptura = !r.conCaptura;
+          exitoCaptura(r);
+        } else {
+          guardarJson(CLAVE_ULTIMO, { t: Date.now(), c: carrito });
+          marcarPedido(); carrito = []; guardar(); pintarBarra(); pintarRepetir();
+          aviso(t("codigoPedido") + p.ref);
+        }
+      });
+    });
   }
   function cuerpoPedido(trampa) {
     var cp = {
@@ -1674,7 +1702,6 @@
       /* "Para llevar" desde la mesa: llevar:true (el servidor actual lo ignora) y la marca en la nota de la línea, que sí llega a cocina y comanda */
       items: carrito.map(function (l) { var it = { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: notaLinea(l), ops: l.ops || {}, mitad: l.mitad || "" }; if (l.llevar) it.llevar = true; return it; })
     };
-    if (CUPON && MODO !== "mesa" && descCupon() > 0) cp.cupon = CUPON.codigo;   // bajo el mínimo no se manda (el servidor lo rechazaría)
     cp.idem = claveIdem();
     return window.PG_COMERCIO ? PG_COMERCIO.cuerpo(cp) : cp;   // comercio: origen de barra y sesión de mesa
   }
@@ -1693,13 +1720,12 @@
       if (l.nota) L.push("    Nota: " + l.nota);
     });
     L.push("");
-    var ent = entregaActual(), prod = totalServidor != null ? totalServidor : total();   // sin confirmación del servidor el cupón no se descuenta aquí
+    var ent = entregaActual(), prod = totalServidor != null ? totalServidor : total();
     if (ent && ent.ok) {
       L.push("Productos: " + soles(prod));
       L.push("Delivery: S/ " + ent.costo + (ent.zona ? " · zona " + ent.zona : ""));
       L.push("*Total: " + soles(prod + ent.costo) + "*");
     } else L.push("*Total productos: " + soles(prod) + "*" + (form.canal === "delivery" ? " (+ delivery)" : ""));
-    if (CUPON && totalServidor == null && descCupon() > 0) L.push("Código de descuento: " + CUPON.codigo + " (por confirmar)");
     L.push("Nombre: " + (form.nombre || ""));
     L.push("Celular: " + (form.telefono || ""));
     if (form.canal === "delivery") {
@@ -1727,11 +1753,14 @@
     return s;
   }
   function enviarPorWhatsapp(trampa) {
-    form.ref = codigoCorto();
+    form.ref = referenciaEnvio();
     var url = mensajeWhatsapp(null, null, null);
     var cuerpo = cuerpoPedido(trampa);
     if (CFG.api) {
-      try { fetch(CFG.api, { method: "POST", body: JSON.stringify(cuerpo), keepalive: true }).catch(function () {}); } catch (e) {}
+      try {
+        guardarEnvio(cuerpo);
+      } catch (e) { return { error: t("errEnvio") }; }
+      enviarGuardado(cuerpo, 25000).then(function (r) { avisoEnvio(r, cuerpo.ref); });
     }
     var w = null;
     try { w = window.open(url, "_blank"); if (w) w.opener = null; } catch (e) {}
@@ -1756,55 +1785,44 @@
   /* Con captura: se espera a que el pedido (con la imagen) llegue al panel y recién se ofrece WhatsApp.
      Si falla la subida, se envía igual sin captura y se pide mandarla por WhatsApp. */
   function enviarConCaptura(trampa) {
-    if (!CFG.api) { form.captura = ""; enviarPorWhatsapp(trampa); return Promise.resolve({}); }
-    form.ref = codigoCorto();
+    if (!CFG.api) { form.captura = ""; return Promise.resolve(enviarPorWhatsapp(trampa) || {}); }
+    form.ref = referenciaEnvio();
     var cuerpo = cuerpoPedido(trampa); cuerpo.captura = form.captura;
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 40000);
-    return fetch(CFG.api, { method: "POST", body: JSON.stringify(cuerpo), signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        clearTimeout(tm);
-        if (r && !r.ok && esGrande(r.error)) {   // el servidor no aceptó la imagen: el pedido se manda sin ella y la captura va por WhatsApp
-          return fetch(CFG.api, { method: "POST", body: JSON.stringify(cuerpoPedido(trampa)) }).then(function (x) { return x.json(); })
-            .then(function (r2) { if (r2 && r2.ok) r2.sinCaptura = true; return r2; }, function () { return { ok: false }; });
+    return enviarGuardado(cuerpo, 40000, true).then(function (r) {
+        if (r.sinRed) {
+          // WhatsApp conserva el mismo código si se perdió la respuesta de la subida.
+          form.captura = ""; form.capturaSubida = false;
+          return enviarPorWhatsapp(trampa) || {};
         }
-        return r;
-      })
-      .then(function (r) {
-        if (!r || !r.ok) { form.ref = ""; return { error: (r && r.error && !esGrande(r.error) ? r.error : "") || t("errEnvio") }; }
-        form.capturaSubida = !r.sinCaptura;
-        var url = mensajeWhatsapp(r.numero, r.total, null);
-        var c = h("div", "hoja__cuerpo exito");
-        c.appendChild(h("div", "exito__ic", "✓"));
-        c.appendChild(h("h3", null, t("recibidoPago", { n: r.numero })));
-        c.appendChild(h("p", null, r.sinCaptura ? t("capturaWa") : t("recibidoPagoTxt")));
-        c.appendChild(listaEnviada(carrito));
-        c.appendChild(h("p", "hoja__ayuda", t("codigoPedido") + form.ref));
-        var a = h("a", "btn-ped btn-ped--wa", t("abrirWa")); a.href = url; a.target = "_blank"; a.rel = "noopener";
-        c.appendChild(a);
-        c.appendChild(boton(t("volver"), "btn-ped btn-ped--linea", cerrarHoja));
-        recordarCliente();
-        guardarJson(CLAVE_ULTIMO, { t: Date.now(), c: carrito });
-        marcarPedido(); carrito = []; guardar(); pintarBarra();
-        form.ref = ""; form.ubicacion = ""; form.lat = null; form.lng = null; form.zona = ""; form.ubicOrigen = ""; form.captura = ""; form.capturaSubida = false;
-        pintarRepetir();
-        abrirHoja(c, t("tuPedido"));
-        return {};
-      })
-      .catch(function () {
-        clearTimeout(tm);
-        // sin conexión estable: se manda el pedido sin la imagen y la captura va por WhatsApp
-        form.captura = ""; form.capturaSubida = false; form.ref = "";
-        enviarPorWhatsapp(trampa);
+        if (!r.ok) return { error: r.error || t("errEnvio") };
+        exitoCaptura(r);
         return {};
       });
+  }
+
+  function exitoCaptura(r) {
+    form.capturaSubida = !!r.conCaptura;
+    var url = mensajeWhatsapp(r.numero, r.total, null);
+    var c = h("div", "hoja__cuerpo exito");
+    c.appendChild(h("div", "exito__ic", "✓"));
+    c.appendChild(h("h3", null, t("recibidoPago", { n: r.numero })));
+    c.appendChild(h("p", null, !form.capturaSubida ? t("capturaWa") : t("recibidoPagoTxt")));
+    c.appendChild(listaEnviada(carrito));
+    c.appendChild(h("p", "hoja__ayuda", t("codigoPedido") + form.ref));
+    var a = h("a", "btn-ped btn-ped--wa", t("abrirWa")); a.href = url; a.target = "_blank"; a.rel = "noopener";
+    c.appendChild(a);
+    c.appendChild(boton(t("volver"), "btn-ped btn-ped--linea", cerrarHoja));
+    recordarCliente();
+    guardarJson(CLAVE_ULTIMO, { t: Date.now(), c: carrito });
+    marcarPedido(); carrito = []; guardar(); pintarBarra();
+    form.ref = ""; form.ubicacion = ""; form.lat = null; form.lng = null; form.zona = ""; form.ubicOrigen = ""; form.captura = ""; form.capturaSubida = false;
+    pintarRepetir();
+    abrirHoja(c, t("tuPedido"));
   }
 
   /* analítica: un evento "pedido" por producto enviado */
   function marcarPedido() {
     idemPed = { f: "", k: "" };   // pedido registrado: el próximo lleva clave nueva
-    CUPON = null;
     if (!window.PG_ANALITICA) return;
     carrito.forEach(function (l) { PG_ANALITICA.ev("pedido", l.id, seccionDe[l.id] ? seccionDe[l.id].id : ""); });
     PG_ANALITICA.enviar(false);
@@ -1813,30 +1831,17 @@
   /* Barra: el pedido va directo al sistema (se imprime solo en el local). Sin WhatsApp, sin seguimiento, sin hora. */
   function enviarBarra(trampa) {
     if (!CFG.api) return Promise.resolve({ error: t("barraSinConexion") });
-    form.ref = codigoCorto();
+    form.ref = referenciaEnvio();
     var cuerpo = cuerpoPedido(trampa);
     cuerpo.canal = "recojo"; cuerpo.programado = ""; cuerpo.programadoFecha = ""; cuerpo.direccion = ""; cuerpo.referencia = "";
     cuerpo.telefono = celularBarra(form.telefono) || cuerpo.telefono;
     if (form.captura && cobroDe(form.pago)) cuerpo.captura = form.captura;
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 40000);
-    return fetch(CFG.api, { method: "POST", body: JSON.stringify(cuerpo), signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        if (r && !r.ok && esGrande(r.error) && cuerpo.captura) {
-          delete cuerpo.captura;
-          return fetch(CFG.api, { method: "POST", body: JSON.stringify(cuerpo) }).then(function (x) { return x.json(); }).then(function (r2) { if (r2 && r2.ok) r2.sinCaptura = true; return r2; });
-        }
-        return r;
-      })
-      .then(function (r) {
-        clearTimeout(tm);
+    return enviarGuardado(cuerpo, 40000).then(function (r) {
         if (!r || !r.ok) { form.ref = ""; return { error: (r && r.error && !esGrande(r.error) ? r.error : "") || t("barraSinConexion") }; }
         recordarCliente();
         exitoBarra(r);
         return {};
-      })
-      .catch(function () { clearTimeout(tm); form.ref = ""; return { error: t("barraSinConexion") }; });
+      });
   }
   function exitoBarra(r) {
     var c = h("div", "hoja__cuerpo exito");
@@ -1854,25 +1859,15 @@
   }
 
   function enviarPedido(trampa) {
+    form.ref = referenciaEnvio();
     var cuerpo = cuerpoPedido(trampa);
     if (!CFG.api) { exito(null, null, null, true); return Promise.resolve({}); }
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 25000);
-    return fetch(CFG.api, { method: "POST", body: JSON.stringify(cuerpo), signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        clearTimeout(tm);
+    return enviarGuardado(cuerpo, 25000).then(function (r) {
         if (r && r.sesionMesa === false) { QR.sesion = ""; qrPintar(); qrEntrar(); return { error: r.error || (I.lang === "en" ? "Your table session ended. Enter the table code again." : "La sesión de tu mesa terminó. Vuelve a entrar con el código de la mesa.") }; }
-        if (!r || !r.ok) return { error: (r && r.error) || t("errEnvio") };
+        if (!r || !r.ok) return { error: (r && r.error) || t("errCocina") };
         recordarCliente();
         QR.porAprobar = !!r.porAprobar;
         exito(r.numero, r.total, r.detalle, false);
-        return {};
-      })
-      .catch(function () {
-        clearTimeout(tm);
-        if (MODO === "mesa") return { error: t("errCocina") };
-        exito(null, null, null, true);
         return {};
       });
   }
@@ -1902,7 +1897,8 @@
   /* ---------- cuenta de la mesa (lo pedido por todos los que escanearon el QR) ---------- */
   function leerCuenta() {
     // "cod" y no "c": Google responde error 400 si /exec recibe un parámetro "c" con letras
-    return fetch(CFG.api + "?cuenta=1&m=" + encodeURIComponent(MESA) + "&cod=" + encodeURIComponent(CODIGO))
+    return fetch(CFG.api + "?cuenta=1&m=" + encodeURIComponent(MESA) + "&cod=" + encodeURIComponent(CODIGO) +
+      "&sesion=" + encodeURIComponent(QR.sesion || "") + "&dispositivo=" + encodeURIComponent(QR.disp || ""))
       .then(function (r) { return r.json(); });
   }
   function pintarCuenta(c, r) {
@@ -2109,7 +2105,7 @@
 
   /* ---------- API para app.js ---------- */
   window.PG_PEDIDO = {
-    modo: MODO, mesa: MESA, codigo: CODIGO,
+    modo: MODO, mesa: MESA,
     activo: function () { return activo(); },
     aceptaAhora: function () { return aceptaAhora(); },
     mesaValida: mesaValida,
@@ -2177,6 +2173,8 @@
       toast = h("div", "toast"); toast.setAttribute("role", "status"); document.body.appendChild(toast);
       pintarBarra();
       pintarRepetir();
+      window.addEventListener("online", reintentarPendientes);
+      reintentarPendientes();
       if (C.ext && C.ext.busqueda) { // módulo "búsqueda inteligente y voz" (modulo_busqueda = SI): sin la bandera, no se carga nada
         var sq = document.createElement("script"); sq.src = "busqueda.js"; sq.async = true;
         sq.onload = function () { if (window.PG_BUSQUEDA) window.PG_BUSQUEDA.iniciar({ carta: C, modo: MODO, dia: P.ahoraLugar(new Date()).dia, acepta: aceptaAhora,

@@ -45,6 +45,9 @@
   function guardarAb() { MZ.guardar(K.abiertos, AB); }
   function diaLima() { return new Date(Date.now() + S.desfase - 5 * 3600000); }
   function horaLima() { return diaLima().getUTCHours(); }
+  /* DÍA OPERATIVO (Piero 5-dic): el día X va de las 10:00 de X a las 09:59 de X+1 (el local abre a las 10). Si el servidor lo manda (diaIso), manda él. */
+  var CORTE_DIA = 10;
+  function diaOp() { if (S && S.diaIso) return S.diaIso; return new Date(diaLima().getTime() - CORTE_DIA * 3600000).toISOString().slice(0, 10); }
   /* orden de los bloques por la hora de Lima: de 18:00 a 23:59 manda el restaurante; el resto del día, la tienda */
   function ordenBloques() { return horaLima() >= 18 ? ["salon", "llevar", "tienda"] : ["tienda", "salon", "llevar"]; }
   /* acciones nuevas del servidor: { ok, r } o { ok:false, error }. Devuelve r (o el objeto si no trae r). */
@@ -205,9 +208,9 @@
     if (tab === "salon") { cab.appendChild(btn("🧾 Cuentas cerradas de hoy", "btn peq lc-b vino", function () { DM.cerradas = !DM.cerradas; if (DM.cerradas) pedirCuentas(true); MZ.refrescar(); })); cab.appendChild(btn("🚫 No disponibles", "btn peq lc-b", ventanaNoDisp)); }
     if (tab === "comp") cab.appendChild(btn("＋ Nuevo comprobante", "btn peq lc-b vino", function () { if (!COMP) { pedirComp(true); MZ.toast("Cargando comprobantes… vuelve a tocar en un momento.", "ok"); return; } formComp({ nuevo: true, tit: "Nuevo", total: 0, cli: {} }); }));
     if (tab === "cuentas") {
-      var fe = h("input", "campo lc-fecha"); fe.type = "date"; fe.value = CU.dia || (CU.datos && CU.datos.dia) || diaLima().toISOString().slice(0, 10);
-      fe.setAttribute("aria-label", "Día"); fe.max = diaLima().toISOString().slice(0, 10);
-      fe.addEventListener("change", function () { CU.dia = fe.value === diaLima().toISOString().slice(0, 10) ? "" : fe.value; CU.datos = null; fe.blur(); pedirCuentas(true); MZ.pintar(); });
+      var fe = h("input", "campo lc-fecha"); fe.type = "date"; fe.value = CU.dia || (CU.datos && CU.datos.dia) || diaOp();
+      fe.setAttribute("aria-label", "Día"); fe.max = diaOp();
+      fe.addEventListener("change", function () { CU.dia = fe.value === diaOp() ? "" : fe.value; CU.datos = null; fe.blur(); pedirCuentas(true); MZ.pintar(); });
       cab.appendChild(fe);
       cab.appendChild(btn("🔄 Actualizar", "btn peq lc-b", function () { pedirCuentas(true); }));
     }
@@ -1116,11 +1119,11 @@
   function bloqueEmitidos() {
     var c = h("section", "lc-card lc-emi"); c.appendChild(h("h3", null, "🧾 Emitidos hoy"));
     if (!EMI.d) { pedirEmitidos(); c.appendChild(h("p", "lc-vacio", "Cargando…")); return c; }
-    if (!EMI.d.length) c.appendChild(h("p", "lc-vacio", "Todavía no se emitió ningún comprobante hoy."));
+    if (!EMI.d.length) c.appendChild(h("p", "lc-vacio", "Todavía no se emitió ningún comprobante en este día (de 10:00 a 10:00)."));
     EMI.d.forEach(function (x) {
       var anul = /anul/i.test(x.estado || ""), f = h("div", "lc-emi__f" + (anul ? " anulado" : ""));
       f.appendChild(h("b", null, x.tipo + " " + x.serie + "-" + x.numero));
-      f.appendChild(h("span", null, [x.hora, x.mesa ? "Mesa " + x.mesa : x.canal, x.cliente || "Cliente varios", x.doc, x.tasa != null ? "IGV " + x.tasa + "%" : ""].filter(Boolean).join(" · ")));
+      f.appendChild(h("span", null, [x.hora + (x.fecha && x.dia && x.fecha !== x.dia ? " (" + x.fecha.slice(8, 10) + "/" + x.fecha.slice(5, 7) + ")" : ""), x.mesa ? "Mesa " + x.mesa : x.canal, x.cliente || "Cliente varios", x.doc, x.tasa != null ? "IGV " + x.tasa + "%" : ""].filter(Boolean).join(" · ")));
       f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(x.total || 0))); f.appendChild(h("span", "lc-chip" + (anul ? " mal" : ""), x.estado || ""));
       if (x.anulable && !anul) f.appendChild(btn("Anular", "lc-a mal", function () { anularLocal(x); }));
       c.appendChild(f);
@@ -1183,7 +1186,7 @@
       var grupos = []; for (var i = 0; i < ids.length; i += 20) grupos.push(ids.slice(i, i + 20));
       var ok = 0, mal = 0;
       grupos.reduce(function (pr, gr) {
-        return pr.then(function () { return llamar({ mz: "l_cpe_lote", ids: gr, imprimir: false }).then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r;
+        return pr.then(function () { return llamar({ mz: "l_cpe_lote", ids: gr, imprimir: false, fecha: (LOTE.d && LOTE.d.fecha) || "" }).then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r;
           if (!r || !r.ok) { gr.forEach(function (id) { LOTE.res[id] = { ok: false, error: (r && r.error) || "No se pudo" }; mal++; }); return; }
           (r.resultados || []).forEach(function (x) { LOTE.res[x.id] = x; if (x.ok) ok++; else mal++; }); }); });
       }, Promise.resolve()).catch(function () { err.textContent = "Se cortó la conexión: vuelve a tocar Emitir, lo ya emitido no se repite."; })
@@ -1819,9 +1822,20 @@
     if (!d.ok) { w.appendChild(h("p", "vacio", d.error)); w.appendChild(btn("Reintentar", "btn", function () { pedirCierre(true); })); return; }
     var v = d.ventas || {}, pm = v.porMetodo || {}, pc = v.porCanal || {}, ef = d.efectivo || {};
     var g = h("div", "lc-ci");
+    // día operativo (10:00 a 10:00): se puede elegir el de hoy o el de ayer (si quedó sin cerrar después de las 10)
+    if (d.hoy) {
+      var dd = function (iso) { return iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : ""; };
+      var ayer = new Date(Date.parse(d.hoy + "T12:00:00Z") - 86400000).toISOString().slice(0, 10), sel = d.fecha || d.hoy;
+      var dia = h("div", "lc-chips lc-ci__dia");
+      [[d.hoy, "Hoy " + dd(d.hoy)], [ayer, "Ayer " + dd(ayer)]].forEach(function (x) {
+        dia.appendChild(btn(x[1], "lc-chip" + (sel === x[0] ? " on" : ""), function () { if (sel === x[0]) return; CI.fecha = x[0] === d.hoy ? "" : x[0]; CI.d = null; pedirCierre(true); MZ.pintar(); }));
+      });
+      dia.appendChild(h("small", null, "Día de 10:00 a 10:00 · " + (d.guardado ? "ya cerrado" : d.puedeGuardar === false ? "no se puede cerrar" : "pendiente de cierre")));
+      g.appendChild(dia);
+    }
     var top = h("section", "lc-ci__top");
     function kpi(t, val, sub, cls) { var k = h("div", "lc-ci__k" + (cls ? " " + cls : "")); k.appendChild(h("span", null, t)); k.appendChild(h("b", null, val)); if (sub) k.appendChild(h("small", null, sub)); top.appendChild(k); }
-    kpi("Vendido hoy", soles(v.total || 0), (d.pedidos || 0) + " pedidos" + (d.ticketPromedio ? " · ticket " + soles(d.ticketPromedio) : ""), "grande");
+    kpi(d.fecha && d.hoy && d.fecha !== d.hoy ? "Vendido el " + d.fecha.slice(8, 10) + "/" + d.fecha.slice(5, 7) : "Vendido hoy", soles(v.total || 0), (d.pedidos || 0) + " pedidos" + (d.ticketPromedio ? " · ticket " + soles(d.ticketPromedio) : ""), "grande");
     kpi("Efectivo en caja", soles(ef.esperado || 0), "lo que debe haber", "oro");
     if (d.propinas) kpi("Propinas", soles(d.propinas));
     if (d.descuentos) kpi("Descuentos", soles(d.descuentos));
@@ -1862,6 +1876,7 @@
     var nota = h("input", "campo"); nota.placeholder = "Nota (opcional)"; c3.appendChild(nota);
     var errC = h("p", "err");
     var bG = btn(d.guardado ? "✓ Cierre guardado · guardar de nuevo" : "✓ Cerrar el día", "btn prim lc-ci__ok", function () {
+      if (d.puedeGuardar === false) { errC.textContent = "Este día ya no se puede cerrar desde aquí (solo el día operativo actual o el anterior sin cierre)."; return; }
       if (inC.value === "") { errC.textContent = "Escribe cuánto efectivo contaste."; inC.focus(); return; }
       if (Math.abs(Number(inC.value) - (ef.esperado || 0)) >= 0.05 && !nota.value.trim()) { errC.textContent = "No cuadra: escribe en la nota por qué (ej.: vuelto mal dado)."; nota.focus(); return; }
       errC.textContent = ""; bG.disabled = true; bG.textContent = "Guardando…";
@@ -1870,6 +1885,7 @@
           MZ.toast("🌙 Cierre guardado" + (destino === "caja_grande" ? " · pasó a la caja grande" : ""), "ok"); pedirCierre(true); })
         .catch(function () { bG.disabled = false; bG.textContent = "✓ Cerrar el día"; errC.textContent = "Sin conexión. Reintenta: no se duplica."; });
     });
+    if (d.puedeGuardar === false) { bG.disabled = true; errC.textContent = "Este día ya no se puede cerrar desde aquí."; }
     c3.appendChild(errC); c3.appendChild(bG);
     var c4 = h("section", "lc-card lc-ci__c"); c4.appendChild(h("h3", null, "🛍 Queda en tienda (sin cocina)"));
     var st = d.stockSinCocina || [];
@@ -1886,14 +1902,13 @@
     w.appendChild(g);
   }
   /* después de las 23:00 con todas las mesas cerradas, o desde las 00:00: aparece solo el aviso del cierre (una vez por día) */
-  /* ¿Es hora del cierre? Desde las 23:00 si ya no hay mesas abiertas, o desde las 00:00 hasta las 6:00 (el día de negocio cambia a las 6). */
+  /* ¿Es hora del cierre? Desde las 23:00 si ya no hay mesas abiertas, o desde las 00:00 hasta las 10:00 (el local vuelve a abrir y empieza otro día operativo). */
   function horaDeCierre() {
-    var hr = horaLima(); if (hr < 6) return true; if (hr < 23) return false;
+    var hr = horaLima(); if (hr < CORTE_DIA) return true; if (hr < 23) return false;
     try { return !MZ.mesasSalon().filter(function (m) { return m.estado !== "libre" && m.estado !== "unida"; }).length; } catch (e) { return false; }
   }
   function avisoCierre() {
-    var d = diaLima(); if (horaLima() < 6) d = new Date(d.getTime() - 86400000);   // pasada la medianoche sigue siendo el cierre de ayer
-    var clave = "pg-local-cierre-aviso-" + d.toISOString().slice(0, 10);
+    var clave = "pg-local-cierre-aviso-" + diaOp();   // pasada la medianoche (hasta las 10) sigue siendo el cierre de ayer
     if (S.pest === "cierre") return;
     if (!horaDeCierre()) return;
     try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, "1"); } catch (e) { return; }

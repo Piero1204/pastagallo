@@ -419,3 +419,4 @@ html.local body.lc-tab-tienda .av.otro{background:#6f7d45}
 .lc-tasa-auto{font-size:12px;opacity:.6;align-self:center}
 .lc-partes{margin:.4rem 0;font-size:.9rem;color:var(--tx2,#555);font-weight:600}
 .chk-anular{display:flex;gap:.5rem;align-items:flex-start;margin:.6rem 0;font-weight:600}
+.lc-ci__dia{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.lc-ci__dia .lc-chip{cursor:pointer;border:1px solid transparent;font-size:13px;padding:6px 12px}.lc-ci__dia .lc-chip.on{background:var(--oro,#c9a227);color:#fff}.lc-ci__dia small{opacity:.7}

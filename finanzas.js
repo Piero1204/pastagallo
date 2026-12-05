@@ -24,6 +24,7 @@
   var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   function nombreMes(m, cortoM) { var p = String(m).split("-"), t = MESES[+p[1] - 1] || m; return cortoM ? t.slice(0, 3) : t + " " + p[0]; }
   function fechaCorta(iso) { if (!iso) return ""; var p = iso.split("-"); return +p[2] + " " + MESES[+p[1] - 1].slice(0, 3); }
+  function diaOperativo() { return new Date(Date.now() - (5 + 10) * 3600000).toISOString().slice(0, 10); }
   function mesSuma(m, k) { var p = m.split("-"), d = new Date(Date.UTC(+p[0], +p[1] - 1 + k, 1)); return d.toISOString().slice(0, 7); }
   function cid() { var a = new Uint8Array(12); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.random() * 256; }); return "f" + Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
   function variacion(v, invertir) {
@@ -545,7 +546,7 @@
     });
   }
   function abrirRango() {
-    var p = S.periodo, h0 = hoyIso();
+    var p = S.periodo, h0 = diaOperativo();
     var cuerpo = '<form id="fR"><div class="dos"><label class="campo"><span>Desde</span><input class="inp" type="date" id="rD" required value="' + esc(p.desde || h0.slice(0, 8) + "01") + '" max="' + h0 + '"></label><label class="campo"><span>Hasta</span><input class="inp" type="date" id="rH" required value="' + esc(p.hasta || h0) + '" max="' + h0 + '"></label></div><div class="hoja-acc"><button class="btn">Ver</button></div></form>';
     hoja("Elegir fechas", cuerpo, function (H, cerrar) {
       H.querySelector("#fR").onsubmit = function (ev) { ev.preventDefault(); S.periodo = { periodo: "rango", desde: H.querySelector("#rD").value, hasta: H.querySelector("#rH").value }; guardar(K_PER, S.periodo); cerrar(); S.datos = null; cargar(); };
@@ -557,7 +558,7 @@
     main.onclick = function (ev) {
       var b = ev.target.closest("button"); if (!b) return;
       if (b.hasAttribute("data-mes")) {
-        var m = mesSuma(S.mes || S.datos.pl.mes, +b.getAttribute("data-mes")); if (m > hoyIso().slice(0, 7)) return;
+        var m = mesSuma(S.mes || S.datos.pl.mes, +b.getAttribute("data-mes")); if (m > diaOperativo().slice(0, 7)) return;
         S.mes = m; cargar(); return;
       }
       if (b.hasAttribute("data-conctodo")) { S.concTodo = true; pintar(); return; }

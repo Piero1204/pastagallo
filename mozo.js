@@ -209,7 +209,7 @@
      local abierto sigue siendo el mismo día). Al cambiar de día se descartan solos en todos los equipos (cada uno al abrir o al sondear). */
   function diaActual() {
     if (S && S.diaIso) return S.diaIso;
-    return new Date(Date.now() + ((S && S.desfase) || 0) - 5 * 3600000 - 6 * 3600000).toISOString().slice(0, 10);   // sin servidor: Lima, y el día cambia a las 06:00
+    return new Date(Date.now() + ((S && S.desfase) || 0) - 5 * 3600000 - 10 * 3600000).toISOString().slice(0, 10);   // sin servidor: Lima, y el día operativo cambia a las 10:00 (abre el local)
   }
   function revisarDiaCarros(dia) {
     var antes = leer(K.carrosDia, "");
@@ -2399,7 +2399,7 @@
       var anul = /anul/i.test(c.estado || ""), d = h("div", "cpl__f" + (anul ? " anulado" : ""));
       var tx = h("div", "cpl__tx");
       tx.appendChild(h("b", null, (c.tipo || "") + " " + (c.serie || "") + "-" + (c.numero || "")));
-      tx.appendChild(h("small", null, [c.hora, c.mesa ? "Mesa " + c.mesa : c.canal, c.cliente || "Cliente varios", c.doc, (c.tasa != null ? "IGV " + c.tasa + "%" : "")].filter(Boolean).join(" · ")));
+      tx.appendChild(h("small", null, [c.hora + (c.fecha && c.dia && c.fecha !== c.dia ? " (" + c.fecha.slice(8, 10) + "/" + c.fecha.slice(5, 7) + ")" : ""), c.mesa ? "Mesa " + c.mesa : c.canal, c.cliente || "Cliente varios", c.doc, (c.tasa != null ? "IGV " + c.tasa + "%" : "")].filter(Boolean).join(" · ")));
       d.appendChild(tx);
       var der = h("div", "cpl__der"); der.appendChild(h("b", null, soles(c.total || 0))); der.appendChild(h("span", "cpl__est" + (anul ? " mal" : /emitid|acept/i.test(c.estado || "") ? " ok" : ""), c.estado || ""));
       if (c.anulable && !anul) der.appendChild(btn("Anular", "btn peq mal", function () { anularCpe(c); }));

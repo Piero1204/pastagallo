@@ -1103,12 +1103,20 @@
       });
     }
     function abrirCierre() {
+      var dia = S.hist.dia;
       var fondo = entrada("text", "0.00"), contado = entrada("text", "Opcional"), nota = entrada("text", "Nota (opcional)"), info = h("div", "cj-res"), err = h("div", "cj-err");
       fondo.setAttribute("inputmode", "decimal"); contado.setAttribute("inputmode", "decimal");
       var ok = btn("Guardar cierre", "ok", function () {
         ok.disabled = true;
-        llamar({ op: "cierre", fondo: fondo.value.replace(",", "."), contado: contado.value.replace(",", "."), nota: nota.value, confirmar: true }).then(function (r) {
-          if (!r.ok) { ok.disabled = false; err.textContent = r.error || "No se pudo guardar."; return; }
+        llamar({ op: "cierre", dia: dia, fondo: fondo.value.replace(",", "."), contado: contado.value.replace(",", "."), nota: nota.value, confirmar: true }).then(function (r) {
+          if (!r.ok) {
+            if (r.codigo === "DIA_OPERATIVO_CAMBIO") {
+              cerrarHoja();
+              toast(r.error, "mal");
+              return cargarHist().then(pintar);
+            }
+            ok.disabled = false; err.textContent = r.error || "No se pudo guardar."; return;
+          }
           cerrarHoja(); toast("✓ Cierre guardado (" + r.id + ").", "ok");
         }).catch(function () { ok.disabled = false; err.textContent = "Sin conexión."; });
       });
