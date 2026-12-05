@@ -807,7 +807,7 @@
     function celular(v) { return String(v || "").replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, ""); }
     /* ---------- cobrar: método (4 botones) + comprobante en el mismo paso. Sin montos ni vuelto: el servidor calcula el total y arma el pago. ---------- */
     function abrirCobro() {
-      var sub = L.totalCarro(S.carro), dTipo = "", dVal = null, dMot = null, metodo = "", compTipo = "";
+      var sub = L.totalCarro(S.carro), dTipo = "", dVal = null, dMot = null, metodo = "", compTipo = "", compToco = false, compAuto = false;
       var cuerpoH = [], err = h("div", "cj-err"), totalTxt = h("div", "cj-res ok");
       var ok = btn(RESTR ? "✓ Registrar venta" : "Confirmar venta", "ok", enviar);
       var chkImp = null;
@@ -836,7 +836,12 @@
       var pag = h("div"), grilla = h("div", "cj-metodos");
       pag.appendChild(h("label", "", "Método de pago"));
       S.metodos.forEach(function (m) {
-        var b = btn(m, "cj-met", function () { metodo = m; Array.prototype.forEach.call(grilla.children, function (x) { x.classList.toggle("on", x === b); }); recalcular(); });
+        var b = btn(m, "cj-met", function () {
+          metodo = m; Array.prototype.forEach.call(grilla.children, function (x) { x.classList.toggle("on", x === b); });
+          // con tarjeta va comprobante (Piero 5-dic): se marca Boleta si aún no eligió; se puede cambiar
+          if (/tarjeta/i.test(m) && !compTipo && !compToco && cChips && cChips.children[1]) { compAuto = true; cChips.children[1].click(); compAuto = false; }
+          recalcular();
+        });
         b.setAttribute("aria-pressed", "false"); grilla.appendChild(b);
       });
       pag.appendChild(grilla);
@@ -865,7 +870,7 @@
       });
       [["", "Sin comprobante"], ["Boleta", "Boleta"], ["Factura", "Factura"]].forEach(function (t) {
         var b = btn(t[1], t[0] === compTipo ? "on" : "", function () {
-          compTipo = t[0]; Array.prototype.forEach.call(cChips.children, function (x) { x.classList.toggle("on", x === b); });
+          compTipo = t[0]; if (!compAuto) compToco = true; Array.prototype.forEach.call(cChips.children, function (x) { x.classList.toggle("on", x === b); });
           pintarForm(); recalcular();
         });
         cChips.appendChild(b);

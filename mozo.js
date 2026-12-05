@@ -45,7 +45,7 @@
      la primera respuesta: nunca se registra dos veces. Las lecturas (estado, cuenta, búsquedas…) van directo. */
   var K_COLA = "pg-cola1", enVuelo = {};
   var LECT = { estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
-    l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_mov_detalle: 1, l_cpe_pendientes: 1, cpe_lista: 1, cpe_previa: 1 };
+    l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_mov_detalle: 1, l_cpe_pendientes: 1, cpe_lista: 1, cpe_previa: 1, l_cobros: 1, l_compdatos: 1, l_cpe_estado: 1 };
   function esCambio(o) {
     if (!o) return false;
     if (o.mz) return !LECT[o.mz];
@@ -2073,7 +2073,7 @@
           w.appendChild(tt);
         }
         var em = p.metodo ? [p.metodo] : [], extra = h("div", "pago__extra");
-        w.appendChild(chips(metodos.map(function (m) { return { v: m, t: m }; }), false, em, function (v) { p.metodo = v[0]; err.textContent = ""; pintarExtra(); }));
+        w.appendChild(chips(metodos.map(function (m) { return { v: m, t: m }; }), false, em, function (v) { p.metodo = v[0]; err.textContent = ""; if (/tarjeta/i.test(p.metodo || "") && !comp.tipo && !comp.toco && (S.comprobantes || ["Boleta"]).indexOf("Boleta") >= 0) { comp.tipo = "Boleta"; if (typeof pintarComp === "function") pintarComp(); } pintarExtra(); }));   // con tarjeta va boleta (Piero 5-dic)
         w.appendChild(extra);
         // Yape / Plin: sin QR en el panel del mozo. Efectivo: calcular el vuelto.
         function pintarExtra() {
@@ -2133,7 +2133,7 @@
       var tipos = S.comprobantes || ["Boleta", "Factura"];
       if (!tipos.length) return;
       compDiv.appendChild(h("b", null, "🧾 Comprobante"));
-      compDiv.appendChild(chips([{ v: "", t: "Sin comprobante" }].concat(tipos.map(function (t) { return { v: t, t: t }; })), false, [comp.tipo], function (v) { comp.tipo = v[0] || ""; err.textContent = ""; pintarComp(); }));
+      compDiv.appendChild(chips([{ v: "", t: "Sin comprobante" }].concat(tipos.map(function (t) { return { v: t, t: t }; })), false, [comp.tipo], function (v) { comp.tipo = v[0] || ""; comp.toco = true; err.textContent = ""; pintarComp(); }));
       if (!comp.tipo) return;
       function campo(rot, k, ph, tipo, modo2) {
         var f = h("div", "fila"), i = h("input", "campo");
