@@ -185,7 +185,7 @@
     if (v.cliente) lin.push("Cliente: " + [v.cliente.nombre, v.cliente.empresa, v.cliente.celular].filter(Boolean).join(" · "));
     lin.push(raya);
     (v.lineas || []).forEach(function (l) {
-      lin.push(l.nombre + (l.tam ? " (" + l.tam + ")" : ""));
+      lin.push(l.nombre + (l.tam ? " (" + presTxt(l.tam) + ")" : ""));
       lin.push("   " + L.fmtCant(l.cant, l.unidad) + " x " + L.soles(l.unit) + (l.unidad !== "unid" ? "/" + l.unidad : "") + " = " + L.soles(l.subtotal));
     });
     lin.push(raya);
@@ -421,7 +421,7 @@
       inBus.addEventListener("input", function () { S.q = inBus.value; pintarProds(); });
       f.appendChild(inBus);
       var SRc = root.SpeechRecognition || root.webkitSpeechRecognition;
-      if (SRc) { var mic = btn(S.oyendo ? "■ Detener" : "🎤 Dictar", "cj-mic" + (S.oyendo ? " on" : ""), function () { dictar(SRc, mic); }); mic.title = "Di el pedido: «un kilo de ravioles de carne y medio de salsa de carne»"; f.appendChild(mic); }
+      if (SRc && !RESTR) { var mic = btn(S.oyendo ? "■ Detener" : "🎤 Dictar", "cj-mic" + (S.oyendo ? " on" : ""), function () { dictar(SRc, mic); }); mic.title = "Di el pedido: «un kilo de ravioles de carne y medio de salsa de carne»"; f.appendChild(mic); }
       cuerpo.appendChild(f);
       if (!S.prods.length) {
         // «no hay productos» SOLO si una carga terminó bien y trajo 0; mientras carga, esqueletos
@@ -570,10 +570,11 @@
         var tx = h("div", "tx");
         tx.appendChild(h("span", "n", p.nombre));
         if (p.unidad !== "unid") tx.appendChild(h("span", "g", "por " + p.unidad));
-        var pm = modoPres(p), t0 = tamDefecto(p);
-        if (pm === "paq") tx.appendChild(h("span", "op", "Paquete 500 g"));
-        else if (p.tam && p.tam.length > 1) tx.appendChild(h("span", "op", p.tam.map(function (x) { return presTxt(x[0]); }).join(" · ")));
-        tx.appendChild(h("span", "p", t0 ? L.soles(precioTam(p, t0)) + (pm === "paq" ? "" : " · " + presTxt(t0)) : L.soles(p.precio)));
+        if (!variasPresentaciones(p)) {
+          var t0 = tamDefecto(p);
+          if (p.tam && p.tam.length > 1) tx.appendChild(h("span", "op", p.tam.map(function (x) { return presTxt(x[0]); }).join(" · ")));
+          tx.appendChild(h("span", "p", t0 ? L.soles(precioTam(p, t0)) + " · " + presTxt(t0) : L.soles(p.precio)));
+        } else tx.appendChild(h("span", "op", p.tam.map(function (x) { return presTxt(x[0]) + " " + L.soles(x[1]); }).join(" · ")));
         b.appendChild(tx);
         if (p.agotado) { b.classList.add("agot"); b.disabled = true; tx.appendChild(h("span", "ag", "No disponible")); }
         else b.addEventListener("click", function () { agregar(p); });
@@ -599,7 +600,7 @@
       if ((m = t.match(/^(\d+(?:\.\d+)?)\s*g$/))) return +m[1] / 1000;
       return null;
     }
-    function presTxt(tam) { var k = kgDe(tam); return k == null ? tam : k < 1 ? Math.round(k * 1000) + " g" : fmtKg(k) + " kg"; }
+    function presTxt(tam) { if (tam === "1/2 kg") return "½ kg"; if (tam === "1/4 kg") return "¼ kg"; var k = kgDe(tam); return k == null ? tam : k < 1 ? Math.round(k * 1000) + " g" : fmtKg(k) + " kg"; }
     function leerKg(txt) { var v = parseFloat(String(txt || "").replace(",", ".").replace(/[^\d.]/g, "")); return v > 0 ? v : 0; }
     function precioTam(p, tam) { var x = (p.tam || []).filter(function (y) { return y[0] === tam; })[0]; return x ? x[1] : 0; }
     function fmtKg(n) { return String(Math.round(n * 100) / 100).replace(".", ","); }
@@ -634,19 +635,19 @@
       S.carro.forEach(function (l) { if (l.id === p.id) l.solo4 = !!solo4; });
     }
     /* ---------- agregar al carrito ---------- */
-    /* tocar un producto lo AGREGA de frente (como en el mozo), con su presentación por defecto; todo se ajusta en el carrito */
     var enfocarKg = null;
-    /* salsas (½ kg y ¼ kg): ventanita como en el mozo para elegir la presentación y cuántas */
-    function elegirPresentacion(p) {   // salsas: un toque en el tamaño y se agrega (sin más botones)
+    function variasPresentaciones(p) { return !!(p && p.seccion === "tienda" && p.tam && p.tam.length > 1); }
+    function elegirPresentacion(p) {
       var chips = h("div", "cj-chips cj-pres1");
       p.tam.forEach(function (x) {
-        chips.appendChild(btn(presTxt(x[0]) + " · " + L.soles(x[1]), "", function () {
+        var tam = x[0], precio = Number(x[1]);
+        chips.appendChild(btn(presTxt(tam) + " · S/ " + (Number.isInteger(precio) ? precio : precio.toFixed(2)), "", function () {
           cerrarHoja();
-          var ex = S.carro.filter(function (l) { return l.id === p.id && l.tam === x[0]; })[0];
-          ponerLinea(p, x[0], Math.min(999, (ex ? ex.cant : 0) + 1)); cambioCarro();
+          var actual = S.carro.find(function (l) { return l.id === p.id && l.tam === tam; });
+          ponerLinea(p, tam, Math.min(999, (actual ? actual.cant : 0) + 1)); cambioCarro();   // un toque = +1; la cantidad se ajusta en el carrito
         }));
       });
-      abrirHoja(p.nombre + ": ¿qué tamaño?", [chips], [btn("Cancelar", "", cerrarHoja)]);
+      abrirHoja(p.nombre, [chips], [btn("Cancelar", "", cerrarHoja)]);
     }
     function minus(n) { n = String(n || ""); return /^(Salsa Alfredo)$/.test(n) ? "salsa Alfredo" : n.charAt(0).toLowerCase() + n.slice(1); }
     /* peso para leer: 0,25 → ¼ kg · 0,5 → ½ kg · 1,5 → 1 ½ kg · 10 → 10 kg */
@@ -656,8 +657,7 @@
       return fmtKg(kg) + " kg";
     }
     function agregar(p, tam) {
-      var pm = !tam && modoPres(p);
-      if (pm === "peso") { elegirPresentacion(p); return; }
+      if (!tam && variasPresentaciones(p)) { elegirPresentacion(p); return; }
       if (!tam) tam = tamDefecto(p);
       var unit = p.precio;
       if (tam) unit = (p.tam.filter(function (t) { return t[0] === tam; })[0] || [0, 0])[1];
@@ -729,7 +729,7 @@
           [["1/2 kg", false], ["1/4 kg", true]].forEach(function (o) { pres.appendChild(btn(presTxt(o[0]), s4 === o[1] ? "on" : "", function () { if (s4 !== o[1]) { fijarCuartos(gp, q0, o[1]); cambioCarro(); } })); });
           ed.appendChild(pres);
           ed.appendChild(campoKg(q0 / 4, function (v) { fijarCuartos(gp, Math.max(1, Math.round(v * 4)), s4); cambioCarro(); }, "Peso total en kg"));
-        } else if (l.unidad === "unid" && l.tam && kgDe(l.tam)) {   // paquetes: primero el peso y luego el producto («1 kg de lasaña de carne»)
+        } else if (l.unidad === "unid" && l.tam && kgDe(l.tam) && !variasPresentaciones(pr0)) {   // paquetes: primero el peso y luego el producto («1 kg de lasaña de carne»)
           var kgU = kgDe(l.tam), tb = h("b", "pt");
           var pk = h("button", "pk", pesoTxt(l.cant * kgU)); pk.type = "button"; pk.title = "Tocar para escribir el peso";
           pk.addEventListener("click", function () {
@@ -757,13 +757,13 @@
             ed.appendChild(pr2);
           }
         } else if (l.unidad === "unid") {
-          t.appendChild(h("b", "", l.nombre + (l.tam ? " (" + l.tam + ")" : "")));
+          t.appendChild(h("b", "", l.nombre + (l.tam ? " (" + presTxt(l.tam) + ")" : "")));
           t.appendChild(h("span", "", l.cant + " × " + L.soles(l.unit)));
           ed.appendChild(paso("−", "Quitar uno", function () { if (l.cant > 1) l.cant--; else S.carro.splice(S.carro.indexOf(l), 1); cambioCarro(); }));
           ed.appendChild(h("output", "", String(l.cant)));
           ed.appendChild(paso("+", "Agregar uno", function () { l.cant = Math.min(99, l.cant + 1); cambioCarro(); }));
         } else {   // a granel (kg, g, lt): peso escrito en el carrito
-          t.appendChild(h("b", "", l.nombre + (l.tam ? " (" + l.tam + ")" : "")));
+          t.appendChild(h("b", "", l.nombre + (l.tam ? " (" + presTxt(l.tam) + ")" : "")));
           t.appendChild(h("span", "", L.fmtCant(l.cant, l.unidad) + " × " + L.soles(l.unit) + "/" + l.unidad));
           var gw = h("label", "kg"), gi = h("input"); gi.type = "text"; gi.setAttribute("inputmode", "decimal"); gi.value = String(l.cant).replace(".", ","); gi.setAttribute("aria-label", "Cantidad en " + l.unidad);
           gi.addEventListener("change", function () { var q = L.parsearCantidad(gi.value, l.unidad, l.unidad); if (q && q <= (l.unidad === "g" ? 50000 : 50)) { l.cant = q; cambioCarro(); } else gi.value = String(l.cant).replace(".", ","); });
@@ -783,12 +783,12 @@
       m.appendChild(doc.createTextNode(L.soles(L.totalCarro(S.carro))));
       tot.appendChild(m);
       if (!RESTR) tot.appendChild(btn(S.cliente ? "👤 " + (S.cliente.nombre || S.cliente.empresa || S.cliente.celular) : "👤 Cliente", "cj-cli", abrirCliente));
-      if (u) tot.appendChild(btn("Vaciar", "", function () { if (root.confirm("¿Vaciar la venta?")) { S.carro = []; cambioCarro(); } }));
-      if (u) tot.appendChild(btn("🛵 Es delivery", "cj-del-b", abrirDelivery));
+      // panel del local (Piero 5-dic): sin «Vaciar» (basta la ✕) ni «Es delivery» en la barra: delivery va como opción al registrar
+      if (u && !RESTR) tot.appendChild(btn("Vaciar", "", function () { if (root.confirm("¿Vaciar la venta?")) { S.carro = []; cambioCarro(); } }));
+      if (u && !RESTR) tot.appendChild(btn("🛵 Es delivery", "cj-del-b", abrirDelivery));
       /* REGLA R34: primero «🖨 Imprimir comprobante» (grande); recién impreso ESE carrito aparece «Cobrar». Si el carrito cambia, se vuelve a imprimir. */
       if (RESTR) {   // panel del local (Piero 4-dic): «Registrar» directo, sin gastar papel; imprimir queda como opción
-        if (u) { var bi2 = btn(S.imprimiendo ? "🖨 Imprimiendo…" : carroImpreso() ? "🖨 Impreso ✓" : "🖨 Imprimir", "cj-imp2", imprimirComprobante); bi2.disabled = !!S.imprimiendo; tot.appendChild(bi2); }
-        var gr = btn("✓ Registrar", "cj-go", abrirCobro); gr.disabled = !u; tot.appendChild(gr);
+        var gr = btn("✓ Registrar", "cj-go cj-go--fijo", abrirCobro); gr.disabled = !u; tot.appendChild(gr);   // un solo botón fijo; imprimir es una casilla al registrar
       } else if (u && !carroImpreso()) {
         var bi = btn(S.imprimiendo ? "🖨 Imprimiendo…" : "🖨 Imprimir comprobante", "cj-go cj-imp", imprimirComprobante); bi.disabled = !!S.imprimiendo; tot.appendChild(bi);
       } else {
@@ -894,6 +894,8 @@
       }
       cuerpoH.push(totalTxt); if (!RESTR) cuerpoH.push(btnDesc, bloqueDesc); cuerpoH.push(pag, bc, cb);
       if (chkImp) { var lbImp = h("label", "cj-chk"); lbImp.appendChild(chkImp); lbImp.appendChild(doc.createTextNode(" 🖨 Imprimir ticket")); cuerpoH.push(lbImp); }
+      var bDel = RESTR ? btn("🛵 Es delivery (cambiar a pedido con dirección)", "cj-del-b cj-del-op", function () { if (ok.disabled && ok.textContent === "Guardando…") return; cerrarHoja(); abrirDelivery(); }) : null;
+      if (bDel) cuerpoH.push(bDel);
       cuerpoH.push(err);
       abrirHoja((RESTR ? "Registrar · " : "Cobrar · ") + L.soles(sub), cuerpoH, [btn("Volver", "", cerrarHoja), ok]);
       recalcular();
@@ -917,9 +919,9 @@
         // el cid se mantiene hasta que el servidor confirme (aunque cambie un dato): si la venta ya entró, el servidor la reconoce y no la duplica
         if (!S.pend) { S.pend = { firma: firma, cid: L.nuevoCid() }; guardar("pg-cajero-pend", S.pend); }
         carga.cid = S.pend.cid;
-        ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
+        ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = ""; if (bDel) bDel.disabled = true;
         llamar(carga).then(function (rs) {
-          if (!rs.ok) { ok.textContent = "Confirmar venta"; ok.disabled = false; err.textContent = rs.error || "No se pudo guardar."; if (/otros datos/.test(rs.error || "")) { S.pend = null; guardar("pg-cajero-pend", null); } return; }
+          if (!rs.ok) { ok.textContent = "Confirmar venta"; ok.disabled = false; if (bDel) bDel.disabled = false; err.textContent = rs.error || "No se pudo guardar."; if (/otros datos/.test(rs.error || "")) { S.pend = null; guardar("pg-cajero-pend", null); } return; }
           if (snapCli) { rs.venta.cliente = snapCli; registrarSalida(carga.cid, rs.venta.id, snapCli, snapLin); }
           S.carro = []; guardarCarro(); S.pend = null; guardar("pg-cajero-pend", null); S.q = ""; S.cliente = null; guardar("pg-cajero-cliente", null); S.impFirma = ""; guardar(K_IMP_T, "");
           cerrarHoja(); if (rs.repetida) toast("Esa venta ya estaba registrada: no se duplicó.", "ok");
@@ -977,7 +979,7 @@
         var body = { mz: "externo", t: TOKEN, tipo: "delivery", cid: st.cid, nombre: nom, telefono: tel, direccion: fDir.value.trim(), referencia: fRef.value.trim(), zona: "", pago: st.pago,
           items: S.carro.map(function (l) { var o = { id: l.id, cant: l.cant }; if (l.tam) o.tam = l.tam; return o; }), notas: "Venta de tienda enviada por delivery" };
         if (st.lat != null) { body.lat = st.lat; body.lng = st.lng; }
-        if (fCosto.value.trim() !== "") body.costo = Number(fCosto.value) || 0;
+        if (fCosto.value.trim() !== "") { body.costoManual = Number(fCosto.value) || 0; body.costoForzado = true; }
         ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
         api(body).then(function (r) {
           if (!r || !r.ok) { ok.disabled = false; ok.textContent = "Enviar delivery"; err.textContent = (r && r.error) || "No se pudo guardar."; return; }

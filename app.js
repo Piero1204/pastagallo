@@ -196,7 +196,7 @@
     function quedan(x) { return x == null ? null : Math.max(0, x - pasa); }
     var coc = quedan(c.cierraCocinaEn), lle = quedan(c.cierraLlevarEn), todo = quedan(c.cierraTodoEn);
     if (c.fase === "normal" && coc != null && coc <= 15) return { abierto: true, texto: t("avCocinaCierra", { n: coc }) };
-    if (c.fase === "solo_llevar_cocina") return { abierto: true, texto: en ? "Kitchen: takeaway only" + (lle != null ? " · closes in " + lle + " min" : "") : "Cocina solo para llevar" + (lle != null ? " · cierra en " + lle + " min" : "") };
+    if (c.fase === "solo_llevar_cocina") return { abierto: true, texto: en ? "Kitchen: takeaway only" + (lle != null ? " · closes in " + lle + " min" : "") : "Cocina solo para recojo y delivery" + (lle != null ? " · cierra en " + lle + " min" : "") };
     if (c.fase === "solo_no_cocina") return { abierto: true, texto: en ? "Kitchen closed · drinks and ready products" + (todo != null ? " until 12am" : "") : "Cocina cerrada · bebidas y productos listos" + (todo != null ? " hasta las 12am" : "") };
     if (c.portada && c.portada.texto && I.lang !== "en") return { abierto: c.fase === "normal" || /abiert/i.test(c.portada.texto), texto: c.portada.texto };
     return null;
@@ -394,12 +394,8 @@
     if (fueraAhora) a.className += " it--fuera";
     var tieneFoto = !!it.foto;
     var esTienda = !!(sec && sec.id === "tienda");
-    /* selector de tamaño como chips: tienda, o cualquier producto cuyos tamaños son pesos (1 kg, 1/2 kg, 1/4 kg) */
-    var pres = PED && PED.modoPres ? PED.modoPres(it, sec) : "";   // tienda: "paq" (un paquete de 500 g) o "peso" (salsas por 1/4 kg); sin chips
-    /* tienda: misma tarjeta que los demás platos: precio de la presentación por defecto y una línea «Presentación: 500 g» */
-    var tiendaP = esTienda && it.t && it.t.length && PED && PED.kgDe && it.t.every(function (x) { return PED.kgDe(x[0]) != null; });
-    if (tiendaP) pres = "";
-    var conChips = !pres && !tiendaP && !!(it.t && it.t.length > 1 && (esTienda || it.t.every(function (x) { return /(^|\s)(kg|g|gr)\b/i.test(x[0]); })));
+    var variasPres = esTienda && it.t && it.t.length > 1;
+    var conChips = !esTienda && !!(it.t && it.t.length > 1 && it.t.every(function (x) { return /(^|\s)(kg|g|gr)\b/i.test(x[0]); }));
     var conFw = tieneFoto || esTienda;
     a.className += conFw ? " fcon" : " it--sinfoto";
     var top = h("div", "it__top");
@@ -409,10 +405,6 @@
     top.appendChild(h("h4", "it__n", tx(it, "n")));
     var subEs = I.lang === "en" ? it.sub_en : it.sub;   // subtítulo en español bajo el nombre italiano (en inglés solo si hay traducción)
     if (subEs) top.appendChild(h("span", "it__sub", subEs));
-    if (tiendaP) {   // tienda (Piero 4-dic): producto normal, el peso solo como subtítulo («500 g»)
-      var t0 = PED.tamDefTienda(it), ord0 = [t0].concat(it.t.map(function (x) { return x[0]; }).filter(function (x) { return x !== t0; }));
-      top.appendChild(h("span", "it__sub it__peso", ord0.map(PED.presTxt).join(" · ")));
-    }
     var tamSel = it.t && it.t.length ? it.t[0][0] : "", cajaPrecio = null;
     function pintarPrecioTam() {
       cajaPrecio.textContent = "";
@@ -425,13 +417,6 @@
       cajaPrecio.appendChild(precioEl(x[1]));
     }
     if (conChips) { cajaPrecio = h("span", "it__sel"); pintarPrecioTam(); top.appendChild(cajaPrecio); }
-    if (tiendaP) {
-      var t0 = PED.tamDefTienda(it), x0 = it.t.filter(function (y) { return y[0] === t0; })[0] || it.t[0];
-      top.appendChild(h("span", "it__pts"));
-      var ant0 = it.ta && it.ta.filter(function (y) { return y[0] === x0[0]; })[0];
-      if (ant0 && ant0[1] > x0[1]) { var pa0 = precioEl(ant0[1]); pa0.className += " precio--antes"; pa0.title = t("antes"); top.appendChild(pa0); var pc0 = pctEl(ant0[1], x0[1]); if (pc0) top.appendChild(pc0); }
-      top.appendChild(precioEl(x0[1]));
-    }
     if (it.p != null && !it.t) {
       top.appendChild(h("span", "it__pts"));
       if (it.pa != null && it.pa > it.p) {
@@ -471,14 +456,7 @@
         cw.appendChild(c);
       });
       a.appendChild(cw);
-    } else if (tiendaP) {
-      /* nada más: el precio va arriba como en los demás platos */
-    } else if (pres) {
-      var tp = h("div", "tam"), dp = h("div");
-      dp.appendChild(h("span", null, pres === "paq" ? t("paquete500") : t("porKilo")));
-      dp.appendChild(precioEl(pres === "paq" ? it.t[0][1] : PED.precioKg(it))); tp.appendChild(dp);
-      a.appendChild(tp);
-    } else if (it.t) {
+    } else if (it.t && !variasPres) {
       var tb = h("div", "tam");
       it.t.forEach(function (x) {
         var c = h("div"); c.appendChild(h("span", null, I.tam(x[0])));

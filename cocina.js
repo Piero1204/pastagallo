@@ -223,7 +223,8 @@
         });
         if (!pl.length) return;
         var et = L.etiqueta(p).toLowerCase().replace("#", "número ");
-        var u = new SpeechSynthesisUtterance("Pedido nuevo. " + et + ": " + pl.join(", ") + ".");
+        var hp = /^(\d{1,2}):(\d{2})/.exec(String(p.prog || "")), ph = hp ? " Para las " + Number(hp[1]) + ":" + hp[2] + "." : "";
+        var u = new SpeechSynthesisUtterance("Pedido nuevo. " + et + "." + ph + " " + pl.join(", ") + ".");
         u.lang = "es-PE"; u.rate = 0.95;
         var vs = speechSynthesis.getVoices().filter(function (v) { return /^es/i.test(v.lang); });
         if (vs.length) u.voice = vs.filter(function (v) { return /PE|419|MX|US/.test(v.lang); })[0] || vs[0];
