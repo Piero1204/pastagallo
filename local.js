@@ -944,7 +944,7 @@
         if (!confirm("¿Eliminar el pedido " + tit + (p.total != null ? " (" + soles(p.total) + ")" : "") + "?\n\nSe quita de cocina, de la cuenta y de los reportes. Queda en «Eliminados» de 💰 Cuentas y se puede recuperar.")) return;
         hacer(ev.currentTarget, { mz: "l_elimped", id: id }, "🗑 Pedido " + tit + " eliminado");
       });
-      ic("✖", "Cancelar el pedido", "mal", function (ev) { if (!confirm("¿Cancelar el pedido " + tit + "? Se avisa a cocina y deja de sumar en la cuenta.")) return; hacer(ev.currentTarget, { mz: "l_estado", id: id, estado: "Cancelado" }, "Pedido cancelado"); });
+      ic("✖", "Cancelar el pedido", "mal", function (ev) { if (!confirm("¿Cancelar el pedido " + tit + "? Deja de sumar en la cuenta. Si tiene platos de cocina pendientes, se avisa a cocina.")) return; hacer(ev.currentTarget, { mz: "l_estado", id: id, estado: "Cancelado" }, "Pedido cancelado"); });
       ic("💲", "Ajustar el precio", "", function () { ajustarPrecio(p, id, tit); });
     }
     d.appendChild(c);
@@ -1511,7 +1511,8 @@
     MZ.abrirModal("✎ Editar pedido " + titulo, [h("p", "vacio", "Cargando el pedido…")], [btn("Cerrar", "btn", MZ.cerrarModal)]);
     accion({ mz: "l_pedidoed", id: id }).then(function (r) {
       r = r || {};
-      var E = (r.lineas || []).map(function (l) { var c = Number(l.cant != null ? l.cant : l.cantidad) || 0; return { t: l.t || l.e || ((l.n || l.nombre || l.descripcion || "") + (l.tam ? " " + l.tam : "")), cant: c, cant0: c, unit: Number(l.unit != null ? l.unit : l.precio) || 0, fija: !!(l.entregada || l.noEditable) }; });
+      function esSC(l) { return l.sc != null ? !!l.sc : !!(MZ.sinCocina && MZ.sinCocina(MZ.PROD[l.id])); }
+      var E = (r.lineas || []).map(function (l, i) { var c = Number(l.cant != null ? l.cant : l.cantidad) || 0; return { t: l.t || l.e || ((l.n || l.nombre || l.descripcion || "") + (l.tam ? " " + l.tam : "")), cant: c, cant0: c, unit: Number(l.unit != null ? l.unit : l.precio) || 0, fija: !!l.noEditable || (!!(l.entregada || (r.entregado || []).indexOf(i) >= 0) && !esSC(l)), sc: esSC(l) }; });   // sin cocina: se puede quitar aunque ya se entregó
       var cat = (r.catalogo && r.catalogo.length ? r.catalogo : Object.keys(MZ.PROD).map(function (k) { return MZ.PROD[k]; })).map(function (c) {
         var t = c.t || c.tam || []; if (!Array.isArray(t)) t = [];
         return { id: c.id, n: c.nombre || MZ.nombreEs(c) || c.n || c.id, t: t, p: c.p != null ? c.p : c.precio, salsa: !!c.salsa, agotado: !!c.agotado, g: c.g || c.grupo || "" };
@@ -1530,7 +1531,7 @@
       }
       function dibujar() {
         cuerpo.textContent = "";
-        if (r.estado) cuerpo.appendChild(h("p", "vacio", "Estado: " + r.estado + ". Si cocina ya lo tiene, se le avisa del cambio."));
+        if (r.estado) cuerpo.appendChild(h("p", "vacio", "Estado: " + r.estado + (E.length && E.every(function (e) { return e.sc; }) ? ". No pasa por cocina: puedes cambiarlo o quitarlo libremente." : ". Si cambias un plato de cocina, se le avisa.")));
         E.forEach(function (e) {
           var f = h("div", "lc-ed__l" + (e.cant === 0 ? " fuera" : e.cant !== e.cant0 ? " cambio" : ""));
           f.appendChild(h("span", "lc-ed__n", e.t + (e.cant === 0 ? " · se quita" : "")));
