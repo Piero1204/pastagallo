@@ -606,6 +606,7 @@
   function marcarImpresa(mesa, cu) { impresas = leer(K_IMP, {}); impresas[mesa] = firmaCuenta(cu); guardar(K_IMP, impresas); }
   function imprimirComanda(mesa) {
     if (imprimiendoM[mesa]) return;
+    if (hayProvisional(mesa)) { toast("Un momento: todavía se está guardando un producto en la cuenta.", "mal"); return; }
     if (carro().length && !confirm("Hay platos sin enviar a cocina en esta mesa. ¿Imprimir la comanda igual? (no se incluyen)")) return;
     var otra = comandaImpresa(mesa);
     if (otra && !confirm("La comanda de la mesa " + mesa + " ya se mandó a imprimir. ¿Imprimirla otra vez?")) return;
@@ -1390,6 +1391,9 @@
         return { i: l.i, id: l.id, n: l.n, cant: l.cant, cant0: l.cant, tam: l.tam, salsa: l.salsa, mitad: l.mitad, ops: JSON.parse(JSON.stringify(l.ops || {})), nota: l.nota || "", unit: l.unit,
           entregada: l.entregada, noEditable: l.noEditable, cortesia: l.cortesia, b: { tam: l.tam, salsa: l.salsa, mitad: l.mitad, ops: ops2(l.ops), nota: l.nota || "" } };
       });
+      function sc(e) { return e.cortesia || sinCocina(prodDe(e.id)); }   // línea que no pasa por cocina (gaseosa, vino, tienda…)
+      var soloSC = E.every(sc);
+      function avisaCocina() { return !!ESTADOS_COCINA[r.estado] && E.some(function (e) { return cambio(e) && !sc(e); }); }
       function cfgCambio(e) { return e.tam !== e.b.tam || e.salsa !== e.b.salsa || e.mitad !== e.b.mitad || ops2(e.ops) !== e.b.ops; }
       function cambio(e) { return e.cant !== e.cant0 || cfgCambio(e) || e.nota !== e.b.nota; }
       function precio(e) { var it = prodDe(e.id); return cfgCambio(e) && it ? precioDe(it, e) : e.unit; }
@@ -1399,7 +1403,7 @@
         var y = capa.querySelector(".modal__cuerpo"); y = y ? y.scrollTop : 0;
         cuerpo = [];
         cuerpo.push(h("p", "vacio", "Pedido #" + r.numero + " · " + etiquetaMesa(r.mesa) + " · " + r.estado + (r.mozo ? " · 🤵 " + r.mozo : "") +
-          (ESTADOS_COCINA[r.estado] ? ". Cocina ya lo tiene: al guardar se le avisa con una comanda marcada MODIFICADO." : "")));
+          (ESTADOS_COCINA[r.estado] && !soloSC ? ". Si cambias un plato de cocina, se le avisa con una comanda marcada MODIFICADO." : soloSC ? ". No pasa por cocina: puedes cambiarlo o quitarlo libremente." : "")));
         if (r.conPagos) cuerpo.push(h("p", "aviso-ef", "La cuenta ya tiene pagos parciales: el total no puede quedar por debajo de lo ya pagado."));
         E.forEach(function (e) {
           var it = prodDe(e.id), d = h("div", "linea edl" + (e.cant === 0 ? " fuera" : cambio(e) ? " cambio" : "")), tx = h("div", "d");
@@ -1413,16 +1417,16 @@
           d.appendChild(tx); d.appendChild(h("span", "pr", soles(precio(e) * e.cant)));
           var st = h("div", "st"), out = h("output", null, String(e.cant));
           if (!e.cortesia) {
-            var menos = btn("−", "", function () { if (e.cant > 0) { e.cant--; dibujar(); } }); menos.disabled = e.entregada && e.cant <= e.cant0;
+            var menos = btn("−", "", function () { if (e.cant > 0) { e.cant--; dibujar(); } }); menos.disabled = e.entregada && e.cant <= e.cant0 && !sc(e);
             st.appendChild(menos); st.appendChild(out);
             st.appendChild(btn("+", "", function () { if (e.cant < 30) { e.cant++; dibujar(); } }));
-            if (it && !e.noEditable && !e.entregada && conOpciones(it)) st.appendChild(btn("✎ Cambiar", "nota", function () {
+            if (it && !e.noEditable && (!e.entregada || sc(e)) && conOpciones(it)) st.appendChild(btn("✎ Cambiar", "nota", function () {
               fichaOpciones(it, { tam: e.tam, salsa: e.salsa, ops: e.ops, nota: e.nota, cant: e.cant, mitad: e.mitad }, function (sel) { e.tam = sel.tam || ""; e.salsa = sel.salsa || ""; e.mitad = sel.mitad || ""; e.ops = sel.ops || {}; e.nota = sel.nota || ""; e.cant = sel.cant; dibujar(); });
             }));
           } else st.appendChild(h("small", null, "cortesía"));
           d.appendChild(st);
           if (!e.cortesia && !e.entregada) {
-            var nt = h("input", "campo edl__nota"); nt.maxLength = 120; nt.placeholder = "Nota para cocina"; nt.value = e.nota;
+            var nt = h("input", "campo edl__nota"); nt.maxLength = 120; nt.placeholder = sc(e) ? "Nota" : "Nota para cocina"; nt.value = e.nota;
             nt.addEventListener("input", function () { e.nota = nt.value.trim(); actualizarPie(); });
             d.appendChild(nt);
           }
@@ -1441,7 +1445,8 @@
         guardar.disabled = !n; guardar.textContent = n ? "Guardar " + n + (n === 1 ? " cambio" : " cambios") : "Sin cambios";
       }
       function enviarCambios() {
-        if (ESTADOS_COCINA[r.estado] && !confirm("Cocina ya tiene el pedido #" + r.numero + " (" + r.estado + "). Se le avisará del cambio con una comanda marcada MODIFICADO. ¿Guardar?")) return;
+        var avC = avisaCocina();
+        if (avC && !confirm("Cocina ya tiene el pedido #" + r.numero + " (" + r.estado + "). Se le avisará del cambio con una comanda marcada MODIFICADO. ¿Guardar?")) return;
         guardar.disabled = true; guardar.textContent = "Guardando…";
         api({ mz: "editarpedido", t: S.t, id: r.id, cid: cid, lineas: E.map(function (e) { return { i: e.i, cant: e.cant, tam: e.tam, salsa: e.salsa, mitad: e.mitad, ops: e.ops, nota: e.nota }; }) }).then(function (x) {
           if (!x.ok) { toast(x.error || "No se pudo guardar.", "mal"); actualizarPie(); return; }
@@ -1452,7 +1457,8 @@
             S.v = ""; sondear(); return;
           }
           if (x.sinCambios) { toast("Sin cambios.", "ok"); return; }
-          toast("✎ Pedido #" + x.numero + " modificado (" + x.resumen + ")" + (x.impreso ? " · 🖨 cocina avisada" : " · ⚠ avisa a cocina: no se pudo imprimir"), x.impreso ? "ok" : "mal");
+          var aviso = x.cocina === false || (x.cocina == null && !avC) ? "" : x.impreso ? " · 🖨 cocina avisada" : " · ⚠ avisa a cocina: no se pudo imprimir";
+          toast("✎ Pedido #" + x.numero + " modificado (" + x.resumen + ")" + aviso, aviso.indexOf("⚠") >= 0 ? "mal" : "ok");
           if (x.cuenta && String(x.cuenta.mesa) === String(S.mesa)) { S.cuenta = x.cuenta; aplicarPendientes(S.cuenta.pedidos); pintarOrden(); }
           S.v = ""; sondear();
         }).catch(function () { toast("Sin conexión: el cambio NO se guardó. Vuelve a intentar.", "mal"); actualizarPie(); });
@@ -1668,24 +1674,44 @@
     if (NC[it.id]) return true;
     return !!(it._sec && it._sec.id === "tienda") || String(it.id).indexOf("tienda-") === 0;
   }
-  var pendDirecto = {};   // envíos directos aún sin respuesta, por mesa (el cobro espera a que entren)
+  /* Optimista y LOCAL (Piero 5-dic): el producto sin cocina se ve en la cuenta AL INSTANTE. Lo provisional sale de la cola guardada
+     en el equipo (pg-cola1): sobrevive a recargar y desaparece solo cuando el servidor confirma (entonces lo trae la cuenta real). */
+  function hhmm() { var d = new Date(Date.now() + (S.desfase || 0) - 5 * 3600000); return ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2); }
+  function provisionales(mesa) {
+    var c = leer(K_COLA, {}), r = [];
+    Object.keys(c).forEach(function (k) { var o = c[k] && c[k].o; if (o && o.mz === "pedido" && o.vista && String(o.mesa) === String(mesa)) r.push(o.vista); });
+    return r.sort(function (x, y) { return x.ts - y.ts; }).map(function (v) {
+      return { id: "", numero: "…", hora: v.h, mozo: v.m || "", estado: "Entregado", total: v.s, falta: 0, entregado: [0], lineas: [{ t: v.t, d: "guardando…", s: v.s }] };
+    });
+  }
+  function hayProvisional(mesa) { return provisionales(mesa).length > 0; }
+  function conOptimistas(cu, mesa) {
+    var op = provisionales(mesa); if (!op.length) return cu;
+    cu = cu || { mesa: mesa, pedidos: [], total: 0 };
+    var x = {}; Object.keys(cu).forEach(function (k) { x[k] = cu[k]; });
+    var suma = op.reduce(function (a, p) { return a + p.total; }, 0);
+    x.pedidos = (cu.pedidos || []).concat(op); x.total = r2((cu.total || 0) + suma);
+    if (cu.saldo != null) x.saldo = r2(cu.saldo + suma);
+    return x;
+  }
   function agregarDirecto(mesa, l, it) {
-    toast("+" + l.cant + " " + nombreEs(it) + " → cuenta de la mesa " + mesa, "ok");
-    pendDirecto[mesa] = (pendDirecto[mesa] || 0) + 1;
+    var sub = r2((l.unit || 0) * l.cant);
+    var vista = { t: l.cant + "× " + (nombreEs(it) || l.n) + (l.tam ? " " + tamEs(l.tam) : ""), s: sub, h: hhmm(), m: (S.mozo && S.mozo.nombre) || "", ts: Date.now() };
     function devolver(msg) {   // no entró: queda en la orden para enviarla a mano, así no se pierde
       var cc = carros[mesa] = carros[mesa] || []; cc.push(l); guardarCarros(); pintarOrden();
       toast(msg + " Quedó en la orden: envíala.", "mal");
     }
     // va al instante por la cola guardada en el equipo (idem): si se recarga la app, se reintenta sola y no se duplica
-    api({ mz: "pedido", t: S.t, mesa: mesa, notas: "", personas: 0,
-      items: [{ id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: "" }] })
-      .then(function (r) {
+    var pr = api({ mz: "pedido", t: S.t, mesa: mesa, notas: "", personas: 0, vista: vista,
+      items: [{ id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: "" }] });
+    toast("+" + l.cant + " " + nombreEs(it) + " → cuenta de la mesa " + mesa, "ok");
+    if (mesa === S.mesa) pintarOrden();
+    pr.then(function (r) {
         if (!r || !r.ok) { devolver((r && r.error) || "No se pudo agregar."); return; }
         if (r.cuenta && mesa === S.mesa) S.cuenta = r.cuenta;
-        var mm = mesaDe(mesa); if (mm && r.cuenta) { mm.pedidos = r.cuenta.pedidos; mm.total = r.cuenta.total; mm.n = r.cuenta.pedidos.length; if (mm.estado === "libre" || mm.estado === "sentada") { mm.estado = "cocina"; if (!mm.atiende) mm.atiende = S.mozo; } }
-        pintar(); sondear();
-      }, function (e) { if (!(e && e.ses)) devolver("No se pudo agregar."); })
-      .then(function () { pendDirecto[mesa] = Math.max(0, (pendDirecto[mesa] || 1) - 1); });
+        var mm = mesaDe(mesa); if (mm && r.cuenta) { mm.pedidos = r.cuenta.pedidos; mm.total = r.cuenta.total; mm.n = r.cuenta.pedidos.length; if (mm.estado === "libre" || mm.estado === "sentada") { mm.estado = "servida"; if (!mm.atiende) mm.atiende = S.mozo; } }
+        pintar();
+      }, function (e) { if (!(e && e.ses)) devolver("No se pudo agregar."); else pintarOrden(); });
   }
   function agregar(it, sel) {
     var l = { id: it.id, n: it.n, tam: sel.tam || "", salsa: sel.salsa || "", ops: sel.ops || {}, nota: sel.nota || "", cant: sel.cant || 1, mitad: sel.mitad || "", unit: precioDe(it, sel) };
@@ -1852,7 +1878,11 @@
   }
 
   /* ---------- columna del pedido ---------- */
-  function contenidoOrden() {
+  function contenidoOrden() {   // pinta la cuenta real + lo agregado al instante que aún se está guardando
+    var real = S.cuenta; if (S.mesa && !esPseudo(S.mesa)) S.cuenta = conOptimistas(real, S.mesa);
+    try { return contenidoOrden0(); } finally { S.cuenta = real; }
+  }
+  function contenidoOrden0() {
     if (esPseudo(S.mesa)) return ordenExterna();
     var w = h("div", "orden"), cab = h("div", "orden__cab"), m = mesaDe(S.mesa);
     cab.appendChild(h("h2", null, etiquetaMesa(S.mesa)));
@@ -1902,7 +1932,7 @@
     var cu = h("div", "cuenta");
     if (!S.cuenta) cu.appendChild(h("p", "vacio", "Cargando cuenta…"));
     else if (S.cuenta.pedidos.length) {
-      var t3 = h("h3"); t3.appendChild(h("span", null, "Ya enviado")); t3.appendChild(h("span", null, soles(S.cuenta.total))); cu.appendChild(t3);
+      var t3 = h("h3"); t3.appendChild(h("span", null, "En la cuenta")); t3.appendChild(h("span", null, soles(S.cuenta.total))); cu.appendChild(t3);
       if (S.cuenta.pagado > 0.009) {
         var pg = h("div", "pagos-prev");
         pg.appendChild(h("b", null, "💵 Pagado " + soles(S.cuenta.pagado) + " · saldo " + soles(S.cuenta.saldo)));
@@ -2009,7 +2039,7 @@
      · Cada ventana trae su clave (cid): si se reintenta por mala señal, el servidor no registra el cobro dos veces. */
   function cobrar(sugerido, reintento, division, parte, luego) {
     if (!division) { var avc = S.avisos.filter(function (a) { return a.motivo === "cuenta" && String(a.mesa) === String(S.mesa) && a.division && a.division.length > 1; })[0]; if (avc) { division = avc.division; sugerido = sugerido || avc.detalle; } }
-    if (pendDirecto[S.mesa]) { toast("Un momento: todavía se está agregando un producto a la cuenta.", "mal"); return; }
+    if (hayProvisional(S.mesa)) { toast("Un momento: todavía se está guardando un producto en la cuenta.", "mal"); return; }
     if (!S.cuenta) { if (!reintento) cargarCuenta().then(function () { cobrar(sugerido, true, division, parte, luego); }); return; }
     if (!S.cuenta.pedidos.length) { toast("La mesa " + S.mesa + " no tiene cuenta abierta.", "mal"); return; }
     if (!comandaImpresa(S.mesa)) { toast("Primero imprime la comanda de la mesa " + S.mesa + ".", "mal"); pintarOrden(); return; }
@@ -2855,7 +2885,7 @@
       capa: capa, pintar: pintar, refrescar: refrescar, sondear: sondear, abrirMesa: abrirMesa, nuevoExterno: nuevoExterno, tocarMesa: tocarMesa, cobrarExt: cobrarExt,
       entregarExtUI: entregarExtUI, detalleExt: detalleExt, tarjetaExt: tarjetaExt, cargarLeaflet: cargarLeaflet, escHtml: escHtml, mapsUrl: mapsUrl, mapaSalon: mapaSalon,
       medirMapa: medirMapa, vistaMesas: vistaMesas, botonMesa: botonMesa, estadoMesa: estadoMesa, mesasSalon: mesasSalon, porServir: porServir, entregar: entregar,
-      PROD: PROD, SALSAS_TODAS: SALSAS_TODAS, nombreEs: nombreEs, tamEs: tamEs, cambiarAgotado: cambiarAgotado, ventanaAgotados: ventanaAgotados, segmento: segmento,
+      PROD: PROD, SALSAS_TODAS: SALSAS_TODAS, sinCocina: sinCocina, nombreEs: nombreEs, tamEs: tamEs, cambiarAgotado: cambiarAgotado, ventanaAgotados: ventanaAgotados, segmento: segmento,
       chips: chips, minDesde: minDesde, tsSalida: tsSalida, CLS_EST: CLS_EST, LL: LL, DL: DL, pitar: pitar, audio: audio, menuYo: menuYo, cobrar: cobrar, botonWa: botonWa, bloqueQr: bloqueQr, qrPendiente: qrPendiente, dividirCuenta: dividirCuenta, comandaImpresa: comandaImpresa, marcarImpresa: marcarImpresa, firmaCuenta: firmaCuenta, maxPersonas: maxPersonas, cargarCuenta: cargarCuenta, TXT_ESTADO: TXT_ESTADO,
       esPseudo: esPseudo, mesaDe: mesaDe, legadoLlevar: legadoLlevar, K: K, metodosCanal: metodosCanal, rucValido: rucValido, validarCompExt: validarCompExt, instalar: { disponible: function () { return !!instalarEv; },
         pedir: function () { var e = instalarEv; if (!e) return Promise.resolve(false); e.prompt(); return e.userChoice.then(function (c) { instalarEv = null; return c && c.outcome === "accepted"; }); }, instalada: instalada } };
