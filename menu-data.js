@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-05T00:39:25-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-05T00:40:29-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1048,6 +1048,12 @@ window.CARTA = {
    "agotado": false
   },
   {
+   "id": "pasta-pomodoro",
+   "n": "Pomodoro",
+   "extra": 0,
+   "agotado": false
+  },
+  {
    "id": "salsa-rosata",
    "n": "Rosata",
    "extra": 0,
@@ -1100,12 +1106,6 @@ window.CARTA = {
    "op": [
     "picante"
    ]
-  },
-  {
-   "id": "pasta-pomodoro",
-   "n": "Pomodoro",
-   "extra": 0,
-   "agotado": false
   }
  ],
  "secciones": [
@@ -2656,6 +2656,14 @@ window.CARTA = {
        "d_en": "Creamy gorgonzola cheese sauce, intense and elegant."
       },
       {
+       "id": "pasta-pomodoro",
+       "n": "Pomodoro",
+       "g": "Salsa de Tomate",
+       "d": "La clásica salsa de tomate al estilo italiano.",
+       "tipo": "salsa",
+       "foto": "fotos/pasta-pomodoro-1796449161684.jpg"
+      },
+      {
        "id": "salsa-rosata",
        "n": "Rosata",
        "g": "rosada",
@@ -2764,14 +2772,6 @@ window.CARTA = {
         "picante"
        ],
        "d_en": "A silky, golden emulsion of sautéed yellow chili, fresh cheese, and creamy notes. Velvety on the palate, it balances subtle heat with enveloping richness—an icon of Peruvian cuisine."
-      },
-      {
-       "id": "pasta-pomodoro",
-       "n": "Pomodoro",
-       "g": "Salsa de Tomate",
-       "d": "La clásica salsa de tomate al estilo italiano.",
-       "tipo": "salsa",
-       "foto": "fotos/pasta-pomodoro-1796449161684.jpg"
       }
      ]
     }
@@ -4030,5 +4030,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-05T00:39:25-05:00"
+ "publicado": "2026-12-05T00:40:29-05:00"
 };
