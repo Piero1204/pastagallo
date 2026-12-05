@@ -1086,7 +1086,7 @@
   var CB = { d: null, ts: 0, pidiendo: false, otra: false, dia: "", err: "", filtro: "todos", canal: "todos", q: "", emitiendo: {} };
   /* estado de un CPE: «Emitido»/«Prueba» = vigente · «Pendiente» = sin confirmar · «Anulado»/«Anulación enviada» = de baja · «Anulación rechazada: …» sigue vigente */
   function estCpe(c) { var e = String(c.estado || ""); return /^(Anulado|Anulación enviada)/i.test(e) ? "anul" : /^Pendiente/i.test(e) ? "pend" : "ok"; }
-  function imprimible(c) { return /^(Emitido|Prueba)$/i.test(String(c.estado || "")); }
+  function imprimible(c) { return c.imprimible != null ? !!c.imprimible : /^(Emitido|Prueba)$/i.test(String(c.estado || "")); }   // SOL (sin hash) no se reimprime
   function norm(r) { return r && r.r && typeof r.r === "object" && r.r.ok != null ? r.r : r; }
   function pedirCobros(forzar) {
     if (CB.pidiendo) { if (forzar) CB.otra = true; return; }
@@ -1198,6 +1198,7 @@
     (x.cpes || []).forEach(function (c) {
       var ec = estCpe(c), anul = ec === "anul";
       est.appendChild(btn((anul ? "⊘ " : ec === "pend" ? "⏳ " : "✓ ") + c.tipo + " " + cpeCod(c), "lc-cb__cpe" + (anul ? " anul" : ""), function () { menuCpe(c); }, "Opciones del comprobante"));
+      if (imprimible(c)) est.appendChild(btn("🖨 Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(c, ev.currentTarget); }, "Imprimir " + c.tipo + " " + cpeCod(c)));
     });
     f.appendChild(est);
     var a = h("div", "lc-cb__acc");
@@ -1223,10 +1224,10 @@
     if (b) { b.disabled = true; b.textContent = "Enviando…"; }
     return llamar({ mz: "l_cpe_imprimir", id: c.id }).then(norm).then(function (r) {
       MZ.toast(r && r.ok ? "🖨 " + c.tipo + " " + cpeCod(c) + " enviada a la impresora" : (r && r.error) || "No se pudo imprimir.", r && r.ok ? "ok" : "mal");
-    }).catch(function () { MZ.toast("Sin conexión: no se imprimió.", "mal"); }).then(function () { if (b) { b.disabled = false; b.textContent = "🖨 Imprimir"; } });
+    }).catch(function () { MZ.toast("Sin conexión: no se imprimió.", "mal"); }).then(function () { if (b) { b.disabled = false; b.textContent = "🖨 Reimprimir"; } });
   }
   function accionesCpe(cont, c) {
-    if (imprimible(c)) cont.appendChild(btn("🖨", "lc-a ic", function (ev) { imprimirCpe(c, null); ev.currentTarget.blur(); }, "Imprimir"));
+    if (imprimible(c)) cont.appendChild(btn("🖨 Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(c, ev.currentTarget); }, "Imprimir " + c.tipo + " " + cpeCod(c)));
     if (c.anulable) cont.appendChild(btn("Anular", "lc-a mal", function () { anularLocal(c); }));
   }
   function menuCpe(c) {
@@ -1323,6 +1324,7 @@
       f.appendChild(h("b", null, x.tipo + " " + x.serie + "-" + x.numero));
       f.appendChild(h("span", null, [x.hora + (x.fecha && x.dia && x.fecha !== x.dia ? " (" + x.fecha.slice(8, 10) + "/" + x.fecha.slice(5, 7) + ")" : ""), x.mesa ? "Mesa " + x.mesa : x.canal, x.cliente || "Cliente varios", x.doc, x.tasa != null ? "IGV " + x.tasa + "%" : ""].filter(Boolean).join(" · ")));
       f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(x.total || 0))); f.appendChild(h("span", "lc-chip" + (anul ? " mal" : ""), x.estado || ""));
+      if (!anul && imprimible(x)) f.appendChild(btn("🖨 Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(x, ev.currentTarget); }));
       if (x.anulable && !anul) f.appendChild(btn("Anular", "lc-a mal", function () { anularLocal(x); }));
       c.appendChild(f);
     });
@@ -1424,7 +1426,7 @@
     autoDoc(doc, function (r) {   // DNI → nombre (RENIEC) · RUC → razón social y dirección (SUNAT)
       razon.value = r.razon || r.nombre || razon.value;
       if (r.direccion && !dir.value) dir.value = r.direccion;
-      if (r.tipo === "RUC" && /^20/.test(r.numero)) tipo.value = "Factura";
+      if (r.tipo === "RUC" && /^20/.test(r.numero) && tipo.value !== "Factura") { tipo.value = "Factura"; pintarIgv(); recargar("Factura"); }
     });
     // cargar líneas de un pedido o de una mesa (sirve sobre todo para el comprobante nuevo)
     if (o.nuevo) {
@@ -1437,7 +1439,12 @@
       var gc = h("div", "lc-cargar"); gc.appendChild(h("span", "lbl", "Traer de un pedido:")); gc.appendChild(refP); gc.appendChild(h("span", null, "o")); gc.appendChild(refM); gc.appendChild(bCar);
       cuerpo.appendChild(gc);
     }
-    var g1 = h("div", "lc-f2"); g1.appendChild(campo("Tipo", tipo)); g1.appendChild(campo("DNI o RUC", doc)); cuerpo.appendChild(g1);
+    // IGV: automático (salón = tasa restaurante; tienda, recojo, delivery = 18%), pero en BOLETA se puede corregir a mano (Piero 5-dic)
+    var igv = h("select", "campo lc-igv"); igv.setAttribute("aria-label", "IGV de la boleta");
+    [["", "Automático"], [String(tR), "IGV " + tR + "% (salón)"], ["18", "IGV 18% (tienda, recojo, delivery)"]].forEach(function (x) { var op = h("option", null, x[1]); op.value = x[0]; igv.appendChild(op); });
+    var igvCampo = campo("IGV", igv);
+    function pintarIgv() { igvCampo.style.display = tipo.value === "Boleta" ? "" : "none"; if (tipo.value !== "Boleta") igv.value = ""; }
+    var g1 = h("div", "lc-f3"); g1.appendChild(campo("Tipo", tipo)); g1.appendChild(igvCampo); g1.appendChild(campo("DNI o RUC", doc)); cuerpo.appendChild(g1); pintarIgv();
     var g0 = h("div", "lc-f2"); g0.appendChild(campo("Nombre o razón social", razon)); g0.appendChild(campo("Dirección", dir)); cuerpo.appendChild(g0);
     var g2 = h("div", "lc-f2"); g2.appendChild(campo("Correo (opcional)", correo)); g2.appendChild(campo("WhatsApp (opcional)", wa)); cuerpo.appendChild(g2);
     var serie, numero;
@@ -1450,7 +1457,8 @@
     cuerpo.appendChild(h("div", "lbl", "Detalle (precios con IGV)"));
     cuerpo.appendChild(lineasBox);
     function total() { return MZ.r2(L.reduce(function (a, l) { return a + (l.cantidad || 0) * (l.precio || 0); }, 0)); }
-    function vu(l) { return "v.u. sin IGV " + (l.cantidad > 0 && l.precio > 0 ? valorUnit(l.cantidad, l.precio, l.tasa) : "—"); }
+    function tasaDe(l) { return igv.value && tipo.value === "Boleta" ? Number(igv.value) : (o.nuevo || tipo.value === "Factura") ? 18 : l.tasa; }   // libre automático = 18 (como el servidor)
+    function vu(l) { return "v.u. sin IGV " + (l.cantidad > 0 && l.precio > 0 ? valorUnit(l.cantidad, l.precio, tasaDe(l)) : "—"); }
     function pintarL() {
       lineasBox.textContent = "";
       var cab = h("div", "lc-lin lc-lin--cab"); ["Cant.", "Descripción", "Precio", "IGV", "", ""].forEach(function (t) { cab.appendChild(h("span", null, t)); }); lineasBox.appendChild(cab);
@@ -1458,7 +1466,7 @@
         var f = h("div", "lc-lin"), d = inp(l.descripcion, "Descripción"), c = inp(l.cantidad, "Cant.", "number"), p = inp(l.precio || "", "Precio", "number"), sm = h("small", null, vu(l));
         c.min = "0"; c.step = "1"; p.min = "0"; p.step = "0.10"; c.inputMode = "decimal"; p.inputMode = "decimal";
         // el IGV NO se elige por línea: el sistema pone UNA tasa a todo el comprobante (boleta de mesa: tasa restaurante; factura, llevar, delivery y tienda: 18%)
-        var t = h("span", "lc-tasa-auto", "auto"); t.title = "El IGV lo calcula el sistema para todo el comprobante";
+        var t = h("span", "lc-tasa-auto", igv && igv.value ? igv.value + "%" : "auto"); t.title = "El IGV va para todo el comprobante: automático o el elegido arriba";
         function vivo() { sm.textContent = vu(l); totEl.textContent = "Total " + soles(total()); }
         d.addEventListener("input", function () { l.descripcion = d.value; });
         c.addEventListener("input", function () { l.cantidad = Number(c.value) || 0; vivo(); });
@@ -1478,15 +1486,26 @@
     // detalle real del pedido o de la mesa (datosEmision del servidor)
     var partesEl = h("p", "lc-partes");
     // datos reales de la venta (líneas, cliente, tasa y partes) calculados por el servidor; tipoElegido = recalcular para ese tipo sin cambiarlo
+    var seqDatos = 0;
     function cargarDatos(ref, avisar, tipoElegido) {
-      var q = { mz: "l_compdatos", ref: ref }; if (tipoElegido) q.tipo = tipoElegido;
+      var mio = ++seqDatos;
+      var q = { mz: "l_compdatos", ref: ref }; if (tipoElegido) q.tipo = tipoElegido; if (igv.value && tipo.value === "Boleta") { q.tipo = "Boleta"; q.tasa = Number(igv.value); }
       return llamar(q).then(function (r) {
+        if (mio !== seqDatos) return false;   // llegó tarde: ya se pidió otra vista previa
         var d = r && r.ok && (r.r || r);
         if (!d || !d.lineas || !d.lineas.length) { err.textContent = (r && r.error) || "Esa venta no tiene líneas para el comprobante."; return false; }
         var tS = Number(d.tasa) || 0; L = d.lineas.map(function (l) { return { descripcion: l.descripcion, cantidad: Number(l.cantidad), precio: Number(l.precio), tasa: Number(l.tasa) || tS || tR }; }); pintarL();
         var c = d.cliente || {}; if (c.doc && !doc.value) doc.value = c.doc; if (c.razon && !razon.value) razon.value = c.razon; if (c.correo && !correo.value) correo.value = c.correo; if (c.direccion && !dir.value) dir.value = c.direccion;
-        var tc = c.comprobante || c.tipo; if (!tipoElegido && (tc === "Factura" || tc === "Boleta")) tipo.value = tc;
-        partesEl.textContent = (d.partes && d.partes.length > 1) ? "Se emitirán " + d.partes.length + " boletas: " + d.partes.map(function (x) { return x.etiqueta + " (IGV " + x.tasa + "%) " + soles(x.total); }).join(" + ") : (tS ? "IGV " + tS + "% (automático)" : "");
+        var tc = c.comprobante || c.tipo; if (!tipoElegido && (tc === "Factura" || tc === "Boleta")) { tipo.value = tc; pintarIgv(); }
+        if (d.tasasPermitidas && d.tasasPermitidas.length) {   // opciones que acepta el servidor (tasa restaurante del año y 18)
+          var elegido = igv.value, autos = (d.partes && d.partes.length > 1) ? d.partes.map(function (x) { return (x.tasaAuto != null ? x.tasaAuto : x.tasa) + "%"; }).join(" + ") : (d.tasaAuto != null ? d.tasaAuto + "%" : "");
+          igv.textContent = "";
+          [["", "Automático" + (autos ? " (" + autos + ")" : "")]].concat(d.tasasPermitidas.filter(function (t, i, a) { return a.indexOf(t) === i; }).map(function (t) { return [String(t), "IGV " + t + "%" + (Number(t) === 18 ? " (tienda, recojo, delivery)" : " (salón)")]; }))
+            .forEach(function (x) { var op = h("option", null, x[1]); op.value = x[0]; igv.appendChild(op); });
+          igv.value = elegido;
+        }
+        var modoIgv = igv.value ? " (elegido a mano)" : " (automático)";
+        partesEl.textContent = (d.partes && d.partes.length > 1) ? "Se emitirán " + d.partes.length + " boletas: " + d.partes.map(function (x) { return x.etiqueta + " (IGV " + x.tasa + "%) " + soles(x.total); }).join(" + ") + modoIgv : (tS ? "IGV " + tS + "%" + modoIgv : "");
         err.textContent = "";
         if (avisar) MZ.toast("Líneas cargadas (" + L.length + ")", "ok");
         return true;
@@ -1494,7 +1513,7 @@
     }
     var conRef = !!((!COMP || COMP.datos !== false) && o.ref), listo = !conRef;   // con venta de referencia: no se emite hasta tener sus datos reales
     function recargar(tipoElegido) {
-      if (!conRef) { if (tipo.value === "Factura") partesEl.textContent = "Factura: IGV 18% (automático)."; return; }
+      if (!conRef) { partesEl.textContent = tipo.value === "Factura" ? "Factura: IGV 18% (automático)." : igv.value ? "IGV " + igv.value + "% (elegido a mano)" : ""; return; }
       listo = false; if (ok) ok.disabled = true; partesEl.textContent = "Calculando IGV…";
       cargarDatos(o.ref, false, tipoElegido).then(function (b) { listo = b; if (ok) { ok.disabled = false; ok.textContent = b ? rotOk : "Reintentar carga"; } });
     }
@@ -1503,11 +1522,15 @@
     impChk.addEventListener("change", function () { if (MZ.guardar) MZ.guardar("pg-local-impcpe", impChk.checked); });
     var impLab = h("label", "lc-imp-chk"); impLab.appendChild(impChk); impLab.appendChild(document.createTextNode(" 🖨 Imprimir el comprobante en la impresora del local"));
     if (elec) cuerpo.appendChild(impLab);
-    tipo.addEventListener("change", function () { recargar(tipo.value); });
+    tipo.addEventListener("change", function () { pintarIgv(); recargar(tipo.value); });
+    igv.addEventListener("change", function () {
+      if (conRef) recargar(tipo.value);
+      else { var t2 = igv.value ? Number(igv.value) : tR; L.forEach(function (l) { l.tasa = t2; }); pintarL(); partesEl.textContent = igv.value ? "IGV " + igv.value + "% (elegido a mano)" : ""; }
+    });
     cuerpo.appendChild(err);
     function datos() {
       return { tipo: tipo.value, doc: doc.value.replace(/\D/g, ""), razon: razon.value.trim(), direccion: dir.value.trim(), correo: correo.value.trim(), whatsapp: wa.value.replace(/\D/g, ""), pedido: o.pedido || "", ref: o.nuevo ? null : (o.ref || null),   // con ref el servidor usa lo congelado de esa venta (no las líneas escritas)
-        serie: serie ? serie.value : "", numero: numero ? numero.value : "",
+        serie: serie ? serie.value : "", numero: numero ? numero.value : "", tasa: tipo.value === "Boleta" && igv.value ? Number(igv.value) : undefined,
         items: L.filter(function (l) { return String(l.descripcion || "").trim() && l.cantidad > 0 && l.precio > 0; }).map(function (l) { return { descripcion: String(l.descripcion).trim(), cantidad: l.cantidad, precio: l.precio }; }),   // sin tasa: la decide el servidor
         detalle: L.map(function (l) { return l.cantidad + " x " + String(l.descripcion).toUpperCase(); }).join("\n") };
     }
