@@ -3,40 +3,18 @@
 (function () {
   "use strict";
   var C = window.CARTA, CFG = C.pedidos || {}, GRUPOS = C.opciones || {};
-  /* "Yape" y "Plin" son UNA sola opción ("Yape o Plin": un solo QR, el de Plin, que se paga desde cualquiera de los dos).
-     En la mesa no se ofrece transferencia. */
-  var YP = "Yape o Plin";
-  function unirMetodos(l, salon) {
-    var r = [];
-    (l || []).forEach(function (m) { m = /^(yape|plin)$/i.test(m) ? YP : m; if (salon && /^transf/i.test(m)) return; if (r.indexOf(m) < 0) r.push(m); });
-    return r;
-  }
-  CFG.metodosPago = unirMetodos(CFG.metodosPago, false);
-  CFG.metodosPagoMesa = unirMetodos(CFG.metodosPagoMesa, true);
-  /* Lo que el servidor acepta hoy como "pago" (Config metodos_pago). Yape y Plin sueltos los acepta como "Yape o Plin". */
-  var PAGOS_SERVIDOR = CFG.metodosPago.slice();
-  /* Al cliente se le muestran por separado: "Yape" (QR de Yape), "Plin" (QR de Plin) y "Transferencia" (banco, cuenta y CCI),
-     según los datos de cobro publicados (CARTA.pedidos.cobro). */
-  function separarMetodos(l, conTransf) {
-    var cb = CFG.cobro || {}, r = [];
-    (l || []).forEach(function (m) {
-      if (m === YP) { if (cb.Yape) r.push("Yape"); if (cb.Plin) r.push("Plin"); if (!cb.Yape && !cb.Plin) r.push(YP); }
-      else if (!/^transf/i.test(m) || conTransf) r.push(m);
+  function metodosConfigurados(lista) {
+    var opciones = [];
+    (lista || []).forEach(function (m) {
+      if (/^yape\s*(o|\/|y)\s*plin$/i.test(m)) opciones.push("Yape", "Plin");
+      else opciones.push(m);
     });
-    var tr = cb.Transferencia;
-    if (conTransf && tr && (tr.numero || tr.cci) && !r.some(function (m) { return /^transf/i.test(m); })) r.push("Transferencia");
-    return r.filter(function (m, i) { return r.indexOf(m) === i; });
+    return ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"].filter(function (m) {
+      return opciones.some(function (o) { return String(o).toLowerCase() === m.toLowerCase(); });
+    });
   }
-  /* Pago que viaja al servidor: si el método no está en su lista (p. ej. Transferencia aún no activada en Ajustes > Cobros),
-     va vacío (el pago es opcional) y el método se anota en el pedido para que el local lo vea. */
-  function pagoServidor(m) {
-    if (!m) return "";
-    if (PAGOS_SERVIDOR.indexOf(m) >= 0) return m;
-    if (/^(yape|plin)$/i.test(m) && PAGOS_SERVIDOR.indexOf(YP) >= 0) return m;   // el servidor lo guarda como "Yape o Plin"
-    return "";
-  }
-  CFG.metodosPago = separarMetodos(CFG.metodosPago, true);
-  CFG.metodosPagoMesa = separarMetodos(CFG.metodosPagoMesa, false);
+  CFG.metodosPago = metodosConfigurados(CFG.metodosPago);
+  CFG.metodosPagoMesa = metodosConfigurados(CFG.metodosPagoMesa).filter(function (m) { return m !== "Transferencia"; });
   var I = window.PG_I18N, t = I.t, tx = I.tx;
   var MODO = window.MODO === "mesa" ? "mesa" : "delivery";
   var params = new URLSearchParams(location.search);
@@ -170,14 +148,7 @@
   function esBarra() { return MODO !== "mesa" && !!(window.PG_COMERCIO && PG_COMERCIO.barra && CFG.recojo); }
   /* Medios de pago de la barra: ninguno obligatorio ni preseleccionado (el cobro se hace o se confirma en caja) */
   function metodosBarra() {
-    var mesa = CFG.metodosPagoMesa || [], cb = CFG.cobro || {}, r = [];
-    var ok = function (m) { return !mesa.length || mesa.indexOf(m) >= 0; };
-    if (ok("Efectivo")) r.push("Efectivo");
-    if (cb.Yape || cb.Plin) { if (cb.Yape) r.push("Yape"); if (cb.Plin) r.push("Plin"); }
-    else if ((CFG.metodosPago || []).indexOf(YP) >= 0 || mesa.indexOf(YP) >= 0) r.push(YP);
-    if (cb.Transferencia) r.push("Transferencia");
-    if (ok("Tarjeta")) r.push("Tarjeta");
-    return r;
+    return ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"];
   }
   function celularBarra(v) { var d = String(v || "").replace(/\D/g, ""); if (/^519\d{8}$/.test(d)) d = d.slice(2); return /^9\d{8}$/.test(d) ? d : ""; }
   function mesaValida() { return MODO !== "mesa" || (MESA && CODIGO); }
@@ -1405,7 +1376,6 @@
   /* ---------- cobro anticipado: QR, número y captura del pago ---------- */
   function cobroDe(m) {
     var c = CFG.cobro || {}, k = String(m || "").toLowerCase();
-    if (/yape o plin/.test(k)) return c[YP] || (c.Plin && (c.Plin.qr || c.Plin.numero) ? c.Plin : c.Yape) || null;
     if (/^yape/.test(k)) return c.Yape || null;
     if (/^plin/.test(k)) return c.Plin || null;
     if (/^transf/.test(k)) return c.Transferencia || null;
@@ -1578,7 +1548,6 @@
   }
   function notasPedido() {
     var pre = [];
-    if (MODO !== "mesa" && !esBarra() && form.pago && pagoServidor(form.pago) !== form.pago) pre.push("Pago: " + form.pago);
     if (MODO !== "mesa" && !esBarra() && /^(yape|plin)$/i.test(form.pago || "")) pre.push("Pago: " + form.pago);
     if (MODO === "mesa" && carrito.some(function (l) { return l.llevar; })) pre.push("PARA LLEVAR: " + (form.llevarHora ? "listo a las " + form.llevarHora : "listo al irse"));
     return (pre.concat(form.notas ? [form.notas] : [])).join(" · ").slice(0, 300);
@@ -1692,7 +1661,7 @@
     var cp = {
       canal: MODO === "mesa" ? "mesa" : form.canal, mesa: MESA, codigo: CODIGO, web: trampa || "", idioma: I.lang,
       nombre: form.nombre || "", telefono: form.telefono || "", direccion: form.canal === "delivery" ? (form.direccion || "") : "",
-      referencia: form.canal === "delivery" ? (form.referencia || "") : "", pago: MODO === "mesa" ? "" : esBarra() ? (form.pago || "") : pagoServidor(form.pago),
+      referencia: form.canal === "delivery" ? (form.referencia || "") : "", pago: MODO === "mesa" ? "" : (form.pago || ""),
       zona: zonaInterna(), lat: form.canal === "delivery" && form.lat != null ? form.lat : null, lng: form.canal === "delivery" && form.lng != null ? form.lng : null,
       programado: form.programado || "", programadoFecha: form.programado ? (form.programadoFecha || "") : "", notas: notasPedido(), mayorEdad: !!form.mayorEdad, origen: origen(), ref: form.ref || "",
       comprobante: form.comprobante || "", doc: form.comprobante ? String(form.doc || "").replace(/\D/g, "") : "",

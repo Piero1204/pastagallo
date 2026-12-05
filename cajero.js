@@ -3,7 +3,7 @@
    - Misma interfaz que el mozo: categorías, buscador por nombre, grilla de productos con foto y carrito. El servidor manda todos los productos de tienda
      (secciones tienda, dolci, caffe, vini, italia). Sin QR, SKU ni código de barras en pantalla (la lógica de L.* se conserva, sin uso en la interfaz).
    - Productos por peso (kg, g, lt): se escribe el peso y se calcula. Carrito, descuento con motivo.
-   - Cobro como en una mesa: se elige el método (Efectivo, Yape, Plin, Tarjeta), sin montos ni vuelto, y en el mismo paso el comprobante
+   - Cobro como en una mesa: se elige el método (Efectivo, Yape, Plin, Tarjeta, Transferencia), sin montos ni vuelto, y en el mismo paso el comprobante
      (sin comprobante, boleta o factura). El servidor arma el pago y emite el comprobante.
    - Recibo para imprimir o compartir, historial del día (con anulación), entregas por recoger y cierre simple del día.
    El servidor recalcula TODO (precios, descuentos, pagos); lo que se ve aquí es solo una vista previa.
@@ -90,7 +90,7 @@
     return { ok: true, total: f, desc: d };
   };
 
-  /** Pago mixto. pagos = { Efectivo: n, Yape: n, Plin: n, Tarjeta: n } (en efectivo va lo que entrega el cliente).
+  /** Pago mixto. pagos = { Efectivo: n, Yape: n, Plin: n, Tarjeta: n, Transferencia: n } (en efectivo va lo que entrega el cliente).
       Lo que no es efectivo debe ser exacto; el efectivo puede pasar y se da vuelto. */
   L.cobro = function (total, pagos) {
     total = L.r2(total);
@@ -99,7 +99,7 @@
     noEf = L.r2(noEf);
     var resto = L.r2(total - noEf);
     var r = { total: total, noEfectivo: noEf, efectivo: ef, resto: Math.max(0, resto), falta: 0, vuelto: 0, ok: false, error: "" };
-    if (resto < -0.004) { r.error = "Yape, Plin y tarjeta suman más que el total."; return r; }
+    if (resto < -0.004) { r.error = "Los pagos sin efectivo suman más que el total."; return r; }
     if (resto > 0.004) {
       if (ef < resto - 0.004) { r.falta = L.r2(resto - ef); r.error = "Falta cobrar " + L.soles(r.falta) + "."; return r; }
       r.vuelto = L.r2(ef - resto); r.ok = true; return r;
@@ -143,7 +143,7 @@
       return { ok: true, error: "" };
     }
     if (doc && !/^\d{8}$/.test(doc)) return { ok: false, error: "El DNI debe tener 8 dígitos." };
-    if (!doc && Number(total) >= 700) return { ok: false, error: "Desde S/ 700 la boleta lleva DNI (8 dígitos)." };
+    if (!doc && Number(total) > 700) return { ok: false, error: "Por encima de S/ 700 la boleta lleva DNI (8 dígitos)." };
     return { ok: true, error: "" };
   };
 
@@ -221,7 +221,7 @@
     var RESTR = !!ctx.restringido;
     function llamar(o) { o.ext = "tienda"; o.t = TOKEN; return ctx.llamarTienda ? ctx.llamarTienda(o) : api(o); }
 
-    var S = { prods: [], metodos: ["Efectivo", "Yape", "Plin", "Tarjeta"], descMax: null, anularCajero: true, negocio: {}, q: "", vista: "vender",
+    var S = { prods: [], metodos: ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"], descMax: null, anularCajero: true, negocio: {}, q: "", vista: "vender",
       carro: leer(K, []), cliente: leer("pg-cajero-cliente", null), cat: "", clientes: null, pend: null, recoger: [], enCocina: 0, hist: null, cargado: false, error: "" };
     function guardarCarro() { guardar(K, S.carro); }
     /* nombres de la tienda SIEMPRE en español en la caja (la web muestra los suyos) */
@@ -876,7 +876,7 @@
         var fact = compTipo === "Factura";
         fDoc.placeholder = fact ? "11 dígitos" : "8 dígitos";
         fNom.placeholder = fact ? "Nombre de la empresa" : "Nombre (opcional)"; fMail.placeholder = "correo@ejemplo.com (opcional)"; fDir.placeholder = "Dirección fiscal (opcional)";
-        cForm.appendChild(campo(fact ? "RUC" : "DNI" + (sub >= 700 ? " (obligatorio desde S/ 700)" : " (opcional)"), fDoc));
+        cForm.appendChild(campo(fact ? "RUC" : "DNI" + (sub > 700 ? " (obligatorio si supera S/ 700)" : " (opcional)"), fDoc));
         cForm.appendChild(campo(fact ? "Razón social" : "Nombre", fNom));
         if (fact) cForm.appendChild(campo("Dirección", fDir));
         cForm.appendChild(campo("Correo", fMail));
@@ -1086,7 +1086,7 @@
       var t = S.hist.totales, k = h("div", "cj-kpis");
       k.appendChild(kpi("Ventas", String(t.ventas))); k.appendChild(kpi("Total", L.soles(t.total)));
       k.appendChild(kpi("Efectivo", L.soles(t.efectivo))); k.appendChild(kpi("Yape", L.soles(t.yape)));
-      k.appendChild(kpi("Plin", L.soles(t.plin))); k.appendChild(kpi("Tarjeta", L.soles(t.tarjeta)));
+      k.appendChild(kpi("Plin", L.soles(t.plin))); k.appendChild(kpi("Tarjeta", L.soles(t.tarjeta))); k.appendChild(kpi("Transferencia", L.soles(t.transferencia)));
       if (t.anuladas) k.appendChild(kpi("Anuladas", String(t.anuladas)));
       cuerpo.appendChild(k);
       var acc = h("div", "cj-acc"); acc.appendChild(btn("Actualizar", "", function () { cargarHist().then(pintar); })); acc.appendChild(btn("Cerrar el día", "ok", abrirCierre));
@@ -1127,7 +1127,7 @@
         info.textContent = "Efectivo esperado: " + L.soles(esp) + (c == null || !isFinite(c) ? "" : " · diferencia " + L.soles(c - esp));
       }
       fondo.addEventListener("input", recalcular); contado.addEventListener("input", recalcular); recalcular();
-      abrirHoja("Cerrar el día · " + L.soles(t.total), [h("p", "cj-hint", t.ventas + " ventas · Efectivo " + L.soles(t.efectivo) + " · Yape " + L.soles(t.yape) + " · Plin " + L.soles(t.plin) + " · Tarjeta " + L.soles(t.tarjeta)),
+      abrirHoja("Cerrar el día · " + L.soles(t.total), [h("p", "cj-hint", t.ventas + " ventas · Efectivo " + L.soles(t.efectivo) + " · Yape " + L.soles(t.yape) + " · Plin " + L.soles(t.plin) + " · Tarjeta " + L.soles(t.tarjeta) + " · Transferencia " + L.soles(t.transferencia)),
         campo("Efectivo con el que abriste la caja (fondo)", fondo), campo("Efectivo contado ahora", contado), info, campo("Nota", nota), err], [btn("Volver", "", cerrarHoja), ok]);
     }
 

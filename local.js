@@ -1815,6 +1815,42 @@
     llamar({ mz: "l_cierre", fecha: CI.fecha || "" }).then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r; CI.d = r && r.ok ? r : { ok: false, error: (r && r.error) || "No se pudo cargar el cierre." }; CI.ts = Date.now(); })
       .catch(function () { if (!CI.d) CI.d = { ok: false, error: "Sin conexión." }; }).then(function () { CI.pidiendo = false; if (S.pest === "cierre") MZ.pintar(); });
   }
+  /* detalle completo de un movimiento del cierre (pedido, mesa, cliente, entrega, ítems, pagos, comprobante): mz l_mov_detalle {ref} */
+  function detalleMov(x) {
+    var cuerpo = h("div", "lc-det"); cuerpo.appendChild(h("p", "lc-vacio", "Cargando detalle…"));
+    MZ.abrirModal("🧾 " + (x.etiqueta || "Movimiento") + (x.hora ? " · " + x.hora : ""), [cuerpo], [btn("Cerrar", "btn", MZ.cerrarModal)]);
+    llamar({ mz: "l_mov_detalle", ref: x.ref, dia: (CI.d && CI.d.fecha) || CI.fecha || "" }).then(function (r) {
+      r = r && r.r && r.r.ok != null ? r.r : r; cuerpo.textContent = "";
+      if (!r || !r.ok) { cuerpo.appendChild(h("p", "err", (r && r.error) || "No se pudo cargar el detalle.")); return; }
+      var ENT = { salon: "🍽 Salón", mesa: "🍽 Salón", llevar: "🥡 Para llevar", recojo: "🏃 Recojo en local", delivery: "🛵 Delivery", tienda: "🛍 Tienda", web: "🌐 Web" };
+      function fila(k, v) { if (v == null || v === "" || v === 0) return; var f = h("div", "lc-det__f"); f.appendChild(h("span", null, k)); f.appendChild(h("b", null, String(v))); cuerpo.appendChild(f); }
+      var en = r.entrega || {}, cl = r.cliente || {}, hs = r.horas || {};
+      fila("Tipo", ENT[en.tipo] || ENT[r.canal] || r.canal || en.tipo);
+      fila("Mesa", r.mesa ? "Mesa " + r.mesa + (r.zona ? " · " + r.zona : "") : "");
+      fila("Atendió", r.mozo);
+      fila("Cliente", cl.nombre); fila("Teléfono", cl.telefono); fila("DNI/RUC", cl.doc);
+      fila("Dirección", en.direccion); fila("Referencia", en.referencia); fila("Distrito", en.distrito); fila("Hora programada", en.hora_programada);
+      fila("Pedido", hs.pedido); fila("Entregado", hs.entregado); fila("Cobrado", hs.cobrado);
+      fila("Estado", r.estado);
+      if (r.items && r.items.length) {
+        cuerpo.appendChild(h("div", "lbl", "Lo que pidieron"));
+        r.items.forEach(function (it) {
+          var f = h("div", "lc-det__it"); f.appendChild(h("span", null, (it.cant || 1) + " × " + it.nombre + (it.tamano ? " (" + it.tamano + ")" : "")));
+          f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(it.subtotal != null ? it.subtotal : (it.precio || 0) * (it.cant || 1))));
+          cuerpo.appendChild(f); if (it.notas) cuerpo.appendChild(h("small", "lc-det__n", "↳ " + it.notas));
+        });
+      }
+      cuerpo.appendChild(h("div", "lbl", "Totales"));
+      fila("Subtotal", r.subtotal != null ? soles(r.subtotal) : ""); fila("Descuentos", r.descuentos ? "−" + soles(r.descuentos) : "");
+      fila("Costo de delivery", r.delivery_costo ? soles(r.delivery_costo) : ""); fila("Propina", r.propina ? soles(r.propina) : ""); fila("Total", soles(r.total || 0));
+      if (r.pagos && r.pagos.length) {
+        cuerpo.appendChild(h("div", "lbl", "Pagos"));
+        r.pagos.forEach(function (p) { fila((p.hora ? p.hora + " · " : "") + p.metodo, soles(p.monto || 0) + (p.propina ? " + propina " + soles(p.propina) : "")); });
+      }
+      var cp = r.comprobante; fila("Comprobante", cp ? cp.tipo + " " + cp.serie + "-" + cp.numero + (cp.estado ? " · " + cp.estado : "") : "Sin comprobante");
+      if (r.notas) fila("Notas", r.notas);
+    }).catch(function () { cuerpo.textContent = ""; cuerpo.appendChild(h("p", "err", "Sin conexión: no se pudo cargar el detalle.")); });
+  }
   function vistaCierre(w) {
     pedirCierre(false);
     var d = CI.d;
@@ -1833,6 +1869,9 @@
       dia.appendChild(h("small", null, "Día de 10:00 a 10:00 · " + (d.guardado ? "ya cerrado" : d.puedeGuardar === false ? "no se puede cerrar" : "pendiente de cierre")));
       g.appendChild(dia);
     }
+    if (d.autoCierre && (d.autoCierre.mesas || d.autoCierre.emitidas || d.autoCierre.fallidas)) {
+      var ac = d.autoCierre; g.appendChild(h("p", "lc-ci__auto", "🌙 Cierre automático 00:00: " + [(ac.mesas ? (ac.mesas.length || ac.mesas) + " mesa(s) cerrada(s)" : ""), (ac.emitidas ? (ac.emitidas.length || ac.emitidas) + " boleta(s) emitida(s)" : ""), (ac.fallidas ? (ac.fallidas.length || ac.fallidas) + " boleta(s) con error (quedan pendientes)" : "")].filter(Boolean).join(" · ")));
+    }
     var top = h("section", "lc-ci__top");
     function kpi(t, val, sub, cls) { var k = h("div", "lc-ci__k" + (cls ? " " + cls : "")); k.appendChild(h("span", null, t)); k.appendChild(h("b", null, val)); if (sub) k.appendChild(h("small", null, sub)); top.appendChild(k); }
     kpi(d.fecha && d.hoy && d.fecha !== d.hoy ? "Vendido el " + d.fecha.slice(8, 10) + "/" + d.fecha.slice(5, 7) : "Vendido hoy", soles(v.total || 0), (d.pedidos || 0) + " pedidos" + (d.ticketPromedio ? " · ticket " + soles(d.ticketPromedio) : ""), "grande");
@@ -1848,12 +1887,34 @@
     if (avisos.length) { var av = h("div", "lc-ci__av"); avisos.forEach(function (a) { av.appendChild(h("span", null, a)); }); g.appendChild(av); }
     var c1 = h("section", "lc-card lc-ci__c"); c1.appendChild(h("h3", null, "💳 Por método de pago"));
     var tot = v.total || 0;
-    Object.keys(pm).sort(function (a, b) { return pm[b] - pm[a]; }).forEach(function (k) {
-      if (!pm[k]) return;
-      var f = h("div", "lc-ci__f"), bar = h("i"); bar.style.width = (tot ? Math.max(2, pm[k] / tot * 100) : 0) + "%";
-      f.appendChild(h("span", null, k)); var bw = h("span", "lc-ci__bar"); bw.appendChild(bar); f.appendChild(bw); f.appendChild(h("b", null, soles(pm[k]))); c1.appendChild(f);
+    // métodos fijos (Piero 5-dic): Efectivo, Yape, Plin, Tarjeta, Transferencia siempre visibles; al tocar uno se despliegan sus movimientos
+    var FIJOS = ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"];
+    var mets = (v.metodos && v.metodos.length) ? v.metodos : FIJOS.concat(Object.keys(pm).filter(function (k) { return FIJOS.indexOf(k) < 0 && pm[k]; })).map(function (k) { return { metodo: k, total: pm[k] || 0, movimientos: null }; });
+    mets.forEach(function (m) {
+      var abierto = CI.abiertos && CI.abiertos[m.metodo], movs = m.movimientos || [];
+      var f = h("button", "lc-ci__f lc-ci__met" + (abierto ? " abierto" : "") + (m.total ? "" : " cero"), null), bar = h("i"); f.type = "button";
+      bar.style.width = (tot && m.total ? Math.max(2, m.total / tot * 100) : 0) + "%";
+      f.appendChild(h("span", null, (movs.length ? (abierto ? "▾ " : "▸ ") : "  ") + m.metodo + (m.n || movs.length ? " (" + (m.n || movs.length) + ")" : "")));
+      var bw = h("span", "lc-ci__bar"); bw.appendChild(bar); f.appendChild(bw); f.appendChild(h("b", null, soles(m.total || 0)));
+      f.setAttribute("aria-expanded", abierto ? "true" : "false");
+      f.addEventListener("click", function () { if (!movs.length) return; CI.abiertos = CI.abiertos || {}; CI.abiertos[m.metodo] = !CI.abiertos[m.metodo]; MZ.pintar(); });
+      c1.appendChild(f);
+      if (abierto && movs.length) {
+        var lista = h("div", "lc-ci__movs");
+        movs.forEach(function (x) {
+          var r = h("button", "lc-ci__mov"); r.type = "button";
+          r.appendChild(h("span", "lc-ci__mh", x.hora || ""));
+          r.appendChild(h("span", "lc-ci__me", x.etiqueta || x.tipo || "Venta"));
+          if (x.cliente) r.appendChild(h("small", null, x.cliente));
+          r.appendChild(h("span", "esp"));
+          r.appendChild(h("b", null, soles(x.monto || 0) + (x.propina ? " +" + soles(x.propina) : "")));
+          r.addEventListener("click", function () { detalleMov(x); });
+          lista.appendChild(r);
+        });
+        c1.appendChild(lista);
+      }
     });
-    if (!Object.keys(pm).length) c1.appendChild(h("p", "lc-vacio", "Todavía no hay cobros hoy."));
+    if (!tot) c1.appendChild(h("p", "lc-vacio", "Todavía no hay cobros en este día."));
     var c2 = h("section", "lc-card lc-ci__c"); c2.appendChild(h("h3", null, "📍 Por canal"));
     [["mesa", "🍽 Salón"], ["llevar", "🥡 Para llevar"], ["delivery", "🛵 Delivery"], ["tienda", "🛍 Tienda"]].forEach(function (x) { if (pc[x[0]] == null) return; var f = h("div", "lc-ci__f"); f.appendChild(h("span", null, x[1])); f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(pc[x[0]]))); c2.appendChild(f); });
     var c3 = h("section", "lc-card lc-ci__c lc-ci__caja"); c3.appendChild(h("h3", null, "💵 Cuadre de caja"));
