@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-05T01:18:50-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-05T20:07:34-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -391,9 +391,9 @@ window.CARTA = {
    "prep": 30
   },
   "metodosPagoMesa": [
+   "Efectivo",
    "Yape",
    "Plin",
-   "Efectivo",
    "Tarjeta"
   ],
   "cobro": {
@@ -416,12 +416,6 @@ window.CARTA = {
     "titular": "Edit Varela García",
     "texto": "",
     "qr": ""
-   },
-   "Yape o Plin": {
-    "numero": "948 323 337",
-    "titular": "Edit Varela García",
-    "qr": "fotos/pago-plin.jpg",
-    "unico": true
    }
   },
   "textoDelivery": "El costo del delivery depende de tu zona y te lo confirmamos por WhatsApp.",
@@ -1312,17 +1306,22 @@ window.CARTA = {
        "d": "Una mesa completa para el fin de semana: nuestro Tris di Pasta, una pizza personal, pan al ajo para todos, Pepsi y galletas italianas Tre Marie para el final.",
        "p": 99,
        "al": [
-        "huevo",
-        "soya",
         "gluten",
+        "lacteos",
+        "huevo",
         "frutosSecos",
-        "lacteos"
+        "soya"
        ],
        "foto": "fotos/promociones-festa-italiana-1796261907439.jpg",
        "canal": "delivery",
        "op": [
         "tremarie-galleta",
-        "temp-bebida"
+        "temp-bebida",
+        "extras-pizza",
+        "extras-pasta",
+        "salsa-gamberi",
+        "combo-pizza-personal",
+        "tremarie-galleta-2"
        ],
        "g_en": "Tris di Pasta + personal pizza + Tre Marie biscuits + garlic bread + 1.5 L Pepsi",
        "d_en": "A complete weekend table: our Tris di Pasta, a personal pizza, garlic bread for everyone, Pepsi and Italian Tre Marie biscuits to finish.",
@@ -4035,5 +4034,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-05T01:18:50-05:00"
+ "publicado": "2026-12-05T20:07:34-05:00"
 };
