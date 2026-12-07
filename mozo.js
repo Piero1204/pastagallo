@@ -1236,7 +1236,7 @@
     var b = btn(l.llevar ? "Llevar" : "Mesa", "srv__modo" + (l.llevar ? " llevar" : ""), function () {
       if (b.disabled) return;
       b.disabled = true; b.textContent = "…";
-      api({ mz: "modolinea", t: S.t, id: p.id, i: i, n: l.nb, llevar: !l.llevar }).then(function (x) {
+      api({ mz: "modolinea", t: S.t, id: p.id, i: i, n: l.nb, hx: p.hx, llevar: !l.llevar }).then(function (x) {
         if (!x.ok) { toast(x.error || "No se pudo cambiar.", "mal"); b.disabled = false; b.textContent = l.llevar ? "Llevar" : "Mesa"; return; }
         toast((x.llevar ? "Para llevar" : "En mesa") + (x.impreso === false ? " · avisa a cocina: no se pudo imprimir" : ""), x.impreso === false ? "mal" : "ok");
         if (x.cuenta && String(x.cuenta.mesa) === String(S.mesa)) { S.cuenta = x.cuenta; aplicarPendientes(S.cuenta.pedidos); pintarOrden(); }

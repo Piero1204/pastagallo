@@ -100,7 +100,7 @@
   }
 
   /* pedidos nuevos (web, sin aceptar): suenan al llegar y cada 30 s hasta que alguien los acepte */
-  var vistos = MZ_leerVistos(), ultimaAlarma = 0;
+  var vistos = {}, ultimaAlarma = 0;   // se leen al iniciar (MZ aún no existe aquí)
   function MZ_leerVistos() { if (MZ && MZ.embebido) return MZ.leer(K.vistos, {}); try { return JSON.parse(localStorage.getItem(K.vistos) || "{}") || {}; } catch (e) { return {}; } }
   function alarmaNuevos() {
     var nuevos = (S.externos || []).filter(function (x) { return x.estado === "Nuevo" && !x.acep; });
@@ -989,7 +989,7 @@
       // mesa ↔ para llevar: solo si cocina aún no lo terminó ni se entregó (si ya salió, taper como cargo aparte)
       if (!canc && !hecho && !l.lk && !l.fx && !/^(Listo|En camino|Entregado)$/.test(p.estado || "")) {
         var fila = h("div", "lc-det__fila"), bm = btn(l.llevar ? "Llevar" : "Mesa", "lc-det__modo" + (l.llevar ? " llevar" : ""), function (ev) {
-          hacer(ev.currentTarget, { mz: "modolinea", id: id, i: i, n: l.nb, llevar: !l.llevar }, function (r) { return (r && r.llevar ? "Para llevar" : "En mesa") + (r && r.impreso === false ? " · avisa a cocina: no se pudo imprimir" : ""); });
+          hacer(ev.currentTarget, { mz: "modolinea", id: id, i: i, n: l.nb, hx: p.hx, llevar: !l.llevar }, function (r) { return (r && r.llevar ? "Para llevar" : "En mesa") + (r && r.impreso === false ? " · avisa a cocina: no se pudo imprimir" : ""); });
         });
         bm.title = "Cambiar entre en mesa y para llevar";
         fila.appendChild(lb); fila.appendChild(bm); ls.appendChild(fila);
@@ -2533,6 +2533,7 @@
 
   /* =========================== ATAJOS DE TECLADO =========================== */
   document.addEventListener("keydown", function (e) {
+    if (!MZ) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var ae = document.activeElement, escribiendo = ae && (/INPUT|TEXTAREA|SELECT/.test(ae.tagName) || ae.isContentEditable);
     if (e.key === "Escape") { if (MZ.capa.classList.contains("on")) { MZ.cerrarModal(); e.preventDefault(); } else if (escribiendo) ae.blur(); return; }
@@ -2550,6 +2551,7 @@
   window.PG_LOCAL = {
     iniciar: function (nucleo) {
       MZ = nucleo; S = MZ.S; h = MZ.h; btn = MZ.btn; soles = MZ.soles;
+      vistos = MZ_leerVistos();
       // un botón con 4.º argumento = texto de ayuda (accesible)
       var btn0 = btn; btn = function (t, c, fn, tip) { var b = btn0(t, c, fn); if (tip) btnIc(b, tip); return b; };
       AB = MZ.leer(K.abiertos, {}) || {};
