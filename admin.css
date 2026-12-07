@@ -295,3 +295,15 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
 .cta__d[hidden]{display:none}
 .vent__p{flex-wrap:wrap}
 :root{--txt3:#857a70}
+.editor .sec-t{margin:18px 0 8px}
+.campo textarea{width:100%;height:auto;padding:10px 12px;font:500 15px/1.4 var(--sans);resize:vertical}
+.tams{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.tams__f{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center}
+.tams__f input{height:42px;border:1px solid var(--linea2);border-radius:var(--r2);padding:0 12px;font:500 16px var(--sans)}
+.acc--cab{margin:0}
+.chk{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--linea);font-size:.86rem;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--vino)}
+.chk span{flex:1;color:var(--txt2);min-width:0}
+.chk b{font-variant-numeric:tabular-nums}
+.pago{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--linea)}
+.pago b{font-size:1.1rem;margin-right:auto}

@@ -87,13 +87,13 @@
       ["Tienda", "tienda", { v: "tienda", x: { tab: "🛒 Vender" } }], ["Cocina", "cocina", { v: "cocina" }]] },
     { id: "caja", n: "Caja y cobros", ic: "caja", subs: [
       ["Caja del día", "caja", { nat: "caja" }], ["Cuentas", "recibo", { nat: "cuentas" }], ["Comprobantes", "recibo", { nat: "comprobantes" }],
-      ["Gastos de caja", "lista", { nat: "gastos" }], ["Hacer el cierre", "luna", { v: "cierre" }],
+      ["Gastos de caja", "lista", { nat: "gastos" }], ["Propinas", "persona", { nat: "propinas" }], ["Pagos a repartidores", "moto", { nat: "pagosReparto" }], ["Hacer el cierre", "luna", { v: "cierre" }],
       ["Conciliación", "tabla", { v: "caja", x: { tab: "Conciliación" } }], ["Historial de caja", "reloj", { v: "caja", x: { tab: "Historial" } }]] },
     { id: "finanzas", n: "Finanzas y estadísticas", ic: "finanzas", subs: [
       ["Dashboard", "finanzas", { nat: "dashboard" }], ["Resultados, gastos y planilla", "tabla", { v: "finanzas" }]] },
     { id: "carta", n: "Carta y productos", ic: "carta", subs: [
       ["Catálogo", "carta", { nat: "catalogo" }], ["Armar promoción", "etiqueta", { nat: "promo" }],
-      ["Editar productos", "lista", { v: "carta" }], ["Opciones y adicionales", "lista", { v: "opciones" }],
+      ["Opciones y adicionales", "lista", { v: "opciones" }],
       ["Catálogo de tienda", "tienda", { v: "tienda", x: { tab: "Catálogo" } }], ["Ver la carta", "web", { url: "/" }]] },
     { id: "almacen", n: "Almacén e inventario", ic: "almacen", subs: [
       ["Insumos", "almacen", { v: "inventario", x: { tab: "Insumos" } }], ["Kardex", "tabla", { v: "inventario", x: { tab: "Movimientos" } }],
@@ -281,7 +281,7 @@
     k.appendChild(kpi("Ventas de hoy", v ? soles(v.total) : null, v && v.porCanal ? canalTxt(v.porCanal) : ""));
     k.appendChild(kpi("Pedidos", v ? entero(v.pedidos) : null, I && I.activos ? I.activos.total + " en curso" : ""));
     k.appendChild(kpi("Ticket promedio", v ? soles(v.ticket) : null, ""));
-    k.appendChild(kpi("Efectivo en caja", I && I.caja ? soles(I.caja.efectivo) : null, I && I.caja ? (I.caja.abierta ? "Caja abierta" : "Caja sin abrir") : ""));
+    k.appendChild(kpi("Efectivo en caja", I && I.caja ? soles(I.caja.efectivo) : null, I && I.caja ? (I.caja.abierta ? "Caja en curso" : "Día cerrado") : ""));
     cont.appendChild(k);
 
     var r = h("section", "rejilla");

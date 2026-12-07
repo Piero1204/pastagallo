@@ -144,6 +144,7 @@
     return { cerrar: cerrar, cuerpo: cu, d: d };
   }
   function campo(C, t, el, ayuda) { var l = C.h("label", "campo"); l.appendChild(C.h("span", null, t)); l.appendChild(el); if (ayuda) l.appendChild(C.h("small", null, ayuda)); return l; }
+  function grupoCampo(C, t, el) { var d = C.h("div", "campo"); var e = C.h("span", null, t); d.appendChild(e); d.appendChild(el); return d; }
   function entrada(C, tipo, val, attrs) { var i = C.h("input"); i.type = tipo || "text"; if (val != null) i.value = val; Object.keys(attrs || {}).forEach(function (k) { i.setAttribute(k, attrs[k]); }); return i; }
   function lista(C, ops, val) { var s = C.h("select"); ops.forEach(function (o) { var x = C.h("option", null, o[1]); x.value = o[0]; if (String(o[0]) === String(val)) x.selected = true; s.appendChild(x); }); return s; }
   function interruptor(C, t, on) { var l = C.h("label", "inter"); var i = C.h("input"); i.type = "checkbox"; i.checked = !!on; i.setAttribute("role", "switch"); l.appendChild(i); l.appendChild(C.h("i")); l.appendChild(C.h("span", null, t)); return { w: l, i: i }; }
@@ -190,7 +191,7 @@
     function pedir() { cargar(C, cuerpo, "adminCajaDia", [F.dia], pintarCaja, { nota: nota }); }
     function pintarCaja(d) {
       cuerpo.textContent = "";
-      var est = { abierta: ["Caja abierta", "ok"], cerrada: ["Día cerrado", ""], sin_abrir: ["Caja sin abrir", "aviso"] }[d.estado] || [d.estado || "", ""];
+      var est = { abierta: ["Caja abierta", "ok"], cerrada: ["Día cerrado", ""], sin_abrir: ["Día sin cierre", "aviso"] }[d.estado] || [d.estado || "", ""];
       var top = C.h("div", "fila-est"); top.appendChild(chip(C, est[0], est[1])); top.appendChild(C.h("span", "cab__sub", fechaLarga(d.dia)));
       if (d.actual && d.estado !== "cerrada") top.appendChild(boton(C, "Hacer el cierre", "btn btn--p", function () { C.abrirAnterior({ v: "cierre" }); }, "luna"));
       cuerpo.appendChild(top);
@@ -227,6 +228,7 @@
       var p = d.propinas || {}, t4 = tarj(C, "Propinas");
       t4.appendChild(filaKV(C, "En efectivo (ya entregadas)", sol(C, p.efectivoEntregado)));
       t4.appendChild(filaKV(C, "Electrónicas por entregar", sol(C, p.pendiente), "kv--tot"));
+      t4.appendChild(boton(C, "Entregar propinas", "btn btn--chico", function () { C.ir("caja", false, "propinas"); }));
       (p.porPersona || []).filter(function (x) { return x.pendiente > 0; }).forEach(function (x) { t4.appendChild(filaKV(C, x.nombre, C.soles(x.pendiente), "kv--sub")); });
       if (p.sinAsignar) t4.appendChild(filaKV(C, "Sin persona asignada", C.soles(p.sinAsignar), "kv--sub"));
       r.appendChild(t4);
@@ -234,8 +236,9 @@
       if (rp.pendiente == null) t5.appendChild(vacio(C, "Aún sin liquidaciones registradas"));
       else {
         t5.appendChild(filaKV(C, "Por pagar", C.soles(rp.pendiente), "kv--tot"));
-        (rp.porRepartidor || []).forEach(function (x) { t5.appendChild(filaKV(C, x.nombre + (x.servicios ? " · " + x.servicios + (x.servicios === 1 ? " servicio" : " servicios") : ""), C.soles(x.monto), "kv--sub")); });
+        (rp.porRepartidor || []).forEach(function (x) { t5.appendChild(filaKV(C, x.nombre + (x.servicios ? " · " + x.servicios + (x.servicios === 1 ? " servicio" : " servicios") : ""), sol(C, x.monto), "kv--sub")); });
       }
+      t5.appendChild(boton(C, "Pagar a repartidores", "btn btn--chico", function () { C.ir("caja", false, "pagosReparto"); }));
       r.appendChild(t5);
       var t6 = tarj(C, "Más vendidos");
       var top5 = (d.top || []).slice(0, 6);
@@ -296,7 +299,7 @@
       k.appendChild(kpi(C, "Mayor categoría", mayor || "—", mayor ? C.soles(porCat[mayor]) : ""));
       cuerpo.appendChild(k);
       var t = tarj(C, "Movimientos");
-      if (!items.length) t.appendChild(vacio(C, d.estado === "sin_abrir" ? "La caja no se abrió este día" : "Sin gastos registrados"));
+      if (!items.length) t.appendChild(vacio(C, "Sin gastos registrados"));
       var ul = C.h("ul", "lista lista--acc");
       items.forEach(function (x) {
         var li = C.h("li", x.anulado ? "anul" : "");
@@ -606,6 +609,7 @@
     var no = entrada(C, "text", x ? x.nombre : "", { maxlength: "60", autocomplete: "off" });
     var wa = entrada(C, "tel", x ? x.whatsapp : "", { inputmode: "tel", placeholder: "9xx xxx xxx" });
     var pr = lista(C, [[1, "Alta"], [2, "Media"], [3, "Baja"]], x && x.prioridad ? x.prioridad : 2);
+    var ta = entrada(C, "number", x && x.tarifa_base != null ? x.tarifa_base : "", { inputmode: "decimal", min: "0", step: "0.50", placeholder: "Ej. 6" });
     var ac = interruptor(C, "Activo", x ? x.activo !== false : true);
     var pf = interruptor(C, "Preferido (se sugiere primero)", x ? x.preferido : false);
     var err = C.h("p", "err");
@@ -614,11 +618,11 @@
       if (!no.value.trim()) { err.textContent = "Escribe el nombre."; no.focus(); return; }
       if (t.length < 9) { err.textContent = "Revisa el número de WhatsApp."; wa.focus(); return; }
       ok.disabled = true;
-      C.llamar("adminRepartidorGuardar", [{ id: x ? x.id : "", nombre: no.value.trim(), whatsapp: t, prioridad: Number(pr.value), activo: ac.i.checked, preferido: pf.i.checked }]).then(function () {
+      C.llamar("adminRepartidorGuardar", [{ id: x ? x.id : "", nombre: no.value.trim(), whatsapp: t, prioridad: Number(pr.value), tarifa_base: num(ta.value) >= 0 && ta.value !== "" ? num(ta.value) : null, activo: ac.i.checked, preferido: pf.i.checked }]).then(function () {
         w.cerrar(); REPS.d = null; olvidar("adminRepartidores"); C.toast("Guardado"); alGuardar();
       }).catch(function (e) { ok.disabled = false; err.textContent = String(e.message || e); });
     });
-    var w = ventana(C, x ? "Editar repartidor" : "Nuevo repartidor", [campo(C, "Nombre", no), campo(C, "WhatsApp", wa), campo(C, "Prioridad", pr), ac.w, pf.w, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
+    var w = ventana(C, x ? "Editar repartidor" : "Nuevo repartidor", [campo(C, "Nombre", no), campo(C, "WhatsApp", wa), campo(C, "Prioridad", pr), campo(C, "Pago por servicio (S/)", ta, "Se usa si el pedido no tiene su propia tarifa"), ac.w, pf.w, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
   }
   V.repartidores = function (zona, cab, C) {
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
@@ -635,6 +639,7 @@
         var t = tarj(C, x.nombre, x.activo === false ? chip(C, "Inactivo") : x.preferido ? chip(C, "Preferido", "ok") : null);
         t.appendChild(filaKV(C, "WhatsApp", x.whatsapp || "—"));
         t.appendChild(filaKV(C, "Prioridad", { 1: "Alta", 2: "Media", 3: "Baja" }[x.prioridad] || "—"));
+        t.appendChild(filaKV(C, "Pago por servicio", x.tarifa_base == null ? "—" : C.soles(x.tarifa_base)));
         t.appendChild(filaKV(C, "Calificación", x.calificacion == null ? "—" : x.calificacion.toFixed(1) + " / 5"));
         t.appendChild(filaKV(C, "Servicios (30 días)", x.servicios30 == null ? "—" : String(x.servicios30)));
         t.appendChild(filaKV(C, "Por pagar", x.deuda == null ? "—" : C.soles(x.deuda), x.deuda > 0 ? "kv--tot" : ""));
@@ -658,10 +663,12 @@
   V.catalogo = function (zona, cab, C) {
     var F = estado("cat", { sec: "", q: "", tipo: "todo" });
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
-    cab.appendChild(boton(C, "Editar en el panel", "btn", function () { C.abrirAnterior({ v: "carta" }); }, "externo"));
+    var acc0 = C.h("div", "acc acc--cab"); acc0.appendChild(botonPublicar(C));
+    acc0.appendChild(boton(C, "Nuevo producto", "btn", function () { editorProducto(C, ""); }, "mas")); cab.appendChild(acc0);
     var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
     var cuerpo = C.h("div"); zona.appendChild(cuerpo);
     var datos = null;
+    CAT.recargar = function () { pedir(); };
     function pintarFiltros() {
       filtros.textContent = "";
       var f = C.h("div", "filtros__f");
@@ -737,7 +744,104 @@
     if ((x.grupos || []).length) t.appendChild(filaKV(C, "Opciones", x.grupos.length + (x.grupos.length === 1 ? " grupo" : " grupos")));
     n.push(t);
     if (x.descripcion) n.push(C.h("p", "nota", x.descripcion));
-    var w = ventana(C, x.nombre, n, [boton(C, "Cerrar", "btn", function () { w.cerrar(); }), boton(C, "Editar", "btn btn--p", function () { C.abrirAnterior({ v: "carta" }); }, "externo")]);
+    var w = ventana(C, x.nombre, n, [boton(C, "Cerrar", "btn", function () { w.cerrar(); }), boton(C, "Editar", "btn btn--p", function () { w.cerrar(); editorProducto(C, x.id); })]);
+  }
+
+  /* ---------- editor de producto (nombre comercial, interno, descripción, categoría, precio o tamaños, disponibilidad, canales, opciones) ---------- */
+  var ETQ_TAM = { personale: "Personal", personal: "Personal", media: "Mediana", mediana: "Mediana", famiglia: "Familiar", familiar: "Familiar" };
+  var INTENTOS = new Map();
+  function hayPublicar(C) { CAT.revision = (CAT.revision || 0) + 1; CAT.pendiente = true; olvidar("adminCatalogo"); CAT.d = null; var b = document.getElementById("pga-publicar"); if (b) b.hidden = false; }
+  function editorProducto(C, id) {
+    var cu = C.h("div", "editor"); esqueleto(C, cu, 6);
+    var guardar = boton(C, "Guardar", "btn btn--p", function () {}); guardar.disabled = true;
+    var w = ventana(C, id ? "Editar producto" : "Nuevo producto", [cu], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), guardar], true);
+    C.llamar("adminProducto", [id || ""]).then(function (p) {
+      cu.textContent = "";
+      var no = entrada(C, "text", p.nombre || "", { maxlength: "80" });
+      var ni = entrada(C, "text", p.nombreInterno || "", { maxlength: "40", placeholder: "Como lo llama la cocina" });
+      var de = C.h("textarea"); de.rows = 3; de.maxLength = 300; de.value = p.descripcion || "";
+      var secs = (p.secciones || []).map(function (x) { return [x.id, x.titulo]; }).concat([["__nueva", "Nueva categoría…"]]);
+      var se = lista(C, secs, p.seccion || (secs[0] && secs[0][0]));
+      var sn = entrada(C, "text", "", { maxlength: "40", placeholder: "Nombre de la categoría" }); var snW = campo(C, "Nueva categoría", sn); snW.hidden = se.value !== "__nueva";
+      se.addEventListener("change", function () { snW.hidden = se.value !== "__nueva"; if (!snW.hidden) sn.focus(); });
+      var f1 = C.h("div", "campos2"); f1.appendChild(campo(C, "Nombre para el cliente", no)); f1.appendChild(campo(C, "Nombre interno", ni));
+      cu.appendChild(f1); cu.appendChild(campo(C, "Descripción", de));
+      var f2 = C.h("div", "campos2"); f2.appendChild(campo(C, "Categoría", se)); f2.appendChild(snW); cu.appendChild(f2);
+      // precio o tamaños
+      var tams = (p.tamanos || []).map(function (t) { return { clave: t.clave, etiqueta: t.etiqueta || ETQ_TAM[String(t.clave).toLowerCase()] || t.clave, precio: t.precio }; });
+      var conTam = interruptor(C, "Tiene tamaños", tams.length > 0);
+      var pr = entrada(C, "number", p.precio != null ? p.precio : "", { inputmode: "decimal", min: "0", step: "0.50" });
+      var prW = campo(C, "Precio (S/)", pr);
+      var tW = C.h("div", "tams");
+      function pintarTams() {
+        tW.textContent = "";
+        tams.forEach(function (t, i) {
+          var f = C.h("div", "tams__f");
+          f.appendChild(C.h("b", null, t.etiqueta));
+          var ip = entrada(C, "number", t.precio != null ? t.precio : "", { inputmode: "decimal", min: "0", step: "0.50", "aria-label": "Precio " + t.etiqueta });
+          ip.addEventListener("input", function () { t.precio = ip.value === "" ? null : num(ip.value); }); f.appendChild(ip);
+          if (!t.existente) { var q = boton(C, "", "btn btn--chico btn--ic", function () { tams.splice(i, 1); pintarTams(); }, "cerrar"); q.setAttribute("aria-label", "Quitar " + t.etiqueta); f.appendChild(q); }
+          tW.appendChild(f);
+        });
+        var faltan = [["Personale", "Personal"], ["Media", "Mediana"], ["Famiglia", "Familiar"]].filter(function (x) { return !tams.some(function (t) { return ETQ_TAM[String(t.clave).toLowerCase()] === x[1]; }); });
+        if (faltan.length) { var ag = C.h("div", "acc"); faltan.forEach(function (x) { ag.appendChild(boton(C, "Agregar " + x[1], "btn btn--chico", function () { tams.push({ clave: x[0], etiqueta: x[1], precio: null }); pintarTams(); }, "mas")); }); tW.appendChild(ag); }
+      }
+      tams.forEach(function (t) { t.existente = true; });
+      function modoPrecio() { prW.hidden = conTam.i.checked; tW.hidden = !conTam.i.checked; if (conTam.i.checked && !tams.length) tams.push({ clave: "Personale", etiqueta: "Personal", precio: pr.value === "" ? null : num(pr.value) }); pintarTams(); }
+      conTam.i.addEventListener("change", modoPrecio);
+      cu.appendChild(C.h("h3", "sec-t", "Precio"));
+      cu.appendChild(conTam.w); cu.appendChild(prW); cu.appendChild(tW); modoPrecio();
+      if (p.costo != null) cu.appendChild(C.h("p", "nota", "Costo de la receta: " + C.soles(p.costo)));
+      // disponibilidad y canales
+      cu.appendChild(C.h("h3", "sec-t", "Venta"));
+      var di = interruptor(C, "Disponible", p.disponible !== false); cu.appendChild(di.w);
+      var can = {}; (p.canales || []).forEach(function (c) { can[c] = true; });
+      var canW = C.h("div");
+      function pintarCan() { canW.textContent = ""; canW.appendChild(multi(C, [["salon", "Salón"], ["llevar", "Para llevar"], ["delivery", "Delivery"], ["tienda", "Tienda"]], can, function (n) { can = n; pintarCan(); }, "Dónde se vende")); }
+      pintarCan(); cu.appendChild(grupoCampo(C, "Se vende en", canW));
+      var tc = C.h("div", "campos2"); var co = interruptor(C, "Pasa por cocina", p.cocina !== false), ti = interruptor(C, "Producto de tienda", !!p.tienda); tc.appendChild(co.w); tc.appendChild(ti.w); cu.appendChild(tc);
+      // opciones
+      var gs = {}; (p.grupos || []).forEach(function (g) { gs[g.id || g] = true; });
+      var disp = p.gruposDisponibles || [];
+      if (disp.length) {
+        cu.appendChild(C.h("h3", "sec-t", "Opciones y adicionales"));
+        var gW = C.h("div");
+        var pintarG = function () { gW.textContent = ""; gW.appendChild(multi(C, disp.map(function (g) { return [g.id, g.nombre + (g.opciones ? " · " + g.opciones : "")]; }), gs, function (n) { gs = n; pintarG(); }, "Opciones")); };
+        pintarG(); cu.appendChild(gW);
+      }
+      var err = C.h("p", "err"); cu.appendChild(err);
+      guardar.disabled = false;
+      var sid = solicitud();
+      guardar.onclick = function () {
+        err.textContent = "";
+        if (!no.value.trim()) { err.textContent = "Escribe el nombre."; no.focus(); return; }
+        if (se.value === "__nueva" && !sn.value.trim()) { err.textContent = "Escribe el nombre de la categoría."; sn.focus(); return; }
+        var body = { id: p.id || "", solicitudId: sid, version: p.version != null ? p.version : (p.campos && p.campos.version), nombre: no.value.trim(), nombreInterno: ni.value.trim(), descripcion: de.value.trim(),
+          seccion: se.value === "__nueva" ? "" : se.value, seccionNueva: se.value === "__nueva" ? { titulo: sn.value.trim() } : null,
+          disponible: di.i.checked, canales: selClaves(can), grupos: selClaves(gs), cocina: co.i.checked, tienda: ti.i.checked };
+        if (conTam.i.checked) {
+          if (!tams.length || tams.some(function (t) { return t.precio == null || !(t.precio >= 0); })) { err.textContent = "Pon el precio de cada tamaño."; return; }
+          body.tamanos = tams.map(function (t) { return { clave: t.clave, etiqueta: t.etiqueta, precio: t.precio }; }); body.precio = tams[0].precio;
+        } else {
+          if (pr.value === "" || !(num(pr.value) >= 0)) { err.textContent = "Escribe el precio."; pr.focus(); return; }
+          body.precio = num(pr.value); body.tamanos = [];
+        }
+        guardar.disabled = true;
+        C.llamar("adminProductoGuardar", [body]).then(function () { w.cerrar(); C.toast("Guardado. Publica para que se vea en la carta."); hayPublicar(C); if (CAT.recargar) CAT.recargar(); })
+          .catch(function (e) { guardar.disabled = false; err.textContent = String(e.message || e); });
+      };
+    }).catch(function (e) { cu.textContent = ""; cu.appendChild(vacio(C, String(e.message || e))); });
+  }
+  function botonPublicar(C) {
+    var b = boton(C, "Publicar cambios", "btn btn--p", function () {
+      b.disabled = true; var revision = CAT.revision = (CAT.revision || 0) + 1;
+      C.llamar("publicarCarta", []).then(function (r) { if (CAT.revision === revision) CAT.pendiente = false; var a = document.getElementById("pga-publicar") || b; a.hidden = !CAT.pendiente; b.disabled = false; C.toast((r && r.mensaje) || "Carta publicada"); })
+        .catch(function (e) { b.disabled = false; C.toast(String(e.message || e)); });
+    }, "web");
+    b.id = "pga-publicar"; b.hidden = !CAT.pendiente;
+    var revision = CAT.revision;
+    C.llamar("panelInicio", []).then(function (r) { if (CAT.revision !== revision || !r) return; CAT.pendiente = !!r.pendientes; var a = document.getElementById("pga-publicar"); if (a) a.hidden = !CAT.pendiente; }).catch(function () {});
+    return b;
   }
 
   /* =========================================================================================
@@ -780,7 +884,7 @@
       });
       izq.appendChild(ul);
       var pr = entrada(C, "number", P.precio, { inputmode: "decimal", min: "0", step: "0.50" });
-      pr.addEventListener("input", function () { P.precio = pr.value; P.guardar(); clearTimeout(tCot); tCot = setTimeout(cotizar, 300); });
+      pr.addEventListener("input", function () { P.precio = pr.value; P.guardar(); res.textContent = ""; clearTimeout(tCot); tCot = setTimeout(cotizar, 300); });
       izq.appendChild(campo(C, "Precio de la promoción (S/)", pr));
       var g = C.h("div", "rejilla rejilla--2"); g.appendChild(izq); g.appendChild(res); cuerpo.appendChild(g);
       cotizar();
@@ -800,9 +904,130 @@
         res.appendChild(filaKV(C, "Costo", sol(C, r.costo)));
         res.appendChild(filaKV(C, "Margen", r.margen == null ? "—" : C.soles(r.margen) + " (" + pct(r.margenPct) + ")", r.margenPct != null && r.margenPct < 40 ? "kv--mal" : ""));
         if ((r.faltantes || []).length) res.appendChild(C.h("p", "nota", "Sin costo: " + r.faltantes.join(", ") + ". El margen no los incluye."));
-        res.appendChild(boton(C, "Crear la promoción", "btn btn--p", function () { C.abrirAnterior({ v: "promos" }); }, "externo"));
+        res.appendChild(boton(C, "Guardar como promoción", "btn btn--p", function () { formPromo(C, r, JSON.parse(JSON.stringify(P.comps))); }, "etiqueta"));
       }).catch(function (e) { if (res._sec !== sec) return; res.textContent = ""; res.appendChild(C.h("h2", null, "Resultado")); res.appendChild(vacio(C, String(e.message || e))); });
     }
+  };
+
+  var DIAS_SEM = [["lun", "Lun"], ["mar", "Mar"], ["mie", "Mié"], ["jue", "Jue"], ["vie", "Vie"], ["sab", "Sáb"], ["dom", "Dom"]];
+  function formPromo(C, cot, componentes) {
+    var P = estado("promo", { comps: [], precio: "" });
+    var no = entrada(C, "text", "", { maxlength: "60", placeholder: "Ej. Combo pareja" });
+    var de = entrada(C, "text", "", { maxlength: "160", placeholder: "Lo que verá el cliente" });
+    var dias = { mar: true, mie: true, jue: true, vie: true, sab: true, dom: true }, dW = C.h("div");
+    function pintarD() { dW.textContent = ""; dW.appendChild(multi(C, DIAS_SEM, dias, function (n) { dias = n; pintarD(); }, "Días")); }
+    pintarD();
+    var hd = entrada(C, "time", ""), hh = entrada(C, "time", "");
+    var vd = entrada(C, "date", hoyOp()), vh = entrada(C, "date", "");
+    var f1 = C.h("div", "campos2"); f1.appendChild(campo(C, "Desde la hora", hd, "Vacío = todo el horario")); f1.appendChild(campo(C, "Hasta la hora", hh));
+    var f2 = C.h("div", "campos2"); f2.appendChild(campo(C, "Empieza", vd)); f2.appendChild(campo(C, "Termina", vh, "Vacío = sin fin"));
+    var err = C.h("p", "err"), sid = solicitud();
+    var ok = boton(C, "Guardar promoción", "btn btn--p", function () {
+      if (!no.value.trim()) { err.textContent = "Ponle nombre."; no.focus(); return; }
+      if (!selClaves(dias).length) { err.textContent = "Elige al menos un día."; return; }
+      if (!(cot.precio > 0)) { err.textContent = "Falta el precio de la promoción."; return; }
+      if (vh.value && vh.value < vd.value) { err.textContent = "La fecha final es antes de la inicial."; return; }
+      ok.disabled = true; err.textContent = "";
+      C.llamar("adminPromoGuardar", [{ solicitudId: sid, nombre: no.value.trim(), descripcion: de.value.trim(), componentes: componentes, precio: cot.precio,
+        dias: DIAS_SEM.map(function (x) { return x[0]; }).filter(function (k) { return dias[k]; }), desde: hd.value || null, hasta: hh.value || null, vigenciaDesde: vd.value || null, vigenciaHasta: vh.value || null }]).then(function () {
+        w.cerrar(); P.comps = []; P.precio = ""; P.guardar(); olvidar("adminCalendario"); hayPublicar(C);
+        C.toast("Promoción guardada. Publica la carta para que se vea."); C.ir("carta", false, "catalogo");
+      }).catch(function (e) { ok.disabled = false; err.textContent = String(e.message || e); });
+    });
+    var w = ventana(C, "Guardar promoción · " + C.soles(cot.precio), [campo(C, "Nombre", no), campo(C, "Descripción", de), grupoCampo(C, "Días", dW), f1, f2, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
+  }
+
+  /* =========================================================================================
+     PROPINAS — adminPropinasPendientes / adminPropinasPagar
+     ========================================================================================= */
+  V.propinas = function (zona, cab, C) {
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pedir() { cargar(C, cuerpo, "adminPropinasPendientes", [], pintarP, { nota: nota, filas: 4 }); }
+    function pintarP(d) {
+      cuerpo.textContent = "";
+      var k = C.h("section", "kpis kpis--3");
+      k.appendChild(kpi(C, "Por entregar", sol(C, d.total), "propinas electrónicas"));
+      k.appendChild(kpi(C, "Personas", String((d.items || []).length)));
+      cuerpo.appendChild(k);
+      if (!(d.items || []).length) { cuerpo.appendChild(vacio(C, "No hay propinas pendientes")); return; }
+      var g = C.h("div", "rejilla rejilla--2");
+      d.items.forEach(function (x) {
+        var t = tarj(C, x.nombre || "Sin nombre", chip(C, C.soles(x.pendiente), "aviso"));
+        var sel = {}; (x.cobros || []).forEach(function (c) { sel[c.id] = true; });
+        var tot = C.h("b");
+        var pagando = false;
+        function elegidos() { return (x.cobros || []).filter(function (c) { return sel[c.id]; }).map(function (c) { return c.id; }); }
+        function suma() { var s = 0; (x.cobros || []).forEach(function (c) { if (sel[c.id]) s += c.propina || 0; }); tot.textContent = C.soles(s); pagar.disabled = pagando || !elegidos().length; return s; }
+        (x.cobros || []).forEach(function (c) {
+          var l = C.h("label", "chk"); var i = C.h("input"); i.type = "checkbox"; i.checked = true;
+          i.addEventListener("change", function () { sel[c.id] = i.checked; suma(); });
+          l.appendChild(i); l.appendChild(C.h("span", null, ddmm(c.dia) + (c.ts ? " " + C.hhmm(c.ts) : "") + " · " + (c.metodo || "") + (c.ref ? " · " + c.ref : ""))); l.appendChild(C.h("b", null, C.soles(c.propina)));
+          t.appendChild(l);
+        });
+        var me = lista(C, [["efectivo", "Efectivo de la caja"], ["yape", "Yape"], ["transferencia", "Transferencia"]], "efectivo"); me.className = "sel"; me.setAttribute("aria-label", "Cómo se paga");
+        var pagar = boton(C, "Entregar", "btn btn--p", function () {
+          var s = suma(); if (pagando || !elegidos().length) return;
+          var body = { personaId: x.id, cobroIds: elegidos(), medio: me.value }, firma = JSON.stringify(body);
+          if (!INTENTOS.has(firma)) INTENTOS.set(firma, solicitud());
+          body.solicitudId = INTENTOS.get(firma); pagando = true; pagar.disabled = true;
+          C.llamar("adminPropinasPagar", [body]).then(function (r) {
+            C.toast("Entregado " + C.soles(r && r.total != null ? r.total : s) + " a " + (x.nombre || "")); olvidar("adminPropinasPendientes"); olvidar("adminCajaDia"); pedir();
+          }).catch(function (e) { pagando = false; suma(); C.toast(String(e.message || e)); });
+        });
+        var pie = C.h("div", "pago"); pie.appendChild(C.h("span", null, "Total")); pie.appendChild(tot); pie.appendChild(me); pie.appendChild(pagar);
+        t.appendChild(pie); suma(); g.appendChild(t);
+      });
+      cuerpo.appendChild(g);
+    }
+    pedir();
+  };
+
+  /* =========================================================================================
+     PAGOS A REPARTIDORES — adminRepartoPendiente / adminRepartoLiquidar
+     ========================================================================================= */
+  V.pagosReparto = function (zona, cab, C) {
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pedir() { cargar(C, cuerpo, "adminRepartoPendiente", [{}], pintarR, { nota: nota, filas: 4 }); }
+    function pintarR(d) {
+      cuerpo.textContent = "";
+      var k = C.h("section", "kpis kpis--3");
+      k.appendChild(kpi(C, "Por pagar", sol(C, d.total), d.total == null ? "Falta la tarifa de algún repartidor" : ""));
+      k.appendChild(kpi(C, "Repartidores", String((d.items || []).length)));
+      cuerpo.appendChild(k);
+      if (!(d.items || []).length) { cuerpo.appendChild(vacio(C, "No hay servicios por pagar")); return; }
+      var g = C.h("div", "rejilla rejilla--2");
+      d.items.forEach(function (x) {
+        var t = tarj(C, x.nombre, chip(C, x.total == null ? "Sin tarifa" : C.soles(x.total), x.total == null ? "mal" : "aviso"));
+        var sel = {}; (x.servicios || []).forEach(function (s) { sel[s.numero] = true; });
+        var tot = C.h("b");
+        var pagando = false;
+        function elegidos() { return (x.servicios || []).filter(function (v) { return sel[v.numero]; }).map(function (v) { return v.numero; }); }
+        function suma() { var s = 0, falta = false; (x.servicios || []).forEach(function (v) { if (!sel[v.numero]) return; if (v.tarifa == null) falta = true; else s += v.tarifa; }); tot.textContent = falta ? "—" : C.soles(s); pagar.disabled = pagando || falta || !elegidos().length; return falta ? null : s; }
+        (x.servicios || []).forEach(function (v) {
+          var l = C.h("label", "chk"); var i = C.h("input"); i.type = "checkbox"; i.checked = true;
+          i.addEventListener("change", function () { sel[v.numero] = i.checked; suma(); });
+          l.appendChild(i); l.appendChild(C.h("span", null, ddmm(v.dia) + " · #" + (v.nro || v.numero) + (v.cliente ? " · " + v.cliente : ""))); l.appendChild(C.h("b", null, v.tarifa == null ? "Sin tarifa" : C.soles(v.tarifa)));
+          t.appendChild(l);
+        });
+        if (x.total == null) t.appendChild(boton(C, "Poner tarifa", "btn btn--chico", function () { C.ir("operaciones", false, "repartidores"); }));
+        var me = lista(C, [["efectivo", "Efectivo de la caja"], ["yape", "Yape"], ["transferencia", "Transferencia"]], "efectivo"); me.className = "sel"; me.setAttribute("aria-label", "Cómo se paga");
+        var pagar = boton(C, "Pagar", "btn btn--p", function () {
+          var s = suma(); if (pagando || s == null || !elegidos().length) return;
+          var body = { repartidorId: x.repartidorId, numeros: elegidos(), medio: me.value }, firma = JSON.stringify(body);
+          if (!INTENTOS.has(firma)) INTENTOS.set(firma, solicitud());
+          body.solicitudId = INTENTOS.get(firma); pagando = true; pagar.disabled = true;
+          C.llamar("adminRepartoLiquidar", [body]).then(function (r) {
+            C.toast("Pagado " + C.soles(r && r.total != null ? r.total : s) + " a " + x.nombre); olvidar("adminRepartoPendiente"); olvidar("adminCajaDia"); olvidar("adminRepartidores"); pedir();
+          }).catch(function (e) { pagando = false; suma(); C.toast(String(e.message || e)); });
+        });
+        var pie = C.h("div", "pago"); pie.appendChild(C.h("span", null, "Total")); pie.appendChild(tot); pie.appendChild(me); pie.appendChild(pagar);
+        t.appendChild(pie); suma(); g.appendChild(t);
+      });
+      cuerpo.appendChild(g);
+    }
+    pedir();
   };
 
   /* =========================================================================================
