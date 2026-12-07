@@ -728,7 +728,8 @@
     });
     return grupos.map(function (g) {
       var dt = g.dias.length === 1 ? t("dias")[g.dias[0]] : diasTexto(g.dias);
-      return { dias: dt.charAt(0).toUpperCase() + dt.slice(1), horas: rango24(g.r[0], g.r[1]) };
+      t("dias").forEach(function (n) { dt = dt.split(n).join(n.charAt(0).toUpperCase() + n.slice(1)); });   // «Martes a Domingo»
+      return { dias: dt, horas: rango24(g.r[0], g.r[1]) };
     });
   }
   function bloqueHorario() {
@@ -762,7 +763,13 @@
     if (t("graciasTxt")) i.appendChild(h("p", null, t("graciasTxt")));
     var d = h("div", "datos");
     function dato(t, x) { var b = h("div"); b.appendChild(h("h3", null, t)); b.appendChild(h("p", null, x)); return b; }
-    d.appendChild(dato(t("donde"), N.direccion));
+    var dn = dato(t("donde"), N.direccion), loc = C.deliveryTarifas && C.deliveryTarifas.local;
+    if (loc && isFinite(loc.lat) && isFinite(loc.lng)) {
+      var mq = loc.lat + "," + loc.lng, mm = h("a", "minimapa"); mm.href = "https://www.google.com/maps/search/?api=1&query=" + mq; mm.target = "_blank"; mm.rel = "noopener"; mm.setAttribute("aria-label", t("abrirMapa"));
+      var fr = h("iframe"); fr.src = "https://maps.google.com/maps?q=" + mq + "&z=16&output=embed"; fr.loading = "lazy"; fr.title = t("donde"); fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true"); fr.referrerPolicy = "no-referrer";
+      mm.appendChild(fr); dn.appendChild(mm);
+    }
+    d.appendChild(dn);
     d.appendChild(bloqueHorario());
     var rb = h("div"); rb.appendChild(h("h3", null, t("siguenos")));
     var rd = h("div", "redes");
@@ -775,17 +782,45 @@
     var a = h("a", "btn btn--oro"); a.href = waUrl(); a.target = "_blank"; a.rel = "noopener";
     a.appendChild(waSvg()); a.appendChild(document.createTextNode(t("escribenos"))); i.appendChild(a);
     var lg = h("img", "logo-fin"); lg.src = "wordmark-crema.png"; lg.alt = N.nombre; i.appendChild(lg);
-    /* Califícanos en Google: enlace de reseña publicado por el panel (Config resena_url); sin enlace no se muestra */
+    /* Califícanos: valoración interna; con 4–5 estrellas se ofrece compartirla en Google (Piero 6-dic) */
     var rs = C.ext && C.ext.comercio && C.ext.comercio.resena;
-    if (rs && /^https:\/\//i.test(rs)) {
-      var gr = h("a", "btn-resena"); gr.href = rs; gr.target = "_blank"; gr.rel = "noopener";
-      gr.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
-      gr.appendChild(document.createTextNode(t("califica")));
-      i.appendChild(gr);
-    }
+    i.appendChild(calificar(rs && /^https:\/\//i.test(rs) ? rs : ""));
     i.appendChild(h("div", "copia", N.desde));
     s.appendChild(i);
     return s;
+  }
+
+  function calificar(google) {
+    var w = h("div", "califica"), b = h("button", "btn-resena");
+    b.type = "button"; b.appendChild(window.PG_ICO ? PG_ICO("estrella") : document.createTextNode("")); b.appendChild(h("span", null, t("califica")));
+    w.appendChild(b);
+    b.addEventListener("click", function () {
+      var api = C.pedidos && C.pedidos.api, nota = 0, disp = "";
+      try { disp = localStorage.getItem("pg-disp-op") || ""; if (!disp) { disp = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("pg-disp-op", disp); } } catch (e) { disp = Math.random().toString(36).slice(2) + Date.now().toString(36); }
+      w.textContent = "";
+      var est = h("div", "califica__est"); est.setAttribute("role", "radiogroup"); est.setAttribute("aria-label", t("califica"));
+      for (var k = 1; k <= 5; k++) (function (v) {
+        var e = h("button"); e.type = "button"; e.setAttribute("role", "radio"); e.setAttribute("aria-label", v + " / 5");
+        if (window.PG_ICO) e.appendChild(PG_ICO("estrella"));
+        e.addEventListener("click", function () { nota = v; Array.prototype.forEach.call(est.children, function (x, j) { x.classList.toggle("on", j < v); x.setAttribute("aria-checked", j === v - 1 ? "true" : "false"); }); env.disabled = false; });
+        est.appendChild(e);
+      })(k);
+      var com = h("textarea", "campo califica__com"); com.rows = 3; com.maxLength = 500; com.placeholder = t("califCom");
+      var msg = h("p", "califica__msg"), env = h("button", "btn btn--oro", t("califEnviar")); env.type = "button"; env.disabled = true;
+      env.addEventListener("click", function () {
+        if (!nota || !api) return;
+        env.disabled = true; msg.textContent = "";
+        fetch(api, { method: "POST", body: JSON.stringify({ ext: "resena", libre: true, dispositivo: disp, estrellas: nota, comentario: com.value.trim() }) })
+          .then(function (r) { return r.json(); }).catch(function () { return null; })
+          .then(function (r) {
+            if (!r || !r.ok) { msg.textContent = (r && r.error) || t("califErr"); env.disabled = false; return; }
+            w.textContent = ""; w.appendChild(h("p", "califica__ok", t("califGracias")));
+            if (google) { var g = h("a", "btn-resena"); g.href = google; g.target = "_blank"; g.rel = "noopener"; g.appendChild(h("span", null, t("califGoogle"))); w.appendChild(g); }
+          });
+      });
+      w.appendChild(est); w.appendChild(com); w.appendChild(env); w.appendChild(msg);
+    });
+    return w;
   }
 
   /* ---------- construcción ---------- */
@@ -953,27 +988,19 @@
     document.querySelectorAll("#vista-carta .sec > .sec__cab").forEach(function (x) { ios.observe(x); });
   }
 
-  /* Orden de las secciones (pedido de Piero, 22-nov):
-     - Bloque restaurante SIEMPRE junto y en este orden: Antipasti, Pizze, Pasta, Lasagne, Parrillas, Dolci, Caffetteria, Bevande (caffe), Aperitivi, Vini.
-     - Horario del restaurante: Promociones, Prodotti d'Italia, bloque, Nostri Prodotti (tienda) al final.
-     - Fuera de ese horario: Prodotti d'Italia, Nostri Prodotti, bloque (visible, con su "Disponible a partir de…"); promociones primero si
-       se pueden pedir ahora, si no van con el bloque (justo antes de Antipasti).
-     - Mesa: Prodotti d'Italia, bloque, tienda. Barra: tienda primero y lo demás igual. */
+  /* Orden de las secciones (Piero, 6-dic):
+     - Restaurante abierto: Nuestras propuestas, Antipasti, Pizza, Pasta, Lasaña, Parrilla, resto del restaurante, Nostri Prodotti, Prodotti d'Italia.
+     - Tienda abierta y restaurante cerrado: Nostri Prodotti, Prodotti d'Italia, Nuestras propuestas, el restaurante.
+     - Prodotti d'Italia siempre justo después de Nostri Prodotti. Barra: tienda primero. */
   var BLOQUE = ["antipasti", "pizze", "pasta", "lasagne", "parrillas", "dolci", "caffetteria", "caffe", "aperitivi", "vini"];
   function ordenarSecciones() {
     var por = {}, otras = [];
     C.secciones.forEach(function (x) { if (x.id === "promociones" || x.id === "italia" || x.id === "tienda" || BLOQUE.indexOf(x.id) >= 0) por[x.id] = x; else otras.push(x); });
     var bloque = BLOQUE.filter(function (id) { return por[id]; }).map(function (id) { return por[id]; }).concat(otras);
-    var promo = por.promociones ? [por.promociones] : [], italia = por.italia ? [por.italia] : [], tienda = por.tienda ? [por.tienda] : [];
-    var abierto = estadoActual().abierto, lista;
-    if (PED && PED.modo === "mesa") lista = promo.concat(bloque, tienda, italia);   // mesa: primero el restaurante, «Lo de Italia» al final (Piero 3-dic)
-    else if (abierto) lista = promo.concat(italia, bloque, tienda);
-    else {
-      var promoYa = promo.length && COM && COM.avisoSec ? !COM.avisoSec(promo[0]) : false;
-      lista = promoYa ? promo.concat(italia, tienda, bloque) : italia.concat(tienda, promo, bloque);
-    }
-    if (COM && COM.barra && tienda.length) lista = tienda.concat(lista.filter(function (x) { return x !== tienda[0]; }));   // barra: Nostri Prodotti primero
-    return lista;
+    var promo = por.promociones ? [por.promociones] : [], tiendas = (por.tienda ? [por.tienda] : []).concat(por.italia ? [por.italia] : []);
+    var resto = promo.concat(bloque);
+    var tiendaPrimero = (COM && COM.barra) || (!(PED && PED.modo === "mesa") && !estadoActual().abierto && tiendaAbiertaAhora());
+    return tiendaPrimero ? tiendas.concat(resto) : resto.concat(tiendas);
   }
 
   /* Enlace directo a un producto o combo (para historias de Instagram): ?p=ID&o=ig */
