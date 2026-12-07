@@ -9,10 +9,15 @@
 /*.html
   Cache-Control: no-cache
 
-# Finanzas se muestra dentro del panel (mismo sitio). Antes DENY la dejaba en blanco (6-dic).
-/finanzas
+/panel-base
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
-/finanzas.html
+/panel-base.html
+  ! X-Frame-Options
+  X-Frame-Options: SAMEORIGIN
+/panel-equipo
+  ! X-Frame-Options
+  X-Frame-Options: SAMEORIGIN
+/panel-equipo.html
   ! X-Frame-Options
   X-Frame-Options: SAMEORIGIN
