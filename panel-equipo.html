@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Pasta Gallo · Panel operativo</title>
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="stylesheet" href="/mozo.css">
+</head>
+<body>
+<p id="estado-equipo" role="status">Esperando acceso de Administración…</p>
+<div id="app"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), rol = q.get("rol");
+  var estado = document.getElementById("estado-equipo"), app = document.getElementById("app");
+  if (q.get("embed") !== "1" || parent === window || ["mozo", "local", "cocina", "cajero", "repartidor"].indexOf(rol) < 0) {
+    estado.textContent = "Abre el panel operativo desde Administración.";
+    return;
+  }
+
+  function error(mensaje) {
+    app.style.display = "none";
+    estado.hidden = false;
+    estado.textContent = mensaje;
+    parent.postMessage({ tipo: "pg-equipo-error", mensaje: mensaje }, location.origin);
+  }
+  function cargar(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  if (rol === "local") {
+    document.documentElement.classList.add("local");
+    var css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "/local.css"; document.head.appendChild(css);
+  } else if (rol === "cajero") document.documentElement.classList.add("tienda");
+
+  window.addEventListener("message", function recibir(e) {
+    if (e.origin !== location.origin || e.source !== parent) return;
+    var d = e.data;
+    if (!d || d.tipo !== "pg-equipo") return;
+    if (typeof d.token !== "string" || !d.token || !d.mozo || d.mozo.rol !== rol || !d.mozo.id || !d.mozo.nombre) {
+      error("El acceso recibido no corresponde a este panel.");
+      return;
+    }
+    window.removeEventListener("message", recibir);
+    estado.hidden = false;
+    estado.textContent = "Cargando panel…";
+    app.style.display = "";
+    var equipo = { token: d.token, mozo: d.mozo, error: error, listo: function () {
+      estado.hidden = true;
+      parent.postMessage({ tipo: "pg-equipo-listo" }, location.origin);
+    } };
+    cargar("/menu-data.js").then(function () {
+      return cargar("/iconos.js").catch(function () {});
+    }).then(function () {
+      window.PG_EQUIPO_EMBED = equipo;
+      return cargar("/mozo.js").then(function () {
+        if (window.PG_EQUIPO_EMBED) throw new Error("No arrancó el panel.");
+      });
+    }).catch(function () {
+      delete window.PG_EQUIPO_EMBED;
+      error("No se pudo cargar el panel operativo.");
+    });
+  });
+})();
+</script>
+</body>
+</html>

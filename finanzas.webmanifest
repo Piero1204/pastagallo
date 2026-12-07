@@ -2,7 +2,7 @@
   "name": "Pasta Gallo · Finanzas",
   "short_name": "Finanzas PG",
   "description": "Finanzas de Pasta Gallo: ventas, resultados, gastos, caja y cuentas.",
-  "start_url": "/finanzas.html",
+  "start_url": "/g?m=reportes&s=resultados",
   "scope": "/finanzas.html",
   "display": "standalone",
   "orientation": "portrait",

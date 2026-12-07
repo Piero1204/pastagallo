@@ -21,7 +21,10 @@
   /* ---------- carga local-first ---------- */
   function clave(fn, args) { return "pga:" + fn + ":" + JSON.stringify(args || []); }
   function leerCache(k) { try { return JSON.parse(SS.getItem(k) || "null"); } catch (e) { return null; } }
-  function ponerCache(k, v) { try { SS.setItem(k, JSON.stringify(v)); } catch (e) { try { SS.clear(); } catch (x) {} } }
+  function ponerCache(k, v) {
+    try { SS.setItem(k, JSON.stringify(v)); }
+    catch (e) { try { Object.keys(SS).forEach(function (x) { if (x.indexOf("pga:") === 0 && x.indexOf("pga:f:") !== 0) SS.removeItem(x); }); SS.setItem(k, JSON.stringify(v)); } catch (x) {} }   // nunca borra la sesión
+  }
   /* pinta en «caja» lo guardado y luego lo fresco. pintarFn(datos, deCache). Devuelve una promesa. */
   function cargar(C, caja, fn, args, pintarFn, opts) {
     opts = opts || {};
@@ -273,10 +276,8 @@
       var m = num(mo.value);
       if (!(m > 0)) { err.textContent = "Escribe el importe."; mo.focus(); return; }
       if (!co.value.trim()) { err.textContent = "Escribe el concepto."; co.focus(); return; }
-      ok.disabled = true; err.textContent = "";
-      C.llamar("adminGastoGuardar", [{ id: g ? g.id : "", solicitudId: sid, monto: m, concepto: co.value.trim(), categoria: ca.value }]).then(function () {
-        w.cerrar(); C.toast(g ? "Gasto actualizado" : "Gasto registrado"); olvidar("adminCajaDia"); alGuardar();
-      }).catch(function (e) { ok.disabled = false; err.textContent = String(e.message || e); });
+      w.cerrar();
+      C.enviar("adminGastoGuardar", [{ id: g ? g.id : "", solicitudId: sid, monto: m, concepto: co.value.trim(), categoria: ca.value }], { invalidar: ["adminCajaDia", "adminInicio"], alListo: function () { C.toast(g ? "Gasto actualizado" : "Gasto registrado"); alGuardar(); }, alFallar: alGuardar });
     });
     var w = ventana(C, g ? "Editar gasto" : "Nuevo gasto", [campo(C, "Importe (S/)", mo), campo(C, "Concepto", co), campo(C, "Categoría", ca), C.h("p", "nota", "Sale del efectivo de la caja y entra al cierre del día."), err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
   }
@@ -311,9 +312,9 @@
           li.appendChild(boton(C, "Anular", "btn btn--chico btn--mal", function () {
             var mot = entrada(C, "text", "", { maxlength: "120", placeholder: "Motivo" }), ok;
             ok = boton(C, "Anular gasto", "btn btn--p", function () {
-              if (!mot.value.trim()) { mot.focus(); return; } ok.disabled = true;
-              C.llamar("adminGastoAnular", [{ id: x.id, motivo: mot.value.trim() }]).then(function () { w.cerrar(); C.toast("Gasto anulado"); olvidar("adminCajaDia"); pedir(); })
-                .catch(function (e) { ok.disabled = false; C.toast(String(e.message || e)); });
+              if (!mot.value.trim()) { mot.focus(); return; }
+              w.cerrar(); li.classList.add("anul");
+              C.enviar("adminGastoAnular", [{ id: x.id, motivo: mot.value.trim() }], { invalidar: ["adminCajaDia"], alListo: function () { C.toast("Gasto anulado"); pedir(); }, alFallar: pedir });
             });
             var w = ventana(C, "Anular " + C.soles(x.monto) + " · " + (x.concepto || ""), [campo(C, "Motivo", mot)], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
           }));
@@ -385,7 +386,7 @@
     if (b.childNodes.length) c.appendChild(b);
     var det = C.h("div", "cta__d"); det.hidden = true;
     (x.lineas || []).forEach(function (l) { det.appendChild(C.h("div", null, l.cant + " × " + l.nombre)); });
-    if (x.ref) det.appendChild(boton(C, "Abrir en el panel", "btn btn--chico", function () { C.abrirAnterior(x.ref); }, "externo"));
+    if (x.ref) det.appendChild(boton(C, "Ver cuenta", "btn btn--chico", function () { C.abrirAnterior(x.ref); }, "derecha"));
     c.appendChild(det);
     c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-expanded", "false");
     function alternar(ev) { if (ev && ev.target && ev.target.closest && ev.target.closest(".btn")) return; det.hidden = !det.hidden; c.setAttribute("aria-expanded", det.hidden ? "false" : "true"); }
@@ -401,7 +402,7 @@
     var F = estado("comp", { atajo: "7", desde: sumarDias(hoyOp(), -6), hasta: hoyOp(), estados: {}, tipos: {} });
     if (F.atajo === "hoy") F.desde = F.hasta = hoyOp(); else if (F.atajo === "7") { F.desde = sumarDias(hoyOp(), -6); F.hasta = hoyOp(); }
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
-    cab.appendChild(boton(C, "Emitir o corregir", "btn", function () { C.abrirAnterior({ v: "comp" }); }, "externo"));
+    cab.appendChild(boton(C, "Emitir o corregir", "btn", function () { C.abrirAnterior({ v: "comp" }); }, "recibo"));
     var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
     var cuerpo = C.h("div"); zona.appendChild(cuerpo);
     function pintarFiltros() {
@@ -502,7 +503,7 @@
       if (nc.cortesias && nc.cortesias.n) partes.push("Cortesías: " + nc.cortesias.n + (nc.cortesias.monto ? " (" + C.soles(nc.cortesias.monto) + ")" : ""));
       if (nc.interno && nc.interno.n) partes.push("Consumo interno: " + nc.interno.n + (nc.interno.monto ? " (" + C.soles(nc.interno.monto) + ")" : ""));
       if (partes.length) cuerpo.appendChild(C.h("p", "nota", partes.join(" · ") + ". No cuentan como venta."));
-      cuerpo.appendChild(boton(C, "Resultados, gastos y planilla", "btn", function () { C.abrirAnterior({ v: "finanzas" }); }, "externo"));
+      cuerpo.appendChild(boton(C, "Ganancias del mes", "btn", function () { C.ir("reportes", false, "resultados"); }, "tabla"));
     }
     pintarFiltros(); pedir();
   };
@@ -545,7 +546,7 @@
     var F = estado("ops", { atajo: "hoy", desde: hoyOp(), hasta: hoyOp(), canales: {}, terminados: false });
     if (F.atajo === "hoy") F.desde = F.hasta = hoyOp();
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
-    cab.appendChild(boton(C, "Nuevo o editar en el panel", "btn", function () { C.abrirAnterior({ v: "pedidos", a: "todos" }); }, "externo"));
+    cab.appendChild(boton(C, "Nuevo pedido", "btn btn--p", function () { C.ir("paneles", false, "p-local"); }, "mas"));
     var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
     var cuerpo = C.h("div"); zona.appendChild(cuerpo);
     var tok = C.token(), timer = null;
@@ -576,7 +577,7 @@
       }
     }
     pintarFiltros(); pedir();
-    timer = setInterval(function () { if (!C.vigente(tok)) { clearInterval(timer); return; } if (!document.hidden && F.hasta === hoyOp()) pedir(); }, 20000);
+    if (!C.precarga) timer = setInterval(function () { if (!C.vigente(tok)) { clearInterval(timer); return; } if (!document.hidden && F.hasta === hoyOp()) pedir(); }, 20000);
   };
   function tarjPedido(C, p, recargar) {
     var c = C.h("article", "ped" + (p.estado === "cancelado" ? " cta--anul" : ""));
@@ -668,7 +669,7 @@
     var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
     var cuerpo = C.h("div"); zona.appendChild(cuerpo);
     var datos = null;
-    CAT.recargar = function () { pedir(); };
+    if (!C.precarga) CAT.recargar = function () { if (zona.isConnected) pedir(); };
     function pintarFiltros() {
       filtros.textContent = "";
       var f = C.h("div", "filtros__f");
@@ -928,11 +929,11 @@
       if (!(cot.precio > 0)) { err.textContent = "Falta el precio de la promoción."; return; }
       if (vh.value && vh.value < vd.value) { err.textContent = "La fecha final es antes de la inicial."; return; }
       ok.disabled = true; err.textContent = "";
-      C.llamar("adminPromoGuardar", [{ solicitudId: sid, nombre: no.value.trim(), descripcion: de.value.trim(), componentes: componentes, precio: cot.precio,
-        dias: DIAS_SEM.map(function (x) { return x[0]; }).filter(function (k) { return dias[k]; }), desde: hd.value || null, hasta: hh.value || null, vigenciaDesde: vd.value || null, vigenciaHasta: vh.value || null }]).then(function () {
-        w.cerrar(); P.comps = []; P.precio = ""; P.guardar(); olvidar("adminCalendario"); hayPublicar(C);
-        C.toast("Promoción guardada. Publica la carta para que se vea."); C.ir("carta", false, "catalogo");
-      }).catch(function (e) { ok.disabled = false; err.textContent = String(e.message || e); });
+      var cuerpoPromo = [{ solicitudId: sid, nombre: no.value.trim(), descripcion: de.value.trim(), componentes: componentes, precio: cot.precio,
+        dias: DIAS_SEM.map(function (x) { return x[0]; }).filter(function (k) { return dias[k]; }), desde: hd.value || null, hasta: hh.value || null, vigenciaDesde: vd.value || null, vigenciaHasta: vh.value || null }];
+      w.cerrar(); P.comps = []; P.precio = ""; P.guardar(); hayPublicar(C);
+      C.ir("carta", false, "catalogo");
+      C.enviar("adminPromoGuardar", cuerpoPromo, { invalidar: ["adminCalendario", "adminCatalogo"], alListo: function () { C.toast("Promoción guardada. Publica la carta para que se vea."); hayPublicar(C); if (CAT.recargar) CAT.recargar(); } });
     });
     var w = ventana(C, "Guardar promoción · " + C.soles(cot.precio), [campo(C, "Nombre", no), campo(C, "Descripción", de), grupoCampo(C, "Días", dW), f1, f2, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
   }
@@ -970,10 +971,9 @@
           var s = suma(); if (pagando || !elegidos().length) return;
           var body = { personaId: x.id, cobroIds: elegidos(), medio: me.value }, firma = JSON.stringify(body);
           if (!INTENTOS.has(firma)) INTENTOS.set(firma, solicitud());
-          body.solicitudId = INTENTOS.get(firma); pagando = true; pagar.disabled = true;
-          C.llamar("adminPropinasPagar", [body]).then(function (r) {
-            C.toast("Entregado " + C.soles(r && r.total != null ? r.total : s) + " a " + (x.nombre || "")); olvidar("adminPropinasPendientes"); olvidar("adminCajaDia"); pedir();
-          }).catch(function (e) { pagando = false; suma(); C.toast(String(e.message || e)); });
+          body.solicitudId = INTENTOS.get(firma); pagando = true; pagar.disabled = true; t.classList.add("tarj--env");
+          C.enviar("adminPropinasPagar", [body], { invalidar: ["adminPropinasPendientes", "adminCajaDia"], alListo: function () { C.toast("Entregado " + C.soles(s) + " a " + (x.nombre || "")); pedir(); },
+            alFallar: function () { pagando = false; t.classList.remove("tarj--env"); suma(); } });
         });
         var pie = C.h("div", "pago"); pie.appendChild(C.h("span", null, "Total")); pie.appendChild(tot); pie.appendChild(me); pie.appendChild(pagar);
         t.appendChild(pie); suma(); g.appendChild(t);
@@ -1017,10 +1017,9 @@
           var s = suma(); if (pagando || s == null || !elegidos().length) return;
           var body = { repartidorId: x.repartidorId, numeros: elegidos(), medio: me.value }, firma = JSON.stringify(body);
           if (!INTENTOS.has(firma)) INTENTOS.set(firma, solicitud());
-          body.solicitudId = INTENTOS.get(firma); pagando = true; pagar.disabled = true;
-          C.llamar("adminRepartoLiquidar", [body]).then(function (r) {
-            C.toast("Pagado " + C.soles(r && r.total != null ? r.total : s) + " a " + x.nombre); olvidar("adminRepartoPendiente"); olvidar("adminCajaDia"); olvidar("adminRepartidores"); pedir();
-          }).catch(function (e) { pagando = false; suma(); C.toast(String(e.message || e)); });
+          body.solicitudId = INTENTOS.get(firma); pagando = true; pagar.disabled = true; t.classList.add("tarj--env");
+          C.enviar("adminRepartoLiquidar", [body], { invalidar: ["adminRepartoPendiente", "adminCajaDia", "adminRepartidores"], alListo: function () { C.toast("Pagado " + C.soles(s) + " a " + x.nombre); pedir(); },
+            alFallar: function () { pagando = false; t.classList.remove("tarj--env"); suma(); } });
         });
         var pie = C.h("div", "pago"); pie.appendChild(C.h("span", null, "Total")); pie.appendChild(tot); pie.appendChild(me); pie.appendChild(pagar);
         t.appendChild(pie); suma(); g.appendChild(t);
@@ -1036,7 +1035,7 @@
   V.calendario = function (zona, cab, C) {
     var F = estado("cal", { modo: "semana", ref: hoyOp() });
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
-    cab.appendChild(boton(C, "Editar promociones", "btn", function () { C.abrirAnterior({ v: "promos" }); }, "externo"));
+    cab.appendChild(boton(C, "Editar promociones", "btn", function () { C.abrirAnterior({ v: "promos" }); }, "calendario"));
     var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
     var cuerpo = C.h("div"); zona.appendChild(cuerpo);
     function rangoAct() {
@@ -1227,4 +1226,146 @@
     }).catch(function (e) { cu.textContent = ""; cu.appendChild(vacio(C, String(e.message || e))); });
     return w;
   }
+
+  /* =========================================================================================
+     GANANCIAS DEL MES — finanzasPanel {accion:'inicio', mes} (P&L, gastos y planilla, dentro del panel)
+     Reemplaza el panel de Finanzas aparte. Altas de gasto por la cola (idempotentes por cid).
+     ========================================================================================= */
+  function mesSuma(m, n) { var y = +m.slice(0, 4), mm = +m.slice(5, 7) - 1 + n; y += Math.floor(mm / 12); mm = ((mm % 12) + 12) % 12; return y + "-" + ("0" + (mm + 1)).slice(-2); }
+  function mesNombre(m) { return MESES[+m.slice(5, 7) - 1].replace(/^./, function (c) { return c.toUpperCase(); }) + " " + m.slice(0, 4); }
+  function siNo(v) { return v === true || String(v).toUpperCase() === "SI"; }
+  function noPagado(v) { return v === false || String(v).toUpperCase() === "NO"; }
+  function formGastoMes(C, d, g, alGuardar) {
+    var cats = (d.catalogos && d.catalogos.categorias) || { Otros: ["Otros"] }, metodos = (d.catalogos && d.catalogos.metodos) || ["Efectivo"];
+    var lineas = ((d.catalogos && d.catalogos.lineas) || ["general"]).map(function (k) { return [k, (d.catalogos.lineaNombre || {})[k] || k]; });
+    var hoy = d.hoy || hoyOp();
+    var fe = entrada(C, "date", g ? g.fecha : hoy), mo = entrada(C, "number", g ? g.monto : "", { inputmode: "decimal", min: "0", step: "0.10" });
+    var ca = lista(C, Object.keys(cats).map(function (k) { return [k, k]; }), g ? g.categoria : "Operación");
+    var su = C.h("select");
+    function subs() { su.textContent = ""; (cats[ca.value] || []).forEach(function (x) { var o = C.h("option", null, x); o.value = x; if (g && g.subcategoria === x) o.selected = true; su.appendChild(o); }); }
+    ca.addEventListener("change", subs); subs();
+    var me = lista(C, metodos.map(function (x) { return [x, x]; }), g ? g.metodo : "Efectivo");
+    var li = lista(C, lineas, g ? g.linea : "general");
+    var pv = entrada(C, "text", g ? g.proveedor || "" : "", { maxlength: "60" });
+    var pa = interruptor(C, "Ya está pagado", g ? !noPagado(g.pagado) : true);
+    var re = interruptor(C, "Se repite cada mes", g ? siNo(g.recurrente) : false);
+    var err = C.h("p", "err"), cid = solicitud();
+    var ok = boton(C, g ? "Guardar cambios" : "Registrar gasto", "btn btn--p", function () {
+      var m = num(mo.value);
+      if (!(m > 0)) { err.textContent = "Escribe el monto."; mo.focus(); return; }
+      if (!fe.value) { err.textContent = "Elige la fecha."; fe.focus(); return; }
+      var cuerpo = { accion: "gastoGuardar", gasto: { id: g ? g.id : "", cid: g ? "" : cid, fecha: fe.value, categoria: ca.value, subcategoria: su.value, linea: li.value, monto: m, metodo: me.value, pagado: pa.i.checked, recurrente: re.i.checked, proveedor: pv.value.trim() } };
+      if (g) ["tipo", "vence", "comprobante", "notas"].forEach(function (k) { if (g[k] != null) cuerpo.gasto[k] = g[k]; });
+      w.cerrar();
+      C.enviar("finanzasPanel", [cuerpo], { invalidar: ["finanzasPanel", "adminDashboard"], alListo: function () { C.toast(g ? "Gasto actualizado" : "Gasto registrado"); alGuardar(); }, alFallar: alGuardar });
+    });
+    var f1 = C.h("div", "fila2"); f1.appendChild(campo(C, "Monto (S/)", mo)); f1.appendChild(campo(C, "Fecha", fe));
+    var f2 = C.h("div", "fila2"); f2.appendChild(campo(C, "Categoría", ca)); f2.appendChild(campo(C, "Detalle", su));
+    var f3 = C.h("div", "fila2"); f3.appendChild(campo(C, "Cómo se pagó", me)); f3.appendChild(campo(C, "Negocio", li));
+    var w = ventana(C, g ? "Editar gasto" : "Nuevo gasto del mes", [f1, f2, f3, campo(C, "Proveedor", pv), pa.w, re.w, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
+  }
+  V.resultados = function (zona, cab, C) {
+    var F = estado("resultados", { mes: "", vista: "pl" }); if (!F.mes) F.mes = hoyOp().slice(0, 7);
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var datos = null;
+    var nuevo = boton(C, "Nuevo gasto", "btn btn--p", function () { if (datos) formGastoMes(C, datos, null, pedir); }, "mas"); cab.appendChild(nuevo);
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pintarFiltros() {
+      filtros.textContent = "";
+      var sm = C.h("div", "selmes");
+      var a = boton(C, "", "btn btn--ico", function () { F.mes = mesSuma(F.mes, -1); F.guardar(); pintarFiltros(); pedir(); }, "izquierda"); a.setAttribute("aria-label", "Mes anterior");
+      var b = boton(C, "", "btn btn--ico", function () { F.mes = mesSuma(F.mes, 1); F.guardar(); pintarFiltros(); pedir(); }, "derecha"); b.setAttribute("aria-label", "Mes siguiente");
+      b.disabled = F.mes >= hoyOp().slice(0, 7);
+      sm.appendChild(a); sm.appendChild(C.h("b", null, mesNombre(F.mes))); sm.appendChild(b); filtros.appendChild(sm);
+      filtros.appendChild(segmentos(C, [["pl", "Resultado"], ["gastos", "Gastos"], ["planilla", "Planilla"]], F.vista, function (v) { F.vista = v; F.guardar(); pintarFiltros(); if (datos) pintarR(datos); }, "Vista"));
+    }
+    function pedir() { cargar(C, cuerpo, "finanzasPanel", [{ accion: "inicio", mes: F.mes, periodo: "mes" }], function (d) { datos = d; pintarR(d); }, { nota: nota, filas: 8 }); }
+    function pintarR(d) {
+      cuerpo.textContent = "";
+      var pl = d.pl || {}, T = pl.total || {}, prev = (d.plAnterior && d.plAnterior.total) || {};
+      function va(a, b) { return a != null && b ? (a >= b ? "+" : "") + pct((a - b) / Math.abs(b) * 100) + " vs mes anterior" : ""; }
+      var k = C.h("section", "kpis");
+      k.appendChild(kpi(C, "Ventas sin IGV", sol(C, T.ingresos), va(T.ingresos, prev.ingresos)));
+      k.appendChild(kpi(C, "Costo de insumos", sol(C, T.costo), T.costoPct != null ? pct(T.costoPct) + " de las ventas" + (T.costoEstimado ? " · estimado" : "") : ""));
+      k.appendChild(kpi(C, "Planilla y gastos", sol(C, T.gastos), T.planilla != null ? "Planilla " + C.soles(T.planilla) : ""));
+      k.appendChild(kpi(C, "Ganancia", sol(C, T.resultado), T.resultadoPct != null ? pct(T.resultadoPct) + " de las ventas" : "", T.resultado < 0 ? "kpi--mal" : "kpi--ok"));
+      cuerpo.appendChild(k);
+      if (pl.enCurso && pl.proyeccion) {
+        var pr = C.h("div", "aviso-info");
+        pr.appendChild(C.h("span", null, "Si el mes sigue igual, cerraría con una ganancia de "));
+        pr.appendChild(C.h("b", null, C.soles(pl.proyeccion.resultado)));
+        pr.appendChild(C.h("span", null, " sobre " + C.soles(pl.proyeccion.ingresos) + " de ventas. Día " + pl.diasTranscurridos + " de " + pl.diasMes + "."));
+        cuerpo.appendChild(pr);
+      }
+      if (F.vista === "pl") {
+        var g = C.h("div", "rejilla rejilla--2");
+        var t1 = tarj(C, "Estado de resultados");
+        [["Ventas sin IGV", T.ingresos], ["Costo de insumos", -T.costo], ["Margen bruto", T.margen, "kv--fuerte"], ["Planilla", -T.planilla], ["Gastos fijos", -T.fijos], ["Gastos variables", -T.variables],
+         ["Comisiones", -T.comisiones], ["Reparto", -T.reparto], ["Ganancia", T.resultado, "kv--fuerte"]].forEach(function (x) { if (x[1] == null || (x[1] === 0 && !x[2])) return; t1.appendChild(filaKV(C, x[0], C.soles(x[1]), x[2])); });
+        if (pl.igv) t1.appendChild(filaKV(C, "IGV por pagar (estimado)", C.soles(pl.igv.porPagar)));
+        if (pl.equilibrio && pl.equilibrio.ventasConIgv != null) t1.appendChild(filaKV(C, "Ventas para no perder (con IGV)", C.soles(pl.equilibrio.ventasConIgv)));
+        g.appendChild(t1);
+        var t2 = tarj(C, "Por negocio");
+        var ls = (pl.lineas || []).filter(function (l) { return l.ingresos || l.resultado; });
+        if (!ls.length) t2.appendChild(vacio(C, "Sin ventas este mes"));
+        ls.forEach(function (l) { t2.appendChild(filaKV(C, ((d.catalogos && d.catalogos.lineaNombre) || {})[l.linea || l.k] || l.nombre || l.linea || "", C.soles(l.resultado) + (l.resultadoPct != null ? " · " + pct(l.resultadoPct) : ""))); });
+        g.appendChild(t2); cuerpo.appendChild(g);
+        var se = (d.serie12 || []).filter(function (x) { return x.ventas != null; });
+        if (se.length > 1) {
+          var t3 = tarj(C, "Ganancia por mes");
+          t3.appendChild(columnas(C, se.map(function (x) { return [mesNombre(x.mes), Math.max(0, x.resultado || 0)]; }), function (n) { return C.soles(n); }, function (f) { return f[0].slice(0, 3); }));
+          var neg = se.filter(function (x) { return x.resultado < 0; });
+          if (neg.length) t3.appendChild(C.h("p", "nota", "Meses en pérdida: " + neg.map(function (x) { return mesNombre(x.mes) + " (" + C.soles(x.resultado) + ")"; }).join(", ")));
+          cuerpo.appendChild(t3);
+        }
+        (d.alertas || []).slice(0, 4).forEach(function (a) { var al = C.h("div", "alerta" + (a.nivel === "alta" ? " alerta--alta" : "")); al.appendChild(C.ico("alerta")); al.appendChild(C.h("span", null, a.texto || a.mensaje || String(a))); cuerpo.appendChild(al); });
+      } else if (F.vista === "gastos") {
+        var G = d.gastos || {}, tt = G.totales || {};
+        var g2 = C.h("div", "rejilla rejilla--2");
+        var tc = tarj(C, "Por categoría", C.soles(tt.total));
+        if ((G.porCategoria || []).length) tc.appendChild(barras(C, G.porCategoria.map(function (x) { return [x.k, x.monto]; }), function (n) { return C.soles(n); }));
+        else tc.appendChild(vacio(C, "Sin gastos este mes"));
+        if (tt.porPagar > 0) tc.appendChild(filaKV(C, "Por pagar", C.soles(tt.porPagar), "kv--aviso"));
+        g2.appendChild(tc);
+        var tr = tarj(C, "Se repiten cada mes", String((G.recurrentes || []).length));
+        if (!(G.recurrentes || []).length) tr.appendChild(vacio(C, "Ninguno"));
+        (G.recurrentes || []).forEach(function (x) { tr.appendChild(filaKV(C, (x.subcategoria || x.categoria) + " · día " + x.dia, C.soles(x.monto))); });
+        g2.appendChild(tr); cuerpo.appendChild(g2);
+        var tl = tarj(C, "Gastos del mes", String((G.lista || []).length));
+        var ul = C.h("ul", "lista lista--acc");
+        (G.lista || []).forEach(function (x) {
+          var li = C.h("li");
+          li.appendChild(C.h("span", "h", ddmm(x.fecha)));
+          var t = C.h("span", "t"); t.appendChild(C.h("b", null, x.subcategoria || x.categoria)); t.appendChild(C.h("small", null, x.categoria + (x.proveedor ? " · " + x.proveedor : "") + " · " + (x.metodo || "") + (noPagado(x.pagado) ? " · por pagar" : ""))); li.appendChild(t);
+          li.appendChild(C.h("span", "m", C.soles(x.monto)));
+          li.appendChild(boton(C, "Editar", "btn btn--chico", function () { formGastoMes(C, d, x, pedir); }));
+          if (noPagado(x.pagado)) li.appendChild(boton(C, "Pagado", "btn btn--chico", function () {
+            li.classList.add("anul"); C.enviar("finanzasPanel", [{ accion: "gastoPagado", id: x.id, pagado: true }], { invalidar: ["finanzasPanel"], alListo: pedir, alFallar: pedir });
+          }));
+          li.appendChild(boton(C, "Quitar", "btn btn--chico btn--mal", function () {
+            var w = ventana(C, "Quitar " + C.soles(x.monto) + " · " + (x.subcategoria || x.categoria), [C.h("p", null, siNo(x.recurrente) ? "También deja de repetirse cada mes." : "Se quita de los gastos del mes.")],
+              [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), boton(C, "Quitar gasto", "btn btn--p", function () { w.cerrar(); li.remove(); C.enviar("finanzasPanel", [{ accion: "gastoEliminar", id: x.id }], { invalidar: ["finanzasPanel"], alListo: pedir, alFallar: pedir }); })]);
+          }));
+          ul.appendChild(li);
+        });
+        if (!(G.lista || []).length) tl.appendChild(vacio(C, "Sin gastos este mes"));
+        tl.appendChild(ul); cuerpo.appendChild(tl);
+      } else {
+        var P = d.personal || {};
+        var tp = tarj(C, "Planilla del mes", C.soles(P.total));
+        var up = C.h("ul", "lista");
+        (P.personas || []).forEach(function (x) {
+          var li = C.h("li"); var t = C.h("span", "t"); t.appendChild(C.h("b", null, x.persona || x.nombre || "")); t.appendChild(C.h("small", null, [x.cargo, x.modalidad, x.fuente === "turnos" ? "por turnos" : ""].filter(Boolean).join(" · "))); li.appendChild(t);
+          li.appendChild(C.h("span", "m", C.soles(x.total))); up.appendChild(li);
+        });
+        if (!(P.personas || []).length) tp.appendChild(vacio(C, "Sin personas en planilla"));
+        tp.appendChild(up);
+        tp.appendChild(boton(C, "Editar personal y sueldos", "btn btn--chico", function () { C.ir("equipo", false, "personal"); }, "equipo"));
+        cuerpo.appendChild(tp);
+      }
+    }
+    pintarFiltros(); pedir();
+  };
+
 })();

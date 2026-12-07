@@ -54,6 +54,51 @@
     });
     return n;
   };
+  /* Voz por área y día operativo (Lima, corte a las 10:00): [martes a jueves, viernes a domingo]. El lunes se usa la columna de semana. */
+  L.VOZ = { bebidas: ["Señora Edit", "Señorita Mirna"], pastas: ["Señora Edit", "Jenny"], pizzas: ["Santa Casilda", "Santa Casilda"] };
+  L.finDeSemana = function (ms) { var d = new Date(ms - 15 * 3600000).getUTCDay(); return d === 5 || d === 6 || d === 0; };
+  L.destinatario = function (area, ms, voz) { var v = (voz || L.VOZ)[area]; return v ? (typeof v === "string" ? v : v[L.finDeSemana(ms) ? 1 : 0]) : ""; };
+  /** Áreas de pedidos con platos pendientes que aún no se anunciaron. vistos = { "pedido|area": ts }. */
+  L.nuevosVoz = function (pedidos, vistos, verArea) {
+    var n = [];
+    (pedidos || []).forEach(function (p) {
+      Object.keys(p.areas || {}).forEach(function (a) {
+        var k = p.n + "|" + a;
+        if (vistos[k] || (verArea && !verArea(a)) || L.areaLista(p.areas[a]) || !L.platos(p.areas[a]).length) return;
+        n.push({ p: p, area: a, key: k });
+      });
+    });
+    return n;
+  };
+  var NUMV = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
+  /** Plural sencillo para la voz: «limonada helada» → «limonadas heladas»; respeta nombres italianos (penne, ravioli) y lo que va tras «de/con/al». */
+  L.plural = function (nom) {
+    if (/cola$/.test(nom)) return nom;   // marcas: coca cola, inka cola
+    var corte = false;
+    return nom.split(" ").map(function (w, i) {
+      if (corte || /^(de|del|con|al|a|en|y|sin|la|el)$/.test(w)) { corte = true; return w; }
+      if (i > 0 && !/(ada|ado|ida|ido)$/.test(w)) return w;
+      if (/[sx]$|[ie]$|\d$/.test(w)) return w;
+      return /z$/.test(w) ? w.slice(0, -1) + "ces" : /[aoáéóè]$/.test(w) ? w + "s" : w + "es";
+    }).join(" ");
+  };
+  /** «Señorita Mirna, tiene pedido. Mesa 3. Una limonada helada, dos chichas.» (agrupa platos iguales). */
+  L.frase = function (nombre, p, areas) {
+    var cuenta = {}, orden = [];
+    areas.forEach(function (a) {
+      L.platos(p.areas[a]).forEach(function (it) {
+        if (it.ok) return;
+        var nom = String(it.n || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (!nom) return;
+        if (!(nom in cuenta)) { cuenta[nom] = 0; orden.push(nom); }
+        cuenta[nom] += Number(it.c) || 1;
+      });
+    });
+    if (!orden.length) return "";
+    var et = L.etiqueta(p).toLowerCase().replace("#", "número ");
+    var hp = /^(\d{1,2}):(\d{2})/.exec(String(p.prog || "")), ph = hp ? " Para las " + Number(hp[1]) + ":" + hp[2] + "." : "";
+    return (nombre ? nombre + ", tiene pedido. " : "Pedido nuevo. ") + et + "." + ph + " " + orden.map(function (nom) { var c = cuenta[nom]; return (NUMV[c] || String(c)) + " " + (c > 1 ? L.plural(nom) : nom); }).join(", ") + ".";
+  };
   /** Aplica encima de los datos del servidor las marcas de platos que aún no se confirmaron. pend = { "pedido|i": {valor} } */
   L.conPendientes = function (pedidos, pend) {
     (pedidos || []).forEach(function (p) {
@@ -121,11 +166,14 @@
     var h = ctx.h || function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
     var app = ctx.contenedor, toast = ctx.toast || function () {};
     function btn(txt, cls, fn) { var b = h("button", cls, txt); b.type = "button"; if (fn) b.addEventListener("click", fn); return b; }
-    function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
-    function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function leer(k, d) { if (ctx.almacen) return ctx.almacen.leer(k, d); try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+    function guardar(k, v) { if (ctx.almacen) return ctx.almacen.guardar(k, v); try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
     var K = { tema: "pg-coc-tema", mute: "pg-coc-mute", vistos: "pg-coc-vistos", pend: "pg-coc-pend2", dato: "pg-coc-dato", tab: "pg-coc-tab", voz: "pg-coc-voz" };
+    var KVOZ = "pg-coc-voz-vistos";   // siempre en localStorage (también embebido en el admin): un anuncio por pedido y área en este equipo
+    function vozVistos() { try { return JSON.parse(localStorage.getItem(KVOZ) || "{}") || {}; } catch (e) { return {}; } }
+    function vozGuardar(v) { try { localStorage.setItem(KVOZ, JSON.stringify(v)); } catch (e) {} }
     var S = { d: leer(K.dato, null), tab: leer(K.tab, "todas"), oscuro: leer(K.tema, "oscuro") === "oscuro", mute: leer(K.mute, false) === true, voz: leer(K.voz, true) !== false,
-      vistos: leer(K.vistos, {}), pend: leer(K.pend, {}), offline: false, ultimo: 0, skew: 0, primera: true, nuevos: {}, wake: null, audioOk: true, enVuelo: false, esperaMs: 6000 };
+      vistos: leer(K.vistos, {}), pend: leer(K.pend, {}), offline: false, ultimo: 0, skew: 0, primera: true, primeraVoz: true, nuevos: {}, wake: null, audioOk: true, enVuelo: false, esperaMs: 6000 };
     var salido = false, tPoll = null, tTick = null, tFlush = null, ac = null;
 
     if (!document.getElementById("pg-coc-css")) { var st = document.createElement("style"); st.id = "pg-coc-css"; st.textContent = CSS; document.head.appendChild(st); }
@@ -207,28 +255,48 @@
       Object.keys(S.vistos).forEach(function (k) { if (n0 - S.vistos[k] > 86400000) delete S.vistos[k]; });
       guardar(K.vistos, S.vistos);
       S.primera = false;
-      if (suena && nuevos.length) { sonar(false); hablar(nuevos.filter(function (n) { return S.nuevos[n] === n0; })); }
+      if (suena && nuevos.length) sonar(false);
+      anunciar(n0);
     }
-    /* ---------- voz (Fase 2): lee en voz alta cada pedido nuevo: «Mesa 3: una Peruanita familiar, dos pan al ajo» ---------- */
-    var NUM = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
+    /** Voz: cada área nueva de un pedido se anuncia una sola vez, a la persona que la prepara ese día. */
+    function anunciar(n0) {
+      // Web Locks: dos pestañas del mismo equipo no anuncian el mismo pedido
+      if (root.navigator && navigator.locks && navigator.locks.request) {
+        navigator.locks.request(KVOZ, function () { anunciarYa(n0); }).catch(function () { anunciarYa(n0); });
+      } else anunciarYa(n0);
+    }
+    function anunciarYa(n0) {
+      var vv = vozVistos();   // se relee aquí: otra pestaña de este equipo pudo anunciarlo ya
+      var verArea = function (a) { return S.tab === "todas" || S.tab === a; };
+      var nuevos = L.nuevosVoz(S.d.pedidos, vv, verArea), grupos = {}, orden = [];
+      nuevos.forEach(function (x) {
+        vv[x.key] = n0;
+        var reciente = n0 - (x.p.progMs || x.p.ts || n0) < 3 * 60000;   // programados: cuenta desde su hora
+        if (S.primeraVoz && !reciente) return;   // al abrir el panel no se leen pedidos viejos
+        var nombre = L.destinatario(x.area, n0, S.d.voz), g = x.p.n + "|" + nombre;
+        if (!grupos[g]) { grupos[g] = { p: x.p, nombre: nombre, areas: [] }; orden.push(g); }
+        grupos[g].areas.push(x.area);
+      });
+      var vivos = {}; (S.d.pedidos || []).forEach(function (p) { vivos[p.n] = 1; });
+      Object.keys(vv).forEach(function (k) { if (!vivos[k.split("|")[0]] && n0 - vv[k] > 86400000) delete vv[k]; });
+      vozGuardar(vv);
+      S.primeraVoz = false;
+      hablar(orden.map(function (g) { return L.frase(grupos[g].nombre, grupos[g].p, grupos[g].areas); }).filter(Boolean));
+    }
+    /* ---------- voz: «Jenny, tiene pedido. Mesa 3. Una lasagna, dos fettuccine.» ---------- */
     function hablarPrueba() { if (root.speechSynthesis && root.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance("Voz de cocina activada"); u.lang = "es-PE"; speechSynthesis.speak(u); } }
     function hablar(ns) {
       if (S.mute || !S.voz || !ns.length || !root.speechSynthesis || !root.SpeechSynthesisUtterance) return;
-      ns.forEach(function (n) {
-        var p = S.d.pedidos.filter(function (x) { return x.n === n; })[0]; if (!p) return;
-        var pl = [];
-        Object.keys(p.areas || {}).forEach(function (a) {
-          if (S.tab !== "todas" && S.tab !== a) return;
-          L.platos(p.areas[a]).forEach(function (it) { if (!it.ok) pl.push((NUM[it.c] || String(it.c)) + " " + String(it.n).replace(/\(.*?\)/g, "")); });
-        });
-        if (!pl.length) return;
-        var et = L.etiqueta(p).toLowerCase().replace("#", "número ");
-        var hp = /^(\d{1,2}):(\d{2})/.exec(String(p.prog || "")), ph = hp ? " Para las " + Number(hp[1]) + ":" + hp[2] + "." : "";
-        var u = new SpeechSynthesisUtterance("Pedido nuevo. " + et + "." + ph + " " + pl.join(", ") + ".");
+      ns.forEach(function (texto) {
+        var u = new SpeechSynthesisUtterance(texto);
         u.lang = "es-PE"; u.rate = 0.95;
         var vs = speechSynthesis.getVoices().filter(function (v) { return /^es/i.test(v.lang); });
         if (vs.length) u.voice = vs.filter(function (v) { return /PE|419|MX|US/.test(v.lang); })[0] || vs[0];
-        setTimeout(function () { speechSynthesis.speak(u); }, 900);   // después del timbre
+        setTimeout(function () {   // después del timbre; si en ese momento se apagó la voz o el panel está oculto, no habla
+          var marco = root.frameElement;
+          if (!vivo() || S.mute || !S.voz || (marco && marco.closest && marco.closest("[hidden]"))) return;
+          speechSynthesis.speak(u);
+        }, 900);
       });
     }
     function sondear() {
