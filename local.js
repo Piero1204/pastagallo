@@ -21,7 +21,8 @@
     ["cobros", "Cobros", "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4"],
     ["tienda", "Tienda", "M4 9l1-5h14l1 5M4 9h16v11H4zM9 20v-6h6v6"],
     ["clientes", "Clientes", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-5-6"],
-    ["cierre", "Cierre", "M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9zM8 13h4M8 17h7"]
+    ["cierre", "Cierre", "M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9zM8 13h4M8 17h7"],
+    ["gastos", "Gastos", "M3 6h18v13H3zM3 10h18M7 15h4"]
   ];
   var NOMBRE_TAB = {}; TABS.forEach(function (t) { NOMBRE_TAB[t[0]] = t[1]; });
   var K = { abiertos: "pg-local-abiertos", respaldo: "pg-local-respaldo", vistos: "pg-local-vistos", tiendaSub: "pg-local-tiendasub" };
@@ -31,6 +32,7 @@
   var AB = {};   // secciones desplegables abiertas (se recuerdan)
   var TV = { lista: null, ts: 0, pidiendo: false };   // ventas de tienda de hoy (bloque «Tienda» de «Todos»)
   var CU = { dia: "", datos: null, ts: 0, pidiendo: false, err: "" };   // pestaña «Cuentas»
+  var GA = { d: null, ts: 0, pidiendo: false, err: "" };   // pestaña «Gastos» (gastos de caja del día)
 
   function svg(d, cls) {
     var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
@@ -119,6 +121,7 @@
     S.pest = t; MZ.guardar(MZ.K.pest, t); S.vista = "mesas"; S.mesa = null;
     if (t === "cobros") { pedirCobros(!CB.d || Date.now() - CB.ts > 10000); pedirComp(); pedirCuentas(!CU.datos || Date.now() - CU.ts > 10000); }
     if (t === "todos") pedirTVentas(false);
+    if (t === "gastos") pedirGastos(true);
     MZ.pintar(); window.scrollTo(0, 0);
   }
   function cuentaTab(t) {
@@ -186,6 +189,7 @@
     else if (tab === "cobros") vistaCobros(w);
     else if (tab === "tienda") vistaTienda(w);
     else if (tab === "cierre") vistaCierre(w);
+    else if (tab === "gastos") vistaGastos(w);
     else vistaClientes(w);
     main.appendChild(w);
   }
@@ -197,6 +201,7 @@
     if (tab === "cobros") return "Todo lo cobrado (salón, recojo, delivery y tienda) con su boleta o factura";
     if (tab === "tienda") return "Venta de mostrador y compras · sin totales de caja";
     if (tab === "cierre") return "Resumen del día, cuadre de caja y qué queda en tienda";
+    if (tab === "gastos") return "";
     return "Busca por nombre o celular";
   }
   function accionesCab(tab, cab) {
@@ -224,6 +229,7 @@
     if (tab === "cobros") return base.concat([CB.ts, CB.dia, CB.err, CU.ts, COMP ? COMP.ts : 0, EMI.ts, LOTE.ts, Object.keys(CB.emitiendo).join(",")]).join("|");
     if (tab === "tienda") return base.concat([S.tiendaSub || "", INS ? INS.ts : 0]).join("|");
     if (tab === "cierre") return base.concat([CI.ts, CI.pidiendo]).join("|");
+    if (tab === "gastos") return base.concat([GA.ts, GA.err, GA.pidiendo]).join("|");
     return base.concat([CLI.ts, CLI.tsTodos || 0, CLI.cargandoTodos]).join("|");
   }
   function firmaAgotados() { return Object.keys(MZ.PROD).filter(function (k) { return MZ.PROD[k].agotado; }).join(","); }
@@ -413,6 +419,7 @@
     if ((e.estado === "Listo" && e.canal !== "delivery") || e.estado === "En camino") a.appendChild(btn("✓ Entregado", "lc-a ok", function () { entregado(e); }));
     if (!e.pagado && e.pe !== "Por verificar") a.appendChild(btn("💳 Cobrar", "lc-a azul", function () { MZ.cobrarExt(e); }));
     if (e.canal === "delivery" && T && T.reparto && (T.reparto.repartidores || []).length && ["Entregado", "En camino"].indexOf(e.estado) === -1) a.appendChild(btn("Asignar", "lc-a", function () { asignar(e); }));
+    if (e.canal === "delivery" && ["Entregado", "En camino"].indexOf(e.estado) === -1 && T && T.reparto && (T.reparto.directorio || []).some(function (r) { return r.whatsapp; })) a.appendChild(btn("Repartidor", "lc-a", function () { waRepartidor(e); }, "Enviar el pedido al repartidor por WhatsApp"));
     var wa = MZ.botonWa && MZ.botonWa(e.tel, e.nombre, e.n, "lc-a wa"); if (wa) a.appendChild(wa);   // 💬 WhatsApp al cliente
     a.appendChild(btn("Pago", "lc-a", function () { cambiarPagoPedido({ numero: e.id, nro: e.n, canal: e.canal, nombre: e.nombre, pago: e.pago, total: e.aCobrar }); }, "Cambiar el método de pago"));
     a.appendChild(btn("✎", "lc-a ic", function () { editarPedidoLocal(e.id, "#" + e.n + " " + e.nombre); }, "Editar pedido"));
@@ -458,6 +465,26 @@
       if (!r || r.ok === false) { MZ.toast((r && r.error) || "No se pudo reimprimir.", "mal"); return; }
       MZ.toast(r.viva ? "🖨 Reimprimiendo #" + id + "…" : "🖨 En cola: sale cuando la impresora del local esté conectada", "ok"); pedirTablero(true);
     }).catch(function () { MZ.toast("Sin conexión.", "mal"); });
+  }
+  /* WhatsApp al repartidor (Piero 6-dic): el servidor arma el mensaje (pedido, cliente, dirección, Maps, productos, pago e importe) */
+  function waRepartidor(e) {
+    var dir = ((T && T.reparto && T.reparto.directorio) || []).filter(function (r) { return r.whatsapp; }).sort(function (a, b) { return (b.preferido ? 1 : 0) - (a.preferido ? 1 : 0); });
+    var c = h("div", "lc-reps");
+    dir.forEach(function (r) {
+      var b = btn("", "lc-rep linea", function () {
+        var v = null; try { v = window.open("", "_blank"); } catch (er) { v = null; }   // se abre ya (evita el bloqueo de ventanas) y se llena al responder el servidor
+        c.querySelectorAll("button").forEach(function (y) { y.disabled = true; });
+        accion({ mz: "l_reparto_wa", numero: e.id, repartidorId: r.id }).then(function (x) {
+          var url = "https://wa.me/" + String(x.telefono || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(x.texto || "");
+          pedirTablero(true);
+          if (v && !v.closed) { v.location.href = url; MZ.cerrarModal(); return; }
+          c.textContent = ""; var a = h("a", "btn prim", "Abrir WhatsApp"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.addEventListener("click", function () { MZ.cerrarModal(); }); c.appendChild(a);
+        }).catch(function (er) { if (v) v.close(); MZ.toast(errTxt(er), "mal"); c.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); });
+      });
+      b.appendChild(h("i", "lc-dot")); b.appendChild(h("b", null, r.nombre)); b.appendChild(h("small", null, r.preferido ? "Preferido" : (r.whatsapp || "")));
+      c.appendChild(b);
+    });
+    MZ.abrirModal("Enviar a repartidor · #" + e.n + " " + e.nombre, [c], [btn("Cerrar", "btn", MZ.cerrarModal)]);
   }
   function asignar(e) {
     var reps = (T && T.reparto && T.reparto.repartidores) || [], c = h("div", "lc-reps");
@@ -2154,9 +2181,22 @@
     kpi(d.fecha && d.hoy && d.fecha !== d.hoy ? "Vendido el " + d.fecha.slice(8, 10) + "/" + d.fecha.slice(5, 7) : "Vendido hoy", soles(v.total || 0), (d.pedidos || 0) + " pedidos" + (d.ticketPromedio ? " · ticket " + soles(d.ticketPromedio) : ""), "grande");
     kpi("Efectivo en caja", soles(ef.esperado || 0), "lo que debe haber", "oro");
     if (d.propinas) kpi("Propinas", soles(d.propinas));
+    if (d.gastosCaja && d.gastosCaja.total) kpi("Gastos de caja", soles(d.gastosCaja.total), "ya descontados del efectivo");
     if (d.descuentos) kpi("Descuentos", soles(d.descuentos));
     if (d.anulaciones) kpi("Anulado", soles(d.anulaciones), null, "mal");
     g.appendChild(top);
+    var pd = d.propinasDetalle;
+    if (pd && ((pd.porPersona || []).length || pd.sinAsignar)) {
+      var cp = h("section", "lc-card lc-ci__c"); cp.appendChild(h("h3", null, "Propinas por entregar"));
+      (pd.porPersona || []).forEach(function (x) {
+        var f = h("div", "lc-gfila"); var t = h("div", "lc-gfila__t"); t.appendChild(h("b", null, x.nombre || "Sin nombre"));
+        t.appendChild(h("small", null, x.entregadoEfectivo ? "En efectivo ya recibió " + soles(x.entregadoEfectivo) : "Sin propinas en efectivo")); f.appendChild(t);
+        f.appendChild(h("b", "lc-gfila__m", x.pendiente ? soles(x.pendiente) : "—")); cp.appendChild(f);
+      });
+      if (pd.sinAsignar) { var fs = h("div", "lc-gfila"); var ts = h("div", "lc-gfila__t"); ts.appendChild(h("b", null, "Sin persona asignada")); fs.appendChild(ts); fs.appendChild(h("b", "lc-gfila__m", soles(pd.sinAsignar))); cp.appendChild(fs); }
+      cp.appendChild(h("small", "lc-vacio", "Las propinas electrónicas (Yape, Plin, tarjeta) se entregan en efectivo a cada persona."));
+      g.appendChild(cp);
+    }
     var avisos = [];
     if (d.mesasAbiertas) avisos.push("🍽 Quedan " + d.mesasAbiertas + (d.mesasAbiertas === 1 ? " mesa abierta" : " mesas abiertas"));
     if (d.pendientesCobro) avisos.push("💲 " + d.pendientesCobro + " pedido(s) sin cobrar");
@@ -2287,6 +2327,75 @@
       : function (a, b) { return fechaNum(b.ultimo) - fechaNum(a.ultimo); });
     return l;
   }
+  /* =========================== GASTOS (Piero 6-dic) ===========================
+     Gastos pagados con el efectivo de la caja: descuentan del efectivo esperado y entran al cierre. */
+  function pedirGastos(forzar) {
+    if (GA.pidiendo || (!forzar && GA.d && Date.now() - GA.ts < 30000)) return;
+    GA.pidiendo = true;
+    accion({ mz: "l_gastos" }).then(function (r) { GA.d = r; GA.err = ""; GA.ts = Date.now(); })
+      .catch(function (e) { GA.err = errTxt(e); })
+      .then(function () { GA.pidiendo = false; if (S.pest === "gastos") MZ.pintar(); });
+  }
+  function formGasto(g) {
+    var d = GA.d || {}, cats = d.categorias || {}, f = h("div", "lc-gform");
+    function fila(t, el) { var l = h("label", "lc-gform__f"); l.appendChild(h("span", null, t)); l.appendChild(el); f.appendChild(l); return el; }
+    var mo = fila("Importe (S/)", h("input", "campo")); mo.type = "number"; mo.inputMode = "decimal"; mo.min = "0"; mo.step = "0.10"; mo.value = g ? g.monto : "";
+    var co = fila("Concepto", h("input", "campo")); co.maxLength = 120; co.value = g ? g.concepto : ""; co.placeholder = "Ej. hielo, gas, movilidad";
+    var ca = fila("Categoría", h("select", "campo"));
+    Object.keys(cats).forEach(function (k) { var o = h("option", null, cats[k]); o.value = k; if (g ? g.categoria === k : k === "gasto_menor") o.selected = true; ca.appendChild(o); });
+    var err = h("p", "lc-nota rojo"); f.appendChild(err);
+    var sol = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    var ok = btn(g ? "Guardar cambios" : "Registrar gasto", "btn prim", function () {
+      var m = Number(String(mo.value).replace(",", "."));
+      if (!(m > 0)) { err.textContent = "Escribe el importe."; mo.focus(); return; }
+      if (!co.value.trim()) { err.textContent = "Escribe el concepto."; co.focus(); return; }
+      ok.disabled = true; err.textContent = "";
+      accion({ mz: "l_gasto_guardar", id: g ? g.id : "", solicitudId: sol, monto: m, concepto: co.value.trim(), categoria: ca.value }).then(function () {
+        MZ.cerrarModal(); MZ.toast(g ? "Gasto actualizado" : "Gasto registrado", "ok"); pedirGastos(true); if (CI) { CI.d = null; }
+      }).catch(function (e) { ok.disabled = false; err.textContent = errTxt(e); });
+    });
+    MZ.abrirModal(g ? "Editar gasto" : "Nuevo gasto", [f], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
+    setTimeout(function () { mo.focus(); }, 50);
+  }
+  function anularGasto(g) {
+    var mot = h("input", "campo"); mot.placeholder = "Motivo"; mot.maxLength = 120;
+    var ok = btn("Anular gasto", "btn prim", function () {
+      if (!mot.value.trim()) { mot.focus(); return; }
+      ok.disabled = true;
+      accion({ mz: "l_gasto_anular", id: g.id, motivo: mot.value.trim() }).then(function () { MZ.cerrarModal(); MZ.toast("Gasto anulado", "ok"); pedirGastos(true); if (CI) CI.d = null; })
+        .catch(function (e) { ok.disabled = false; MZ.toast(errTxt(e), "mal"); });
+    });
+    MZ.abrirModal("Anular " + soles(g.monto) + " · " + g.concepto, [mot], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
+  }
+  function vistaGastos(w) {
+    pedirGastos(false);
+    var d = GA.d;
+    var top = h("div", "lc-gtop");
+    top.appendChild(btn("Nuevo gasto", "btn prim", function () { if (!GA.d) { MZ.toast("Cargando…", "ok"); return; } formGasto(null); }));
+    w.appendChild(top);
+    if (!d) { w.appendChild(h("p", "lc-vacio", GA.err || "Cargando…")); if (GA.err) w.appendChild(btn("Reintentar", "btn", function () { pedirGastos(true); })); return; }
+    var k = h("div", "lc-ci__top");
+    function kp(t, v, s) { var x = h("div", "lc-ci__k"); x.appendChild(h("span", null, t)); x.appendChild(h("b", null, v)); if (s) x.appendChild(h("small", null, s)); k.appendChild(x); }
+    var vig = (d.items || []).filter(function (g) { return !g.anulado; });
+    kp("Gastos de hoy", soles(d.total != null ? d.total : vig.reduce(function (a, g) { return a + g.monto; }, 0)), vig.length + (vig.length === 1 ? " gasto" : " gastos"));
+    if (d.saldo != null) kp("Efectivo en caja", soles(d.saldo), "después de los gastos");
+    w.appendChild(k);
+    var c = h("section", "lc-card");
+    if (!(d.items || []).length) c.appendChild(h("p", "lc-vacio", "Sin gastos registrados hoy."));
+    (d.items || []).forEach(function (g) {
+      var f = h("div", "lc-gfila" + (g.anulado ? " anulado" : ""));
+      f.appendChild(h("span", "lc-gfila__h", g.hora || ""));
+      var t = h("div", "lc-gfila__t"); t.appendChild(h("b", null, g.concepto || "Gasto")); t.appendChild(h("small", null, (g.etiquetaCategoria || g.categoria || "") + (g.quien ? " · " + g.quien : "") + (g.anulado ? " · anulado" : ""))); f.appendChild(t);
+      f.appendChild(h("b", "lc-gfila__m", soles(g.monto)));
+      if (!g.anulado && g.editable !== false) {
+        f.appendChild(btn("Editar", "lc-a", function () { formGasto(g); }));
+        f.appendChild(btn("Anular", "lc-a mal", function () { anularGasto(g); }));
+      }
+      c.appendChild(f);
+    });
+    w.appendChild(c);
+  }
+
   function vistaClientes(w) {
     var g = h("div", "lc-cli");
     var izq = h("section", "lc-card lc-cli__izq");
@@ -2423,7 +2532,7 @@
       return;
     }
     if (e.key === "n" || e.key === "N") { e.preventDefault(); menuNuevo(); return; }
-    if (/^[1-7]$/.test(e.key) && S.vista !== "carta" && TABS[+e.key - 1]) { e.preventDefault(); irTab(TABS[+e.key - 1][0]); }
+    if (/^[1-8]$/.test(e.key) && S.vista !== "carta" && TABS[+e.key - 1]) { e.preventDefault(); irTab(TABS[+e.key - 1][0]); }
   });
 
   window.PG_LOCAL = {

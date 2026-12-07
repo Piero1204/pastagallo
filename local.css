@@ -464,3 +464,15 @@ details.lc-cu--elim{margin-top:12px;padding:10px 14px}details.lc-cu--elim summar
 .lc-cb__acc .lc-a,.lc-cb__cpe{min-height:44px}.lc-cb__acc .lc-a.ic{min-width:44px}
 .lc-f3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .lc-cb__imp{font-size:13px;font-weight:700;white-space:nowrap}
+/* Gastos (6-dic) */
+.lc-gtop{display:flex;gap:8px;margin-bottom:12px}
+.lc-gform{display:flex;flex-direction:column;gap:10px;min-width:min(420px,80vw)}
+.lc-gform__f span{display:block;font-size:13px;color:var(--gris);margin-bottom:4px}
+.lc-gform__f .campo{width:100%}
+.lc-gfila{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--linea)}
+.lc-gfila:first-child{border-top:0}
+.lc-gfila__h{font-weight:800;font-variant-numeric:tabular-nums;min-width:46px;color:var(--gris)}
+.lc-gfila__t{flex:1;min-width:0;display:flex;flex-direction:column}
+.lc-gfila__t small{color:var(--gris)}
+.lc-gfila__m{font-variant-numeric:tabular-nums}
+.lc-gfila.anulado{opacity:.5}.lc-gfila.anulado b{text-decoration:line-through}
