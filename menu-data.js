@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-05T20:07:34-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-06T20:58:42-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -3149,7 +3149,7 @@ window.CARTA = {
   },
   {
    "id": "caffe",
-   "titulo": "Bevande",
+   "titulo": "Bebidas",
    "subtitulo": "Refrescos, gaseosas y agua",
    "intro": "",
    "pie": "",
@@ -4034,5 +4034,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-05T20:07:34-05:00"
+ "publicado": "2026-12-06T20:58:42-05:00"
 };
