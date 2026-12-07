@@ -150,7 +150,7 @@
     ".ck-acc{display:flex;gap:8px}",
     ".ck-go{flex:1;min-height:56px;border-radius:12px;font-size:19px;font-weight:800;color:#fff;background:var(--azul)}",
     ".ck-go.listo{background:var(--verde)}",
-    ".ck-mini{min-height:56px;min-width:56px;border-radius:12px;background:rgba(127,100,60,.15);color:var(--tx);font-size:18px;font-weight:700}",
+    ".ck-mini{min-height:56px;min-width:56px;padding:0 14px;border-radius:12px;background:rgba(127,100,60,.15);color:var(--tx);font-size:15px;font-weight:700}",
     ".ck-pend{font-size:12px;color:var(--ambar);font-weight:700}",
     ".ck-cols{grid-template-columns:repeat(2,minmax(0,1fr))}",
     ".ck-pl{display:grid;grid-template-columns:34px 1fr;gap:2px 10px;align-items:center;text-align:left;width:100%;padding:8px 10px;border-radius:10px;border:2px solid var(--ln);background:transparent;color:var(--tx);cursor:pointer}",
@@ -182,7 +182,7 @@
     var estadoEl = h("span", "ck-est", "Conectando…");
     var avisoSonido = h("div", "ck-aviso oculto");
     avisoSonido.appendChild(h("span", "", "Toca para activar el sonido de pedidos nuevos"));
-    avisoSonido.appendChild(btn("🔔 Activar", "", function () { desbloquearAudio(); sonar(true); }));
+    avisoSonido.appendChild(btn("Activar", "", function () { desbloquearAudio(); sonar(true); }));
     raiz.insertBefore(avisoSonido, cols);
 
     function ahora() { return Date.now() + S.skew; }
@@ -381,14 +381,14 @@
       top.appendChild(h("span", "ck-esp"));
       top.appendChild(estadoEl);
       top.appendChild(btn("Historial", "ck-ic", historial));
-      top.appendChild(btn(S.voz ? "🗣" : "🤐", "ck-ic", function () { S.voz = !S.voz; guardar(K.voz, S.voz); toast(S.voz ? "🗣 Voz activada: se leen los pedidos nuevos" : "Voz apagada", "ok"); if (S.voz) hablarPrueba(); pintarTop(); }));
-      top.appendChild(btn(S.mute ? "🔕" : "🔔", "ck-ic", function () {
+      top.appendChild(btn(S.voz ? "Voz" : "Voz apagada", "ck-ic", function () { S.voz = !S.voz; guardar(K.voz, S.voz); toast(S.voz ? "Voz activada: se leen los pedidos nuevos" : "Voz apagada", "ok"); if (S.voz) hablarPrueba(); pintarTop(); }));
+      top.appendChild(btn(S.mute ? "Silencio" : "Sonido", "ck-ic", function () {
         S.mute = !S.mute; guardar(K.mute, S.mute);
         if (!S.mute) { desbloquearAudio(); sonar(true); }
         avisoSonido.classList.toggle("oculto", S.audioOk || S.mute);
         pintarTop();
       }));
-      top.appendChild(btn(S.oscuro ? "☀" : "🌙", "ck-ic", function () { S.oscuro = !S.oscuro; guardar(K.tema, S.oscuro ? "oscuro" : "claro"); raiz.classList.toggle("oscuro", S.oscuro); pintarTop(); }));
+      top.appendChild(btn(S.oscuro ? "Claro" : "Oscuro", "ck-ic", function () { S.oscuro = !S.oscuro; guardar(K.tema, S.oscuro ? "oscuro" : "claro"); raiz.classList.toggle("oscuro", S.oscuro); pintarTop(); }));
       top.appendChild(btn("Salir", "ck-ic", function () { if (root.confirm("¿Salir de la pantalla de cocina en este equipo?")) { salido = true; clearTimeout(tPoll); clearTimeout(tTick); ctx.salir(); } }));
     }
     function tarjeta(c, e) {
@@ -414,7 +414,7 @@
         if (S.pend[p.n + "|" + it.i]) b.appendChild(h("div", "ck-pend", "Por enviar…"));
         card.appendChild(b);
       });
-      if (p.notas) card.appendChild(h("div", "ck-obs", "📝 " + p.notas));
+      if (p.notas) card.appendChild(h("div", "ck-obs", "Nota: " + p.notas));
       var otras = (p.orden || []).filter(function (o) { return o !== a; });
       if (otras.length) {
         var o = h("div", "ck-otras"); o.appendChild(document.createTextNode("Otras áreas:"));
@@ -423,7 +423,7 @@
       }
       var acc = h("div", "ck-acc"), faltan = platos.filter(function (it) { return !it.ok && it.i != null; });
       if (!listo && faltan.length > 1) acc.appendChild(btn("✓ TODO LISTO", "ck-go listo", function () { marcar(p, faltan, true); }));
-      acc.appendChild(btn("🖨", "ck-mini", function () { reimprimir(p, a); }));
+      acc.appendChild(btn("Imprimir", "ck-mini", function () { reimprimir(p, a); }));
       card.appendChild(acc);
       return card;
     }
@@ -461,7 +461,7 @@
         var pr = card.querySelector("[data-pr]");
         if (pr && prog) {
           var f = Math.round((prog - n) / 60000), cp = L.colorProg(f);
-          pr.textContent = "⏰ PARA LAS " + card.getAttribute("data-progtxt") + (e === "Listo" ? "" : (f < 0 ? " · atrasado " + L.tiempoTxt(-f) : " · faltan " + L.tiempoTxt(f)));
+          pr.textContent = "PARA LAS " + card.getAttribute("data-progtxt") + (e === "Listo" ? "" : (f < 0 ? " · atrasado " + L.tiempoTxt(-f) : " · faltan " + L.tiempoTxt(f)));
           pr.className = "ck-prog" + (cp === "verde" ? "" : " " + cp);
         }
       });

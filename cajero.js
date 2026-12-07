@@ -421,7 +421,7 @@
       inBus.addEventListener("input", function () { S.q = inBus.value; pintarProds(); });
       f.appendChild(inBus);
       var SRc = root.SpeechRecognition || root.webkitSpeechRecognition;
-      if (SRc && !RESTR) { var mic = btn(S.oyendo ? "■ Detener" : "🎤 Dictar", "cj-mic" + (S.oyendo ? " on" : ""), function () { dictar(SRc, mic); }); mic.title = "Di el pedido: «un kilo de ravioles de carne y medio de salsa de carne»"; f.appendChild(mic); }
+      if (SRc && !RESTR) { var mic = btn(S.oyendo ? "■ Detener" : "Dictar", "cj-mic" + (S.oyendo ? " on" : ""), function () { dictar(SRc, mic); }); mic.title = "Di el pedido: «un kilo de ravioles de carne y medio de salsa de carne»"; f.appendChild(mic); }
       cuerpo.appendChild(f);
       if (!S.prods.length) {
         // «no hay productos» SOLO si una carga terminó bien y trajo 0; mientras carga, esqueletos
@@ -460,13 +460,13 @@
       };
       r.onerror = function (ev) { var c = ev && ev.error; if (c === "not-allowed" || c === "service-not-allowed") toast("Da permiso al micrófono en el navegador.", "mal"); else if (c === "no-speech") toast("No te escuché. Intenta de nuevo.", "mal"); };
       r.onend = function () {
-        recT = null; S.oyendo = false; mic.textContent = "🎤 Dictar"; mic.classList.remove("on"); inBus.placeholder = "Buscar producto";
+        recT = null; S.oyendo = false; mic.textContent = "Dictar"; mic.classList.remove("on"); inBus.placeholder = "Buscar producto";
         var txt = fin.trim(); inBus.value = ""; S.q = "";
         if (txt) aplicarDictado(txt, alts);
         pintarProds();
       };
       setTimeout(function () { if (recT === r) { try { r.stop(); } catch (e) {} } }, 30000);
-      try { r.start(); } catch (e) { recT = null; S.oyendo = false; mic.textContent = "🎤 Dictar"; mic.classList.remove("on"); }
+      try { r.start(); } catch (e) { recT = null; S.oyendo = false; mic.textContent = "Dictar"; mic.classList.remove("on"); }
     }
     var VOZ_NUM = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, medio: 0.5, media: 0.5, cuarto: 0.25 };
     var VOZ_STOP = { de: 1, del: 1, la: 1, el: 1, los: 1, las: 1, con: 1, en: 1, por: 1, favor: 1, porfa: 1, quiero: 1, dame: 1, deme: 1, me: 1, da: 1, para: 1, llevar: 1, kilo: 1, kilos: 1, kg: 1, gramos: 1, g: 1, gr: 1, paquete: 1, paquetes: 1, bolsa: 1, bolsas: 1, unidad: 1, unidades: 1, y: 1, tambien: 1, mas: 1, ademas: 1 };
@@ -517,7 +517,7 @@
       });
       if (!ok.length && !no.length) return;
       cambioCarro();
-      if (ok.length) toast("🎤 " + ok.join(" · ") + (no.length ? " — no entendí: " + no.join(", ") : ""), no.length ? "" : "ok");
+      if (ok.length) toast(ok.join(" · ") + (no.length ? " — no entendí: " + no.join(", ") : ""), no.length ? "" : "ok");
       else toast("No entendí: " + no.join(", ") + ". Intenta otra vez o escríbelo.", "mal");
     }
     function vozAgregar(p, n, kg) {
@@ -683,7 +683,7 @@
       llamar({ op: "precuenta", items: S.carro.map(function (l) { var o = { id: l.id, cant: l.cant }; if (l.tam) o.tam = l.tam; return o; }) }).then(function (r) {
         if (!r || !r.ok) { toast((r && r.error) || "No se pudo imprimir.", "mal"); return; }
         S.impFirma = firma; guardar(K_IMP_T, firma);
-        toast(r.viva === false ? "🖨 En cola: sale cuando la impresora del local esté conectada" : "🖨 Comprobante impreso", "ok");
+        toast(r.viva === false ? "En cola: sale cuando la impresora del local esté conectada" : "Comprobante impreso", "ok");
       }).catch(function () { toast("Sin conexión: no se imprimió. Vuelve a intentar.", "mal"); })
         .then(function () { S.imprimiendo = false; if (S.vista === "vender") pintarCarrito(); });
     }
@@ -782,15 +782,15 @@
       m.appendChild(h("small", "", u + (u === 1 ? " línea" : " líneas")));
       m.appendChild(doc.createTextNode(L.soles(L.totalCarro(S.carro))));
       tot.appendChild(m);
-      if (!RESTR) tot.appendChild(btn(S.cliente ? "👤 " + (S.cliente.nombre || S.cliente.empresa || S.cliente.celular) : "👤 Cliente", "cj-cli", abrirCliente));
+      if (!RESTR) tot.appendChild(btn(S.cliente ? (S.cliente.nombre || S.cliente.empresa || S.cliente.celular) : "Cliente", "cj-cli", abrirCliente));
       // panel del local (Piero 5-dic): sin «Vaciar» (basta la ✕) ni «Es delivery» en la barra: delivery va como opción al registrar
       if (u && !RESTR) tot.appendChild(btn("Vaciar", "", function () { if (root.confirm("¿Vaciar la venta?")) { S.carro = []; cambioCarro(); } }));
-      if (u && !RESTR) tot.appendChild(btn("🛵 Es delivery", "cj-del-b", abrirDelivery));
+      if (u && !RESTR) tot.appendChild(btn("Es delivery", "cj-del-b", abrirDelivery));
       /* REGLA R34: primero «🖨 Imprimir comprobante» (grande); recién impreso ESE carrito aparece «Cobrar». Si el carrito cambia, se vuelve a imprimir. */
       if (RESTR) {   // panel del local (Piero 4-dic): «Registrar» directo, sin gastar papel; imprimir queda como opción
         var gr = btn("✓ Registrar", "cj-go cj-go--fijo", abrirCobro); gr.disabled = !u; tot.appendChild(gr);   // un solo botón fijo; imprimir es una casilla al registrar
       } else if (u && !carroImpreso()) {
-        var bi = btn(S.imprimiendo ? "🖨 Imprimiendo…" : "🖨 Imprimir comprobante", "cj-go cj-imp", imprimirComprobante); bi.disabled = !!S.imprimiendo; tot.appendChild(bi);
+        var bi = btn(S.imprimiendo ? "Imprimiendo…" : "Imprimir comprobante", "cj-go cj-imp", imprimirComprobante); bi.disabled = !!S.imprimiendo; tot.appendChild(bi);
       } else {
         var go = btn("Cobrar", "cj-go", abrirCobro); go.disabled = !u; tot.appendChild(go);
       }
@@ -801,7 +801,7 @@
     function buscarCli(q) { return llamar({ op: "cbuscar", q: q }).then(function (r) { return r && r.ok ? (Array.isArray(r.r) ? r.r : r.clientes || []) : []; }); }
     function cajaBuscador(alElegir) {
       var B = root.PG_CLIENTES;
-      if (B && B.buscador) return B.buscador(buscarCli, alElegir, "🔎 Buscar cliente: nombre, empresa, celular o RUC");
+      if (B && B.buscador) return B.buscador(buscarCli, alElegir, "Buscar cliente: nombre, empresa, celular o RUC");
       return h("span");
     }
     function celular(v) { return String(v || "").replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, ""); }
@@ -898,8 +898,8 @@
         return { t: t, total: total };
       }
       cuerpoH.push(totalTxt); if (!RESTR) cuerpoH.push(btnDesc, bloqueDesc); cuerpoH.push(pag, bc, cb);
-      if (chkImp) { var lbImp = h("label", "cj-chk"); lbImp.appendChild(chkImp); lbImp.appendChild(doc.createTextNode(" 🖨 Imprimir ticket")); cuerpoH.push(lbImp); }
-      var bDel = RESTR ? btn("🛵 Es delivery (cambiar a pedido con dirección)", "cj-del-b cj-del-op", function () { if (ok.disabled && ok.textContent === "Guardando…") return; cerrarHoja(); abrirDelivery(); }) : null;
+      if (chkImp) { var lbImp = h("label", "cj-chk"); lbImp.appendChild(chkImp); lbImp.appendChild(doc.createTextNode(" Imprimir ticket")); cuerpoH.push(lbImp); }
+      var bDel = RESTR ? btn("Es delivery (cambiar a pedido con dirección)", "cj-del-b cj-del-op", function () { if (ok.disabled && ok.textContent === "Guardando…") return; cerrarHoja(); abrirDelivery(); }) : null;
       if (bDel) cuerpoH.push(bDel);
       cuerpoH.push(err);
       abrirHoja((RESTR ? "Registrar · " : "Cobrar · ") + L.soles(sub), cuerpoH, [btn("Volver", "", cerrarHoja), ok]);
@@ -951,21 +951,21 @@
         var r = st.lat != null && B.costo ? B.costo("", { lat: st.lat, lng: st.lng }) : null; st.r = r;
         var man = fCosto.value.trim() !== "";
         info.className = "cj-res" + (r && r.ok ? " ok" : "");
-        info.textContent = st.lat == null ? "Escribe la dirección y toca «🔎 Calcular envío»." :
+        info.textContent = st.lat == null ? "Escribe la dirección y toca «Calcular envío»." :
           r && r.ok ? "Urbanización detectada: " + (st.urb || r.zona || "—") + (st.urb && r.zona && r.zona !== st.urb ? " (zona " + r.zona + ")" : "") + " · S/ " + r.costo + (man ? " · se usará el costo manual" : "") :
           (r && r.error) || "No se pudo calcular el envío: escribe el costo a mano.";
       }
       fDir.addEventListener("input", function () { st.lat = null; st.lng = null; st.urb = ""; calcular(); });
       fCosto.addEventListener("input", calcular);
-      var bCalc = btn("🔎 Calcular envío", "", function () {
+      var bCalc = btn("Calcular envío", "", function () {
         var d = fDir.value.trim(); if (d.length < 5) { err.textContent = "Escribe la dirección completa."; return; }
         if (!B.geocodificar) { err.textContent = "No se pudo buscar en el mapa."; return; }
         bCalc.disabled = true; bCalc.textContent = "Buscando…"; err.textContent = "";
         B.geocodificar(d).then(function (r) {
-          bCalc.disabled = false; bCalc.textContent = "🔎 Calcular envío";
+          bCalc.disabled = false; bCalc.textContent = "Calcular envío";
           if (!r) { err.textContent = "No encontré esa dirección en el mapa. Revisa calle y urbanización, o escribe el costo a mano."; return; }
           st.lat = r.lat; st.lng = r.lng; st.urb = r.urb; calcular();
-        }).catch(function () { bCalc.disabled = false; bCalc.textContent = "🔎 Calcular envío"; err.textContent = "Sin conexión con el mapa."; });
+        }).catch(function () { bCalc.disabled = false; bCalc.textContent = "Calcular envío"; err.textContent = "Sin conexión con el mapa."; });
       });
       var buscador = cajaBuscador(function (c) {
         fNom.value = c.nombre || c.razon || ""; fTel.value = celular(c.tel); if (c.dir_entrega) fDir.value = c.dir_entrega; if (c.referencia) fRef.value = c.referencia;
@@ -989,13 +989,13 @@
         api(body).then(function (r) {
           if (!r || !r.ok) { ok.disabled = false; ok.textContent = "Enviar delivery"; err.textContent = (r && r.error) || "No se pudo guardar."; return; }
           cerrarHoja(); S.carro = []; S.pend = null; guardarCarro(); pintar();
-          toast(r.repetido ? "Ese delivery ya estaba registrado: no se duplicó." : "🛵 Delivery #" + (r.numero || r.id || "") + " registrado" + (r.total != null ? " · " + L.soles(r.aCobrar != null ? r.aCobrar : r.total) : ""), "ok");
+          toast(r.repetido ? "Ese delivery ya estaba registrado: no se duplicó." : "Delivery #" + (r.numero || r.id || "") + " registrado" + (r.total != null ? " · " + L.soles(r.aCobrar != null ? r.aCobrar : r.total) : ""), "ok");
         }).catch(function () { ok.disabled = false; ok.textContent = "Enviar delivery"; err.textContent = "Sin conexión. Toca de nuevo: si ya se guardó, no se duplica."; });
       });
       var nodos = [h("p", "cj-hint", "Los " + S.carro.length + " producto(s) de esta venta (" + L.soles(sub) + ") salen como pedido de delivery."), buscador,
         campo("Nombre *", fNom), campo("Celular *", fTel), campo("Dirección *", fDir), campo("Referencia", fRef), bCalc, info, campo("Costo de envío a mano (S/)", fCosto),
         h("label", "", "Pago (por adelantado) *"), chips, err];
-      abrirHoja("🛵 Venta por delivery", nodos, [btn("Volver", "", cerrarHoja), ok]);
+      abrirHoja("Venta por delivery", nodos, [btn("Volver", "", cerrarHoja), ok]);
       calcular();
     }
     /* Resultado del comprobante: [{ ok, texto }]. Si falla, la venta igual quedó guardada. */
@@ -1003,10 +1003,10 @@
       var av = [], hayMal = false;
       (rs.comprobantes || []).forEach(function (c) {
         if (c && c.ok) av.push({ ok: true, texto: (c.tipo || "Comprobante") + " " + (c.numero || "") + " emitida" });
-        else { hayMal = true; av.push({ ok: false, texto: "No se pudo emitir el comprobante: " + ((c && c.error) || "error desconocido") + ". La venta quedó guardada: puedes emitirlo en 🧾 Comprobantes." }); }
+        else { hayMal = true; av.push({ ok: false, texto: "No se pudo emitir el comprobante: " + ((c && c.error) || "error desconocido") + ". La venta quedó guardada: puedes emitirlo en Comprobantes." }); }
       });
-      if (rs.compError && !hayMal) { hayMal = true; av.push({ ok: false, texto: "No se pudo emitir el comprobante: " + rs.compError + ". La venta quedó guardada: puedes emitirlo en 🧾 Comprobantes." }); }
-      if (pidio && !av.length) av.push({ ok: false, texto: "No se recibió confirmación del comprobante. La venta quedó guardada: puedes emitirlo en 🧾 Comprobantes." });
+      if (rs.compError && !hayMal) { hayMal = true; av.push({ ok: false, texto: "No se pudo emitir el comprobante: " + rs.compError + ". La venta quedó guardada: puedes emitirlo en Comprobantes." }); }
+      if (pidio && !av.length) av.push({ ok: false, texto: "No se recibió confirmación del comprobante. La venta quedó guardada: puedes emitirlo en Comprobantes." });
       if (hayMal || (pidio && !av.length)) pitar();
       return av;
     }
@@ -1022,10 +1022,10 @@
     function reimprimirVenta(v, b) {
       if (b) { b.disabled = true; b.textContent = "Enviando…"; }
       llamar({ op: "imprimir", id: v.id }).then(function (r) {
-        if (b) { b.disabled = false; b.textContent = "🖨 Imprimir ticket"; }
+        if (b) { b.disabled = false; b.textContent = "Imprimir ticket"; }
         if (!r || !r.ok) { toast((r && r.error) || "No se pudo imprimir.", "mal"); return; }
-        toast(r.viva === false ? "🖨 En cola: sale cuando la impresora del local esté conectada" : "🖨 Ticket enviado a la impresora", "ok");
-      }).catch(function () { if (b) { b.disabled = false; b.textContent = "🖨 Imprimir ticket"; } toast("Sin conexión: no se imprimió.", "mal"); });
+        toast(r.viva === false ? "En cola: sale cuando la impresora del local esté conectada" : "Ticket enviado a la impresora", "ok");
+      }).catch(function () { if (b) { b.disabled = false; b.textContent = "Imprimir ticket"; } toast("Sin conexión: no se imprimió.", "mal"); });
     }
     function compartir(texto) {
       if (root.navigator.share) { root.navigator.share({ text: texto }).catch(function () {}); return; }
@@ -1038,7 +1038,7 @@
       var texto = L.textoRecibo(v, S.negocio), pre = h("pre", "cj-rec", texto);
       var botones = [btn(nueva ? "Nueva venta" : "Cerrar", "ok", function () { cerrarHoja(); if (S.vista === "vender") setTimeout(function () { if (inBus) inBus.focus(); }, 50); })];
       var acc = h("div", "cj-acc");
-      var bImp = btn("🖨 Imprimir ticket", "", function () { reimprimirVenta(v, bImp); });
+      var bImp = btn("Imprimir ticket", "", function () { reimprimirVenta(v, bImp); });
       acc.appendChild(bImp);
       acc.appendChild(btn("Compartir", "", function () { compartir(texto); }));
       acc.appendChild(btn("Copiar", "", function () { copiar(texto); }));
