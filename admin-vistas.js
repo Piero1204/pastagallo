@@ -546,7 +546,7 @@
     var F = estado("ops", { atajo: "hoy", desde: hoyOp(), hasta: hoyOp(), canales: {}, terminados: false });
     if (F.atajo === "hoy") F.desde = F.hasta = hoyOp();
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
-    cab.appendChild(boton(C, "Nuevo pedido", "btn btn--p", function () { C.ir("paneles", false, "p-local"); }, "mas"));
+    cab.appendChild(boton(C, "Nuevo pedido", "btn btn--p", function () { C.ir("operaciones", false, "p-local-salon"); }, "mas"));
     var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
     var cuerpo = C.h("div"); zona.appendChild(cuerpo);
     var tok = C.token(), timer = null;

@@ -41,6 +41,10 @@
     css.rel = "stylesheet"; css.href = "/local.css"; document.head.appendChild(css);
   } else if (rol === "cajero") document.documentElement.classList.add("tienda");
 
+  function irTab(t) { if (t && window.PG_LOCAL && window.PG_LOCAL.ir) window.PG_LOCAL.ir(t); }
+  window.addEventListener("message", function (e) {
+    if (e.origin === location.origin && e.source === parent && e.data && e.data.tipo === "pg-tab" && rol === "local") irTab(String(e.data.tab || ""));
+  });
   window.addEventListener("message", function recibir(e) {
     if (e.origin !== location.origin || e.source !== parent) return;
     var d = e.data;
@@ -55,6 +59,7 @@
     app.style.display = "";
     var equipo = { token: d.token, mozo: d.mozo, error: error, listo: function () {
       estado.hidden = true;
+      if (rol === "local") irTab(q.get("tab"));
       parent.postMessage({ tipo: "pg-equipo-listo" }, location.origin);
     } };
     cargar("/menu-data.js").then(function () {

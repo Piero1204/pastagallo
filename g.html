@@ -11,6 +11,7 @@
 <title>Pasta Gallo · Administración</title>
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="local-192.png">
+<link rel="manifest" href="/admin.webmanifest">
 <link rel="preload" href="fuentes/dm-sans-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="admin.css">
 </head>
@@ -21,5 +22,6 @@
 <script src="iconos.js"></script>
 <script src="admin-vistas.js"></script>
 <script src="admin.js"></script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/g-sw.js", { scope: "/g" }).catch(function () {});</script>
 </body>
 </html>

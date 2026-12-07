@@ -110,7 +110,7 @@
       var ks = Object.keys(vistos); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete vistos[k]; });
       if (MZ.embebido) MZ.guardar(K.vistos, vistos);
       else try { localStorage.setItem(K.vistos, JSON.stringify(vistos)); } catch (e) {}
-      MZ.toast("🔔 Pedido nuevo #" + frescos[0].n + " · " + (frescos[0].canal === "delivery" ? "Delivery" : "Recojo") + " · " + frescos[0].nombre, "ok");
+      MZ.toast("Pedido nuevo #" + frescos[0].n + " · " + (frescos[0].canal === "delivery" ? "Delivery" : "Recojo") + " · " + frescos[0].nombre, "ok");
     }
     if (nuevos.length && (frescos.length || Date.now() - ultimaAlarma > 30000)) { MZ.pitar(3, 1046); ultimaAlarma = Date.now(); }
   }
@@ -165,7 +165,7 @@
   }
   function menuNuevo() {
     var c = h("div", "lc-nuevos");
-    function op(ic, t, s, fn) { var b = btn("", "lc-nuevos__b", function () { MZ.cerrarModal(); fn(); }); b.appendChild(h("b", null, ic + " " + t)); b.appendChild(h("small", null, s)); c.appendChild(b); }
+    function op(ic, t, s, fn) { var b = btn("", "lc-nuevos__b", function () { MZ.cerrarModal(); fn(); }); b.appendChild(h("b", null, t)); b.appendChild(h("small", null, s)); c.appendChild(b); }
     op("🥡", "Recojo", "Cliente que se acerca o llama para recoger", function () { MZ.nuevoExterno(MZ.LL); });
     op("🛵", "Delivery", "Cliente que llama o escribe por WhatsApp", function () { MZ.nuevoExterno(MZ.DL); });
     op("🍽", "Mesa", "Abrir o agregar a una mesa del salón", function () { irTab("salon"); });
@@ -207,17 +207,17 @@
   }
   function accionesCab(tab, cab) {
     if (tab === "todos" || tab === "llevar") {
-      cab.appendChild(btn("🥡 Recojo", "btn peq lc-b", function () { MZ.nuevoExterno(MZ.LL); }));
-      cab.appendChild(btn("🛵 Delivery", "btn peq lc-b vino", function () { MZ.nuevoExterno(MZ.DL); }));
+      cab.appendChild(btn("Recojo", "btn peq lc-b", function () { MZ.nuevoExterno(MZ.LL); }));
+      cab.appendChild(btn("Delivery", "btn peq lc-b vino", function () { MZ.nuevoExterno(MZ.DL); }));
     }
-    if (tab === "salon") { cab.appendChild(btn("🧾 Cuentas cerradas de hoy", "btn peq lc-b vino", function () { DM.cerradas = !DM.cerradas; if (DM.cerradas) pedirCuentas(true); MZ.refrescar(); })); cab.appendChild(btn("🚫 No disponibles", "btn peq lc-b", ventanaNoDisp)); }
+    if (tab === "salon") { cab.appendChild(btn("Cuentas cerradas de hoy", "btn peq lc-b vino", function () { DM.cerradas = !DM.cerradas; if (DM.cerradas) pedirCuentas(true); MZ.refrescar(); })); cab.appendChild(btn("No disponibles", "btn peq lc-b", ventanaNoDisp)); }
     if (tab === "cobros") cab.appendChild(btn("＋ Nuevo comprobante", "btn peq lc-b vino", function () { if (!COMP) { pedirComp(true); MZ.toast("Cargando comprobantes… vuelve a tocar en un momento.", "ok"); return; } formComp({ nuevo: true, tit: "Nuevo", total: 0, cli: {} }); }));
     if (tab === "cobros") {
       var fe = h("input", "campo lc-fecha"); fe.type = "date"; fe.value = CB.dia || (CB.d && CB.d.dia) || diaOp();
       fe.setAttribute("aria-label", "Día"); fe.max = diaOp();
       fe.addEventListener("change", function () { fe.blur(); cambiarDiaCobros(fe.value === diaOp() ? "" : fe.value); });
       cab.appendChild(fe);
-      cab.appendChild(btn("🔄 Actualizar", "btn peq lc-b", refrescarCobros));
+      cab.appendChild(btn("Actualizar", "btn peq lc-b", refrescarCobros));
     }
   }
   /* la pestaña se repinta SOLO si cambió lo que muestra (así escribir o vender no se interrumpe) */
@@ -252,13 +252,13 @@
       (m.pedidos || []).forEach(function (p) {
         if (!p.falta) return;
         r.push({ k: "m" + p.id, tipo: m.llevar ? "llevar" : "mesa", m: m, p: p, ts: p.ts, sal: p.ts, hora: p.hora, n: p.numero, estado: p.estado, col: colDe(p.estado),
-          titulo: m.llevar ? "🥡 " + (m.etiqueta || "Recojo") : "Mesa " + m.mesa, resp: m.atiende ? m.atiende.nombre : (p.mozo || ""), lineas: p.lineas || [], total: p.total });
+          titulo: m.llevar ? (m.etiqueta || "Recojo") : "Mesa " + m.mesa, resp: m.atiende ? m.atiende.nombre : (p.mozo || ""), lineas: p.lineas || [], total: p.total });
       });
     });
     (S.externos || []).forEach(function (x) {
       if (x.estado === "Entregado" && x.pagado) return;
       r.push({ k: "e" + x.id, tipo: x.canal === "delivery" ? "delivery" : "llevar", x: x, ts: x.ts, sal: MZ.tsSalida(x), hora: x.hora, n: x.n, estado: x.estado, col: colDe(x.estado, x),
-        titulo: (x.canal === "delivery" ? "🛵 " : "🥡 ") + x.nombre, resp: x.mozo || (x.origen === "web" || !x.origen ? "Web" : ""), lineas: x.lineas || [], total: x.aCobrar });
+        titulo: x.nombre, resp: x.mozo || (x.origen === "web" || !x.origen ? "Web" : ""), lineas: x.lineas || [], total: x.aCobrar });
     });
     return r.sort(function (a, b) { return a.sal - b.sal; });
   }
@@ -276,7 +276,7 @@
     });
     // desplegables: salón, mapa de delivery, historial
     var mp = MZ.mapaSalon(); if (mp) { mp.classList.add("lc-plegable"); izq.appendChild(mp); }
-    izq.appendChild(mapaDelivery("mapaTodos", "🛵 Mapa de delivery del día"));
+    izq.appendChild(mapaDelivery("mapaTodos", "Mapa de delivery del día"));
     izq.appendChild(historial());
     der.appendChild(cardPromo());
     der.appendChild(cardNoDisp());
@@ -286,7 +286,7 @@
     g.appendChild(izq); g.appendChild(der); w.appendChild(g);
   }
   function cabBloque(ic, tit, n, extra) {
-    var c = h("div", "lc-blq__cab"); c.appendChild(h("h2", null, ic + " " + tit)); c.appendChild(h("span", "lc-n", String(n)));
+    var c = h("div", "lc-blq__cab"); c.appendChild(h("h2", null, tit)); c.appendChild(h("span", "lc-n", String(n)));
     c.appendChild(h("span", "esp")); if (extra) c.appendChild(extra); return c;
   }
   function bloqueSalonTodos(items) {
@@ -314,7 +314,7 @@
       ul.appendChild(f);
     });
     s.appendChild(ul);
-    s.appendChild(h("p", "lc-nota", (l.length > 12 ? "Últimas 12 de " + l.length + " · " : "") + "Total de tienda hoy " + soles(tot) + " · el detalle está en 💰 Cuentas"));
+    s.appendChild(h("p", "lc-nota", (l.length > 12 ? "Últimas 12 de " + l.length + " · " : "") + "Total de tienda hoy " + soles(tot) + " · el detalle está en Cuentas"));
     return s;
   }
   function pedirTVentas(forzar) {
@@ -365,7 +365,7 @@
     var cuentas = activas.filter(function (m) { return MZ.estadoMesa(m) === "cuenta"; }).length;
     var nM = acts.filter(function (x) { return x.tipo === "mesa"; }).length, nL = acts.filter(function (x) { return x.tipo === "llevar"; }).length, nD = acts.filter(function (x) { return x.tipo === "delivery"; }).length;
     card("Pedidos hoy", k ? String(k.hoy.pedidos) : "…", k ? pct(k.pctPedidos) : "");
-    card("Mesas activas", ocup + " / " + activas.length, cuentas ? "🧾 " + cuentas + " piden la cuenta" : (ocup ? "ocupadas ahora" : "salón libre"));
+    card("Mesas activas", ocup + " / " + activas.length, cuentas ? cuentas + (cuentas === 1 ? " cuenta" : " cuentas") + " piden la cuenta" : (ocup ? "ocupadas ahora" : "salón libre"));
     card("En curso", String(nM + nL + nD), "Mesa " + nM + " · Llevar " + nL + " · Delivery " + nD);
     var enCocina = acts.filter(function (x) { return x.col === "cocina"; }).length;
     var esp = CARGA && CARGA.min != null ? "~" + CARGA.min + " min" : enCocina ? "~" + Math.min(60, 15 + enCocina * 4) + " min" : "Sin espera";
@@ -383,7 +383,7 @@
     var tt = btn("", "lc-t__tit", function () { if (e) MZ.detalleExt(e); else MZ.tocarMesa(x.m); });
     tt.appendChild(h("b", null, x.titulo)); tt.appendChild(h("small", null, "#" + x.n + " · " + (e && e.prog ? "⏰ " + e.prog : x.hora) + " · hace " + haceTxt(x.ts)));
     cab.appendChild(tt);
-    cab.appendChild(h("span", "lc-chip e-" + (MZ.CLS_EST[x.estado] || "otro"), x.estado === "Entregado" ? "Entregado" : x.estado === "Listo" ? "🔔 Listo" : x.estado));
+    cab.appendChild(h("span", "lc-chip e-" + (MZ.CLS_EST[x.estado] || "otro"), x.estado === "Entregado" ? "Entregado" : x.estado === "Listo" ? "Listo" : x.estado));
     d.appendChild(cab);
     var ul = h("ul", "lc-t__l");
     x.lineas.slice(0, 4).forEach(function (l) { ul.appendChild(h("li", null, (l.e || l.t) + (l.d ? " · " + l.d : ""))); });
@@ -392,42 +392,47 @@
     var meta = h("div", "lc-t__meta");
     meta.appendChild(h("b", null, soles(x.total)));
     if (e) meta.appendChild(h("span", "lc-pago " + (e.pagado ? "ok" : e.pe === "Por verificar" ? "verif" : "porc"), e.pagado ? "✓ Pagado" + (e.pago ? " · " + e.pago : "") : e.pe === "Por verificar" ? "Pago por confirmar · " + e.pago : "Por cobrar" + (e.pago ? " · " + e.pago : "")));
-    if (x.resp) meta.appendChild(h("span", "lc-resp", (e && !e.mozo ? "🌐 " : "🤵 ") + x.resp));
-    if (e && e.canal === "delivery") { var rep = repDe(e.id); if (rep) meta.appendChild(h("span", "lc-resp", "🛵 " + rep)); }
+    if (x.resp) meta.appendChild(h("span", "lc-resp", x.resp));
     d.appendChild(meta);
     d.appendChild(acciones(x));
     return d;
   }
-  function repDe(id) { var f = T && T.reparto && (T.reparto.filas || []).filter(function (r) { return r.numero === id; })[0]; return f && f.repartidor ? f.repartidor : ""; }
+  function repDe(id) {
+    return ((T && T.reparto && T.reparto.filas) || []).find(function (r) { return String(r.numero) === String(id); });
+  }
   function acciones(x) {
     var a = h("div", "lc-t__acc"), e = x.x;
     if (!e) {   // pedido de mesa
       a.appendChild(btn("Abrir mesa", "lc-a", function () { MZ.tocarMesa(x.m); }));
       if (x.estado === "Listo") a.appendChild(btn("✓ Servido", "lc-a ok", function () { MZ.entregar(x.p, "todo", true); }));
       a.appendChild(btn("✎", "lc-a ic", function () { editarPedidoLocal(x.p.id, "Mesa " + x.m.mesa + " · #" + x.n); }, "Editar pedido"));
-      a.appendChild(btn("🗑", "lc-a ic", function () { eliminarPedido(x.p.id, "#" + x.n + " de la mesa " + x.m.mesa, x.total); }, "Eliminar pedido"));
-      a.appendChild(btn("🖨", "lc-a ic", function () { reimprimir(x.p.id, ["cocina"]); }, "Reimprimir comanda de cocina"));
+      a.appendChild(conIco(btn("", "lc-a ic", function () { eliminarPedido(x.p.id, "#" + x.n + " de la mesa " + x.m.mesa, x.total); }, "Eliminar pedido"), "basura", "Eliminar"));
+      a.appendChild(conIco(btn("", "lc-a ic", function () { reimprimir(x.p.id, ["cocina"]); }, "Reimprimir comanda de cocina"), "impresora", "Imprimir"));
       return a;
     }
     if (e.pe === "Por verificar") {
-      if (e.cap) a.appendChild(btn("🧾 Captura", "lc-a", function () { verCaptura(e); }));
+      if (e.cap) a.appendChild(btn("Captura", "lc-a", function () { verCaptura(e); }));
       a.appendChild(btn("✓ Confirmar pago", "lc-a ok", function () { confirmarPago(e); }));
       if (e.estado === "Nuevo" && !e.acep) a.appendChild(btn("Aceptar", "lc-a", function () { aceptar(e); }));
     } else if (e.estado === "Nuevo") a.appendChild(btn("✓ Aceptar y confirmar", "lc-a ok", function () { estado(e, "Confirmado"); }));
     if (e.estado === "Confirmado") a.appendChild(btn("▶ En preparación", "lc-a", function () { estado(e, "En preparación"); }));
     if (e.estado === "En preparación" || e.estado === "Confirmado") a.appendChild(btn("✓ Listo", "lc-a ok", function () { estado(e, "Listo"); }));
-    if (e.estado === "Listo" && e.canal === "delivery") a.appendChild(btn("🛵 En camino", "lc-a vino", function () { estado(e, "En camino"); }));
+    if (e.estado === "Listo" && e.canal === "delivery") a.appendChild(btn("En camino", "lc-a vino", function () { estado(e, "En camino"); }));
     if ((e.estado === "Listo" && e.canal !== "delivery") || e.estado === "En camino") a.appendChild(btn("✓ Entregado", "lc-a ok", function () { entregado(e); }));
-    if (!e.pagado && e.pe !== "Por verificar") a.appendChild(btn("💳 Cobrar", "lc-a azul", function () { MZ.cobrarExt(e); }));
-    if (e.canal === "delivery" && T && T.reparto && (T.reparto.repartidores || []).length && ["Entregado", "En camino"].indexOf(e.estado) === -1) a.appendChild(btn("Asignar", "lc-a", function () { asignar(e); }));
-    if (e.canal === "delivery" && ["Entregado", "En camino"].indexOf(e.estado) === -1 && T && T.reparto && (T.reparto.directorio || []).some(function (r) { return r.whatsapp; })) a.appendChild(btn("Repartidor", "lc-a", function () { waRepartidor(e); }, "Enviar el pedido al repartidor por WhatsApp"));
+    if (!e.pagado && e.pe !== "Por verificar") a.appendChild(btn("Cobrar", "lc-a azul", function () { MZ.cobrarExt(e); }));
+    if (e.canal === "delivery") {
+      var rep = repDe(e.id), repartir = btn("Repartidor", "lc-a", function () { waRepartidor(e); });
+      repartir.appendChild(h("span", null, " · " + (rep && rep.repartidor || "Sin asignar")));
+      a.appendChild(repartir);
+    }
     var wa = MZ.botonWa && MZ.botonWa(e.tel, e.nombre, e.n, "lc-a wa"); if (wa) a.appendChild(wa);   // 💬 WhatsApp al cliente
     a.appendChild(btn("Pago", "lc-a", function () { cambiarPagoPedido({ numero: e.id, nro: e.n, canal: e.canal, nombre: e.nombre, pago: e.pago, total: e.aCobrar }); }, "Cambiar el método de pago"));
     a.appendChild(btn("✎", "lc-a ic", function () { editarPedidoLocal(e.id, "#" + e.n + " " + e.nombre); }, "Editar pedido"));
-    a.appendChild(btn("🗑", "lc-a ic", function () { eliminarPedido(e.id, "#" + e.n + " de " + e.nombre, e.aCobrar); }, "Eliminar pedido"));
-    a.appendChild(btn("🖨", "lc-a ic", function () { reimprimir(e.id); }, "Reimprimir"));
+    a.appendChild(conIco(btn("", "lc-a ic", function () { eliminarPedido(e.id, "#" + e.n + " de " + e.nombre, e.aCobrar); }, "Eliminar pedido"), "basura", "Eliminar"));
+    a.appendChild(conIco(btn("", "lc-a ic", function () { reimprimir(e.id); }, "Reimprimir"), "impresora", "Imprimir"));
     return a;
   }
+  function conIco(b, n, txt) { b.textContent = ""; if (window.PG_ICO) b.appendChild(window.PG_ICO(n)); else b.textContent = txt; return b; }
   function btnIc(b, t) { b.title = t; b.setAttribute("aria-label", t); return b; }
   function estado(e, nuevo) {
     var antes = e.estado;
@@ -454,7 +459,7 @@
   }
   function verCaptura(e) {
     var c = h("div", "lc-captura"); c.appendChild(h("p", "vacio", "Cargando la captura…"));
-    MZ.abrirModal("🧾 Captura de pago · #" + e.n + " · " + soles(e.aCobrar), [c], [btn("Cerrar", "btn", MZ.cerrarModal), btn("✓ Confirmar pago", "btn prim", function () { MZ.cerrarModal(); confirmarPago(e); })]);
+    MZ.abrirModal("Captura de pago · #" + e.n + " · " + soles(e.aCobrar), [c], [btn("Cerrar", "btn", MZ.cerrarModal), btn("✓ Confirmar pago", "btn prim", function () { MZ.cerrarModal(); confirmarPago(e); })]);
     llamar({ mz: "l_captura", id: e.id }).then(function (r) {
       c.textContent = "";
       if (!r.ok) { c.appendChild(h("p", "err", r.error || "No se pudo leer.")); return; }
@@ -464,48 +469,90 @@
   function reimprimir(id, tipos) {
     llamar({ mz: "l_reimp", id: id, tipos: tipos || null }).then(function (r) {
       if (!r || r.ok === false) { MZ.toast((r && r.error) || "No se pudo reimprimir.", "mal"); return; }
-      MZ.toast(r.viva ? "🖨 Reimprimiendo #" + id + "…" : "🖨 En cola: sale cuando la impresora del local esté conectada", "ok"); pedirTablero(true);
+      MZ.toast(r.viva ? "Reimprimiendo #" + id + "…" : "En cola: sale cuando la impresora del local esté conectada", "ok"); pedirTablero(true);
     }).catch(function () { MZ.toast("Sin conexión.", "mal"); });
   }
-  /* WhatsApp al repartidor (Piero 6-dic): el servidor arma el mensaje (pedido, cliente, dirección, Maps, productos, pago e importe) */
   function waRepartidor(e) {
-    var dir = ((T && T.reparto && T.reparto.directorio) || []).filter(function (r) { return r.whatsapp; }).sort(function (a, b) { return (b.preferido ? 1 : 0) - (a.preferido ? 1 : 0); });
-    var c = h("div", "lc-reps");
-    dir.forEach(function (r) {
-      var b = btn("", "lc-rep linea", function () {
-        var v = null; try { v = window.open("", "_blank"); } catch (er) { v = null; }   // se abre ya (evita el bloqueo de ventanas) y se llena al responder el servidor
-        c.querySelectorAll("button").forEach(function (y) { y.disabled = true; });
-        accion({ mz: "l_reparto_wa", numero: e.id, repartidorId: r.id }).then(function (x) {
-          var url = "https://wa.me/" + String(x.telefono || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(x.texto || "");
+    var dir = ((T && T.reparto && T.reparto.directorio) || []).slice();
+    var actual = repDe(e.id), c = h("div", "lc-reps"), titulo = "Repartidor · #" + e.n;
+
+    function mostrar(nombre, id) {
+      c.textContent = "";
+      c.appendChild(h("b", null, nombre || "Sin asignar"));
+      if (!id) return;
+      var preparar = btn("Abrir WhatsApp", "btn prim", function () {
+        preparar.disabled = true;
+        accion({ mz: "l_reparto_wa", numero: e.id, esperado: id }).then(function (x) {
+          if (!x.telefono) { preparar.remove(); c.appendChild(h("p", null, "Sin celular")); return; }
+          var enlace = h("a", "btn prim", "Abrir WhatsApp");
+          enlace.href = "https://wa.me/" + x.telefono.replace(/\D/g, "") + "?text=" + encodeURIComponent(x.texto);
+          enlace.target = "_blank"; enlace.rel = "noopener";
+          preparar.replaceWith(enlace);
+        }).catch(function (er) { preparar.disabled = false; MZ.toast(errTxt(er), "mal"); });
+      });
+      c.appendChild(preparar);
+      preparar.click();
+    }
+
+    function asignar(id) {
+      c.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+      var idem = "rep-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+      accion({ mz: "l_reparto_asignar", numero: e.id, repartidorId: id, idem: idem }).then(function (x) {
+        pedirTablero(true);
+        mostrar(x.repartidor, x.repartidorId);
+      }).catch(function (er) {
+        MZ.toast(errTxt(er), "mal");
+        opciones();
+      });
+    }
+
+    function alta() {
+      c.textContent = "";
+      var form = h("form", "lc-reps");
+      var nombre = h("input"), celular = h("input");
+      nombre.required = true; nombre.maxLength = 80;
+      celular.type = "tel"; celular.inputMode = "numeric"; celular.required = true;
+      celular.placeholder = "9XX XXX XXX";
+      [[nombre, "Nombre"], [celular, "Celular"]].forEach(function (par) {
+        var label = h("label", null, par[1]);
+        label.appendChild(par[0]); form.appendChild(label);
+      });
+      var guardar = h("button", "btn prim", "Guardar"); guardar.type = "submit";
+      var volver = btn("Volver", "btn", opciones); volver.type = "button";
+      form.appendChild(guardar); form.appendChild(volver);
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault(); guardar.disabled = true; volver.disabled = true;
+        var cel = celular.value.replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, "");
+        if (!/^9\d{8}$/.test(cel)) { MZ.toast("Escribe un celular de 9 dígitos que empiece con 9.", "mal"); guardar.disabled = false; volver.disabled = false; return; }
+        accion({ mz: "l_repartidor_alta", nombre: nombre.value.trim(), celular: cel }).then(function (r) {
+          if (!dir.some(function (m) { return m.id === r.id; })) dir.push(r);
           pedirTablero(true);
-          if (v && !v.closed) { v.location.href = url; MZ.cerrarModal(); return; }
-          c.textContent = ""; var a = h("a", "btn prim", "Abrir WhatsApp"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.addEventListener("click", function () { MZ.cerrarModal(); }); c.appendChild(a);
-        }).catch(function (er) { if (v) v.close(); MZ.toast(errTxt(er), "mal"); c.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); });
+          opciones();
+        }).catch(function (er) { MZ.toast(errTxt(er), "mal"); guardar.disabled = false; volver.disabled = false; });
       });
-      b.appendChild(h("i", "lc-dot")); b.appendChild(h("b", null, r.nombre)); b.appendChild(h("small", null, r.preferido ? "Preferido" : (r.whatsapp || "")));
-      c.appendChild(b);
-    });
-    MZ.abrirModal("Enviar a repartidor · #" + e.n + " " + e.nombre, [c], [btn("Cerrar", "btn", MZ.cerrarModal)]);
-  }
-  function asignar(e) {
-    var reps = (T && T.reparto && T.reparto.repartidores) || [], c = h("div", "lc-reps");
-    reps.forEach(function (r) {
-      var b = btn("", "lc-rep" + (r.enLinea ? " linea" : ""), function () {
-        c.querySelectorAll("button").forEach(function (y) { y.disabled = true; });
-        llamar({ mz: "l_asignar", id: e.id, rep: r.id }).then(function (x) {
-          if (!x.ok) { MZ.toast(x.error || "No se pudo asignar.", "mal"); c.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); return; }
-          MZ.cerrarModal(); MZ.toast("🛵 #" + e.n + " asignado a " + r.nombre, "ok"); pedirTablero(true);
-        }).catch(function () { MZ.toast("Sin conexión.", "mal"); });
+      c.appendChild(form); nombre.focus();
+    }
+
+    function opciones() {
+      c.textContent = "";
+      dir.forEach(function (r) {
+        var b = btn(r.nombre, "lc-rep", function () { asignar(r.id); });
+        if (actual && actual.repartidorId === r.id) b.appendChild(h("small", null, "Asignado"));
+        else if (!r.whatsapp) b.appendChild(h("small", null, "Sin celular"));
+        b.disabled = !r.whatsapp;
+        c.appendChild(b);
       });
-      b.appendChild(h("i", "lc-dot")); b.appendChild(h("b", null, r.nombre)); b.appendChild(h("small", null, (r.enLinea ? r.estado : "sin conexión") + (r.activos ? " · " + r.activos + " en curso" : "")));
-      c.appendChild(b);
-    });
-    var actual = (T.reparto.filas || []).filter(function (f) { return f.numero === e.id; })[0];
-    var pie = [btn("Cerrar", "btn", MZ.cerrarModal)];
-    if (actual && (actual.estado === "Asignado" || actual.estado === "Ofrecido")) pie.unshift(btn("Liberar", "btn", function () {
-      llamar({ mz: "l_liberar", id: e.id }).then(function (x) { MZ.toast(x.ok ? "Liberado: se ofrece de nuevo" : x.error, x.ok ? "ok" : "mal"); MZ.cerrarModal(); pedirTablero(true); });
-    }));
-    MZ.abrirModal("🛵 Asignar repartidor · #" + e.n + " " + e.nombre, [h("p", "vacio", actual && actual.repartidor ? "Ahora: " + actual.repartidor + " (" + actual.estado + ")" : "Sin repartidor asignado."), c], pie);
+      var automatico = btn("Automático", "lc-rep", function () { asignar(""); });
+      automatico.disabled = !dir.some(function (r) { return r.whatsapp; });
+      c.appendChild(automatico);
+      c.appendChild(btn("Añadir repartidor", "lc-rep", alta));
+    }
+
+    if ([e.estado, actual && actual.estado].some(function (estado) {
+      return /^(En camino|Entregado|Cancelado|Rechazado|Anulado)$/.test(estado);
+    })) mostrar(actual && actual.repartidor, actual && actual.repartidorId);
+    else opciones();
+    MZ.abrirModal(titulo, [c], [btn("Cerrar", "btn", MZ.cerrarModal)]);
   }
 
   /* ---------- columna derecha de «Todos» ---------- */
@@ -537,7 +584,7 @@
   }
   function fotoUrl(it) { var u = String(it.foto || ""); if (!u) return ""; return /^(https?:|data:|\/)/.test(u) ? u : "/" + u; }
   function cardPromo() {
-    var d = caja("⭐ Promoción de hoy", "lc-promo"), ps = promosHoy();
+    var d = caja("Promoción de hoy", "lc-promo"), ps = promosHoy();
     if (!ps.length) {
       d.appendChild(h("p", "lc-vacio", "Hoy no hay promoción activa."));
       var px = proximaPromo(); if (px) d.appendChild(h("p", "lc-nota", "Próxima: " + px.dia + " · " + px.it.n + (px.it.p != null ? " (" + soles(px.it.p) + ")" : "")));
@@ -565,11 +612,11 @@
     MZ.refrescar(); MZ.pintar();
     llamar({ mz: "l_disp", id: it.id, disponible: disponible }).then(function (r) {
       if (!r.ok) { MZ.toast(r.error || "No se pudo guardar.", "mal"); if (it._salsa) it._salsa.agotado = disponible; else it.agotado = disponible; MZ.pintar(); return; }
-      MZ.toast(disponible ? "✓ " + (MZ.nombreEs(it) || it.n) + " disponible otra vez" : "🚫 " + (MZ.nombreEs(it) || it.n) + " no disponible hoy", "ok"); S.v = "";
+      MZ.toast(disponible ? "✓ " + (MZ.nombreEs(it) || it.n) + " disponible otra vez" : (MZ.nombreEs(it) || it.n) + " no disponible hoy", "ok"); S.v = "";
     }).catch(function () { MZ.toast("Sin conexión: no se guardó.", "mal"); });
   }
   function cardNoDisp() {
-    var d = caja("🚫 No disponibles hoy", "lc-nodisp"), l = noDisponibles();
+    var d = caja("No disponibles hoy", "lc-nodisp"), l = noDisponibles();
     if (!l.length) d.appendChild(h("p", "lc-vacio", "Toda la carta disponible."));
     l.slice(0, 12).forEach(function (it) {
       var f = h("div", "lc-nd"); f.appendChild(h("span", null, MZ.nombreEs(it) || it.n));
@@ -591,20 +638,20 @@
         .sort(function (a, b) { return ag(b) - ag(a); }).slice(0, 80).forEach(function (it) {
           var a = ag(it), f = btn("", "agot__f" + (a ? " on" : ""), function () { cambiarDisp(it, a, pintarL); });
           f.appendChild(h("span", null, (MZ.nombreEs(it) || it.n) + (it._sec ? " · " + (it._sec.id === "tienda" ? "Tienda" : it._sec.titulo || "") : "")));
-          f.appendChild(h("b", null, a ? "🚫 No disponible · reactivar" : "Disponible")); lista.appendChild(f);
+          f.appendChild(h("b", null, a ? "No disponible · reactivar" : "Disponible")); lista.appendChild(f);
           // tamaños: agotar solo una variante (ej. la Familiar) — Fase 2
           if (!a && !it._salsa && it.t && it.t.length > 1) {
             var ft = h("div", "agot__tams");
             it.t.forEach(function (x) {
               var off = (it.at || []).indexOf(x[0]) >= 0;
-              ft.appendChild(btn((off ? "🚫 " : "") + MZ.tamEs(x[0]) + (off ? " agotada" : ""), "btn peq" + (off ? " on" : ""), function (ev) {
+              ft.appendChild(btn("" + MZ.tamEs(x[0]) + (off ? " agotada" : ""), "btn peq" + (off ? " on" : ""), function (ev) {
                 var b3 = ev.currentTarget; if (b3.disabled) return;
                 if (!off && !confirm("¿Marcar «" + (MZ.nombreEs(it) || it.n) + " " + MZ.tamEs(x[0]) + "» como agotada hoy?")) return;
                 b3.disabled = true; b3.textContent = "Guardando…";
                 llamar({ mz: "agotado", id: it.id, tam: x[0], agotado: !off }).then(function (r) {
                   if (!r || !r.ok) { MZ.toast((r && r.error) || "No se pudo guardar.", "mal"); pintarL(); return; }
                   var l2 = (it.at || []).filter(function (y) { return y !== x[0]; }); if (!off) l2.push(x[0]); if (l2.length) it.at = l2; else delete it.at;
-                  MZ.toast(off ? "✓ " + MZ.tamEs(x[0]) + " disponible otra vez" : "🚫 " + MZ.tamEs(x[0]) + " agotada hoy", "ok"); S.v = ""; pintarL();
+                  MZ.toast(off ? "✓ " + MZ.tamEs(x[0]) + " disponible otra vez" : MZ.tamEs(x[0]) + " agotada hoy", "ok"); S.v = ""; pintarL();
                 }).catch(function () { MZ.toast("Sin conexión: no se guardó.", "mal"); pintarL(); });
               }));
             });
@@ -613,18 +660,18 @@
         });
     }
     bus.addEventListener("input", pintarL); pintarL();
-    MZ.abrirModal("🚫 Disponibilidad de hoy", [h("p", "vacio", "Se aplica al instante en el salón, el QR de mesa, la web y el delivery. Queda registrado quién lo cambió."), bus, lista]);
+    MZ.abrirModal("Disponibilidad de hoy", [h("p", "vacio", "Se aplica al instante en el salón, el QR de mesa, la web y el delivery. Queda registrado quién lo cambió."), bus, lista]);
     setTimeout(function () { bus.focus(); }, 60);
   }
   function cardComp() {
-    var d = caja("🧾 Comprobantes por emitir", "lc-compc"), n = T ? T.comp || 0 : 0;
+    var d = caja("Comprobantes por emitir", "lc-compc"), n = T ? T.comp || 0 : 0;
     var f = h("div", "lc-big"); f.appendChild(h("b", n ? "rojo" : "", String(n))); f.appendChild(h("span", null, n === 1 ? "pedido pidió boleta o factura" : "pedidos pidieron boleta o factura"));
     d.appendChild(f);
     d.appendChild(btn("Ir a comprobantes ›", "lc-link", function () { irTab("cobros"); }));
     return d;
   }
   function cardImpresora() {
-    var d = caja("🖨 Impresora del local", "lc-impc"), imp = T && T.imp;
+    var d = caja("Impresora del local", "lc-impc"), imp = T && T.imp;
     if (!imp) { d.appendChild(h("p", "lc-vacio", "Consultando…")); return d; }
     var c = imp.cola || {};
     var est = h("p", "lc-imp-est " + (imp.viva ? "ok" : "mal"));
@@ -636,12 +683,12 @@
     d.appendChild(l);
     if (!imp.viva) d.appendChild(h("p", "lc-nota", respaldoOn() ? "Respaldo activo: esta computadora imprime por Chrome lo pendiente." : "Respaldo por Chrome apagado en este equipo."));
     if (!imp.auto) d.appendChild(h("p", "lc-nota", "La impresión automática está apagada (Administración)."));
-    d.appendChild(btn("🖨 Imprimir pendientes", "btn peq lc-b", imprimirPendientes));
+    d.appendChild(btn("Imprimir pendientes", "btn peq lc-b", imprimirPendientes));
     return d;
   }
   function cardReparto() {
     var rp = T && T.reparto; if (!rp || !(rp.repartidores || []).length) return null;
-    var d = caja("🛵 Repartidores", "lc-repc");
+    var d = caja("Repartidores", "lc-repc");
     rp.repartidores.forEach(function (r) {
       var f = h("div", "lc-repf" + (r.enLinea ? " linea" : "")); f.appendChild(h("i", "lc-dot"));
       f.appendChild(h("b", null, r.nombre)); f.appendChild(h("small", null, !r.vinculado ? "sin enlace" : r.enLinea ? (r.activos ? "en ruta · " + r.activos : r.estado || "disponible") : "sin conexión"));
@@ -655,14 +702,14 @@
     var d = h("details", "lc-hist lc-plegable"); if (AB.hist) d.open = true;
     d.addEventListener("toggle", function () { AB.hist = d.open; guardarAb(); });
     var l = (T && T.hist) || [], tot = l.reduce(function (a, x) { return a + (x.total || 0); }, 0);
-    var sm = h("summary"); sm.appendChild(h("span", null, "📜 Historial del día · " + l.length + (l.length === 1 ? " entregado o cobrado" : " entregados o cobrados"))); d.appendChild(sm);
+    var sm = h("summary"); sm.appendChild(h("span", null, "Historial del día · " + l.length + (l.length === 1 ? " entregado o cobrado" : " entregados o cobrados"))); d.appendChild(sm);
     if (!l.length) { d.appendChild(h("p", "lc-vacio", "Todavía no hay pedidos entregados ni cuentas cobradas hoy.")); return d; }
     var tb = h("table", "lc-tabla"), th = h("tr");
     ["Hora", "Tipo", "Cliente / mesa", "Pago", "Estado", "Total"].forEach(function (t) { th.appendChild(h("th", null, t)); }); tb.appendChild(th);
     l.forEach(function (x) {
       var tr = h("tr");
       tr.appendChild(h("td", null, x.hora));
-      tr.appendChild(h("td", null, x.tipo === "mesa" ? "🍽 Mesa" : x.tipo === "delivery" ? "🛵 Delivery" : "🥡 Recojo"));
+      tr.appendChild(h("td", null, x.tipo === "mesa" ? "Mesa" : x.tipo === "delivery" ? "Delivery" : "Recojo"));
       tr.appendChild(h("td", null, x.tipo === "mesa" ? "Mesa " + x.mesa + (x.mozo ? " · " + x.mozo : "") : "#" + x.n + " " + (x.nombre || "")));
       tr.appendChild(h("td", null, x.pago || (x.pagado ? "Pagado" : "—")));
       tr.appendChild(h("td", null, x.estado + (x.tipo !== "mesa" && !x.pagado && x.estado !== "Cancelado" ? " · por cobrar" : "")));
@@ -737,17 +784,17 @@
       var s = h("section", "lc-ll__col"), c = h("div", "lc-col__cab"); c.appendChild(h("b", null, tit)); c.appendChild(h("span", "lc-n", String(lista.length))); s.appendChild(c);
       if (!lista.length) s.appendChild(h("p", "lc-col__vacio", vacio));
       lista.forEach(function (x) { s.appendChild(tarjeta({ k: "e" + x.id, tipo: tipo, x: x, ts: x.ts, sal: MZ.tsSalida(x), hora: x.hora, n: x.n, estado: x.estado, col: colDe(x.estado, x),
-        titulo: (tipo === "delivery" ? "🛵 " : "🥡 ") + x.nombre, resp: x.mozo || (x.origen === "web" || !x.origen ? "Web" : ""), lineas: x.lineas || [], total: x.aCobrar })); });
+        titulo: x.nombre, resp: x.mozo || (x.origen === "web" || !x.origen ? "Web" : ""), lineas: x.lineas || [], total: x.aCobrar })); });
       return s;
     }
-    g.appendChild(bloque("🥡 Recojo", lle, "Sin pedidos de recojo. Usa «🥡 Recojo»: primero los productos, al final el nombre del cliente.", "llevar"));
-    g.appendChild(bloque("🛵 Delivery", del, "Sin deliveries en curso.", "delivery"));
+    g.appendChild(bloque("Recojo", lle, "Sin pedidos de recojo. Usa «Recojo»: primero los productos, al final el nombre del cliente.", "llevar"));
+    g.appendChild(bloque("Delivery", del, "Sin deliveries en curso.", "delivery"));
     var der = h("aside", "lc-ll__der");
     der.appendChild(mapaDelivery("mapaLl", "Mapa", true));
     var rp = cardReparto(); if (rp) der.appendChild(rp);
-    else der.appendChild((function () { var d = caja("🛵 Reparto"); d.appendChild(h("p", "lc-vacio", T && T.reparto ? "No hay repartidores con enlace. Se crean en Administración → Personal (rol repartidor)." : "Cargando…")); return d; })());
+    else der.appendChild((function () { var d = caja("Reparto"); d.appendChild(h("p", "lc-vacio", T && T.reparto ? "Elige o añade el repartidor desde cada pedido." : "Cargando…")); return d; })());
     var viejos = MZ.legadoLlevar();
-    if (viejos.length) { var sv = caja("🥡 Recojo (sistema anterior)"); var gm = h("div", "mesas llevar"); viejos.forEach(function (m) { gm.appendChild(MZ.botonMesa(m)); }); sv.appendChild(gm); der.appendChild(sv); }
+    if (viejos.length) { var sv = caja("Recojo (sistema anterior)"); var gm = h("div", "mesas llevar"); viejos.forEach(function (m) { gm.appendChild(MZ.botonMesa(m)); }); sv.appendChild(gm); der.appendChild(sv); }
     g.appendChild(der);
     w.appendChild(g);
   }
@@ -823,7 +870,7 @@
   /* Panel de la mesa = el «detalleMesa» del Salón de Apps Script (Panel.html): cabecera, Atiende, Personas, nota, avisos,
      pedidos en tarjetas con sus líneas (tocar = entregada) y, abajo, los botones. Los controles del mozo (carta, cobro)
      solo se abren con «➕ Agregar productos» y «💳 Cobrar y cerrar». */
-  var TXT_MESA = { libre: "Libre", sentada: "Sentados · sin pedido", cocina: "En cocina", listo: "🔔 Listo para servir", servida: "Servida", llama: "🙋 Llama", cuenta: "🧾 Cuenta solicitada", unida: "🔗 Unida" };
+  var TXT_MESA = { libre: "Libre", sentada: "Sentados · sin pedido", cocina: "En cocina", listo: "Listo para servir", servida: "Servida", llama: "Llama", cuenta: "Cuenta solicitada", unida: "Unida" };
   function txtAlerta(m) { var a = m.alerta; if (!a) return ""; return a.tipo === "listo" ? "Pedido #" + a.numero + " listo hace " + a.min + " min sin entregar" : a.min + " min sentados sin pedir"; }
   function selectEn(opts, valor, alCambiar) {
     var s = h("select", "campo lc-det__sel");
@@ -873,7 +920,7 @@
     if (m.alerta) cu2.appendChild(h("div", "lc-det__olv", "⏰ " + txtAlerta(m)));
     var bq = MZ.bloqueQr && MZ.bloqueQr(m); if (bq) cu2.appendChild(bq);   // QR de mesa: código y «✓ Hay gente en la mesa»
     // Personas
-    var fp = h("div", "lc-det__fila"); fp.appendChild(h("b", null, "👥 Personas:"));
+    var fp = h("div", "lc-det__fila"); fp.appendChild(h("b", null, "Personas:"));
     var nMax = MZ.maxPersonas ? MZ.maxPersonas(m) : 12, ops = [["", "—"]]; for (var i = 1; i <= nMax; i++) ops.push([String(i), String(i)]);
     if (m.personas > nMax) ops.push([String(m.personas), String(m.personas)]);
     var sp = selectEn(ops, m.personas || "", function (v, s) { if (!v) return; accionSel(s, { mz: "personas", mesa: mesa, personas: Number(v) }, "Mesa " + mesa + ": " + v + " persona(s)"); });
@@ -883,7 +930,7 @@
     else cu2.appendChild(h("p", "lc-det__nota", "Desde las " + (m.desde || new Date(m.ts - S.desfase).toTimeString().slice(0, 5)) + " (" + minDesde(m.ts) + " min) · " + (peds.length ? peds.length + (peds.length === 1 ? " pedido" : " pedidos") : "todavía sin pedido")));
     // avisos de la mesa
     (S.avisos || []).filter(function (a) { return String(a.mesa) === String(mesa); }).forEach(function (a) {
-      var txt = (a.motivo === "cuenta" ? "🧾 " : "🙋 ") + (a.texto || (a.motivo === "cuenta" ? "Cuenta solicitada" : "Llama al mozo")) + (a.detalle ? " · " + a.detalle : "") + (a.hora ? " · " + a.hora : "");
+      var txt = (a.texto || (a.motivo === "cuenta" ? "Cuenta solicitada" : "Llama al mozo")) + (a.detalle ? " · " + a.detalle : "") + (a.hora ? " · " + a.hora : "");
       if (a.silencioso) { cu2.appendChild(h("p", "lc-det__nota", txt)); return; }
       var av = h("div", "lc-det__aviso " + (a.motivo === "cuenta" ? "cuenta" : "mozo")); av.appendChild(h("span", null, txt));
       av.appendChild(btn("✓ Atendido", "lc-a ok", function (ev) { hacer(ev.currentTarget, { mz: "atender", id: a.id }, "✓ Aviso atendido"); }));
@@ -899,50 +946,50 @@
     var cuImp = { pedidos: peds, total: tot }, impresa = peds.length && MZ.comandaImpresa && MZ.comandaImpresa(mesa, cuImp);
     if (peds.length) {
       if (!impresa) {
-        var bi = b(DM.imprimiendo === mesa ? "🖨 Imprimiendo…" : "🖨 Imprimir comanda", "imprimir", function () { imprimirComandaLocal(mesa, cuImp, bi); });
+        var bi = b(DM.imprimiendo === mesa ? "Imprimiendo…" : "Imprimir comanda", "imprimir", function () { imprimirComandaLocal(mesa, cuImp, bi); });
         bi.disabled = DM.imprimiendo === mesa;
       } else {
-        b("💳 Cobrar y cerrar · " + soles(tot), "ok", function () { MZ.abrirMesa(mesa, function () { MZ.cobrar(); }); });
+        b("Cobrar y cerrar · " + soles(tot), "ok", function () { MZ.abrirMesa(mesa, function () { MZ.cobrar(); }); });
         b("✓ Comanda impresa · reimprimir", "impresa", function () { if (confirm("La comanda de la mesa " + mesa + " ya se imprimió. ¿Imprimirla otra vez?")) imprimirComandaLocal(mesa, cuImp, null, true); });
       }
-      b("🧾 Comprobante", "", function () { comprobanteMesa(mesa, tot); });
+      b("Comprobante", "", function () { comprobanteMesa(mesa, tot); });
     }
-    b("➕ Agregar productos", "vino", function () { MZ.abrirMesa(mesa); });
+    b("Agregar productos", "vino", function () { MZ.abrirMesa(mesa); });
     // lo que casi no se usa va escondido en «Más opciones» para no equivocarse
     var mas = h("details", "lc-det__mas"); mas.appendChild(h("summary", null, "⋯ Más opciones"));
     var mw = h("div", "lc-det__masb");
     function bm(txt, cls, fn) { mw.appendChild(btn(txt, "lc-a" + (cls ? " " + cls : ""), fn)); }
-    if (m.unidas && m.unidas.length) bm("✂ Separar mesas", "", function (ev) { if (!confirm("¿Separar la mesa " + mesa + " de la(s) mesa(s) " + m.unidas.join(", ") + "? Cada pedido vuelve a la mesa donde se tomó.")) return; hacer(ev.currentTarget, { mz: "separar", mesa: mesa }, "✂ Mesas separadas"); });
-    else if (!(m.pagos && m.pagos.length)) bm("🔗 Juntar mesas", "", function () { juntarMesas(m); });
-    if (peds.length) bm("➡ Mover un pedido a otra mesa", "", function () { elegirPedido(peds, "➡ ¿Qué pedido se mueve?", function (p) { moverPedido(p, p.id || p.numero); }, true); });
-    if (m.qr) bm("🔒 Cerrar la sesión del QR", "", function (ev) { if (!confirm("¿Cerrar la sesión del QR de la mesa " + mesa + "? Los celulares conectados tendrán que volver a escanear.")) return; hacer(ev.currentTarget, { mz: "qrcerrar", mesa: mesa }, "Sesión del QR cerrada"); });
-    if (!libre) bm(peds.length ? "🗑 Eliminar mesa (borra sus pedidos)" : "🆓 Liberar mesa", "mal", function (ev) { eliminarMesa(m, peds, ev.currentTarget); });
+    if (m.unidas && m.unidas.length) bm("Separar mesas", "", function (ev) { if (!confirm("¿Separar la mesa " + mesa + " de la(s) mesa(s) " + m.unidas.join(", ") + "? Cada pedido vuelve a la mesa donde se tomó.")) return; hacer(ev.currentTarget, { mz: "separar", mesa: mesa }, "Mesas separadas"); });
+    else if (!(m.pagos && m.pagos.length)) bm("Juntar mesas", "", function () { juntarMesas(m); });
+    if (peds.length) bm("Mover un pedido a otra mesa", "", function () { elegirPedido(peds, "¿Qué pedido se mueve?", function (p) { moverPedido(p, p.id || p.numero); }, true); });
+    if (m.qr) bm("Cerrar la sesión del QR", "", function (ev) { if (!confirm("¿Cerrar la sesión del QR de la mesa " + mesa + "? Los celulares conectados tendrán que volver a escanear.")) return; hacer(ev.currentTarget, { mz: "qrcerrar", mesa: mesa }, "Sesión del QR cerrada"); });
+    if (!libre) bm(peds.length ? "Eliminar mesa (borra sus pedidos)" : "Liberar mesa", "mal", function (ev) { eliminarMesa(m, peds, ev.currentTarget); });
     mas.appendChild(mw); pie.appendChild(mas);
     der.appendChild(pie);
   }
   /* «Imprimir comanda» desde el panel local: la cuenta del cliente sale en la impresora del local (mz:'pedircuenta') y queda marcada */
   function imprimirComandaLocal(mesa, cu, b, otra) {
     if (DM.imprimiendo) return;
-    DM.imprimiendo = mesa; if (b) { b.disabled = true; b.textContent = "🖨 Imprimiendo…"; }
+    DM.imprimiendo = mesa; if (b) { b.disabled = true; b.textContent = "Imprimiendo…"; }
     llamar({ mz: "pedircuenta", mesa: mesa, otra: !!otra }).then(function (r) {
       if (!r || r.ok === false) { if (!otra && r && /ya/i.test(r.error || "")) { MZ.marcarImpresa(mesa, cu); MZ.toast("La comanda ya estaba impresa.", "ok"); return; } MZ.toast((r && r.error) || "No se pudo imprimir la comanda.", "mal"); return; }
-      MZ.marcarImpresa(mesa, cu); MZ.toast("🖨 Imprimiendo la comanda de la mesa " + mesa + " en el local", "ok");
+      MZ.marcarImpresa(mesa, cu); MZ.toast("Imprimiendo la comanda de la mesa " + mesa + " en el local", "ok");
     }).catch(function () { MZ.toast("Sin conexión: no se imprimió. Vuelve a intentar.", "mal"); })
       .then(function () { DM.imprimiendo = null; trasCambio(); cargarMesa(); MZ.refrescar(); });
   }
   /* eliminar mesa: borra (a la papelera) todos sus pedidos y libera la mesa. Escondido en «Más opciones». */
   function eliminarMesa(m, peds, b) {
     var vivos = peds.filter(function (p) { return p.estado !== "Cancelado"; });
-    if (!confirm(vivos.length ? "¿ELIMINAR la mesa " + m.mesa + "?\n\nSe borran sus " + vivos.length + " pedido(s) (quedan en la papelera de 💰 Cuentas y se pueden recuperar) y la mesa queda libre." : "¿Liberar la mesa " + m.mesa + "?")) return;
+    if (!confirm(vivos.length ? "¿ELIMINAR la mesa " + m.mesa + "?\n\nSe borran sus " + vivos.length + " pedido(s) (quedan en la papelera de Cuentas y se pueden recuperar) y la mesa queda libre." : "¿Liberar la mesa " + m.mesa + "?")) return;
     if (b) { b.disabled = true; b.textContent = "Eliminando…"; }
     DM.enCurso++;
     var cadena = Promise.resolve();
     vivos.forEach(function (p) { cadena = cadena.then(function () { return accion({ mz: "l_elimped", id: p.id || p.numero }); }); });
     cadena.then(function () { return accion({ mz: "liberar", mesa: m.mesa }).catch(function () {}); })
       .then(function () { DM.enCurso = Math.max(0, DM.enCurso - 1); MZ.toast("Mesa " + m.mesa + " libre", "ok"); DM.mesa = null; trasCambio(); })
-      .catch(function (e) { DM.enCurso = Math.max(0, DM.enCurso - 1); if (b) { b.disabled = false; b.textContent = "🗑 Eliminar mesa (borra sus pedidos)"; } MZ.toast(errTxt(e), "mal"); trasCambio(); cargarMesa(); });
+      .catch(function (e) { DM.enCurso = Math.max(0, DM.enCurso - 1); if (b) { b.disabled = false; b.textContent = "Eliminar mesa (borra sus pedidos)"; } MZ.toast(errTxt(e), "mal"); trasCambio(); cargarMesa(); });
   }
-  function msgImp(ok) { return function (r) { return r && r.viva === false ? "🖨 En cola: sale cuando la impresora del local esté conectada" : ok; }; }
+  function msgImp(ok) { return function (r) { return r && r.viva === false ? "En cola: sale cuando la impresora del local esté conectada" : ok; }; }
   function cerrarSiVentana() { if (MZ.capa && MZ.capa.classList && MZ.capa.classList.contains("on")) MZ.cerrarModal(); }
   /* si la mesa tiene un solo pedido se usa ese; si tiene varios, se elige con botones grandes */
   function elegirPedido(peds, titulo, fn, siempreVentana) {
@@ -962,19 +1009,19 @@
     var d = h("div", "lc-det__ped" + (canc ? " canc" : ""));
     var c = h("div", "lc-det__pcab");
     c.appendChild(h("b", null, "#" + (p.numero != null ? p.numero : id)));
-    c.appendChild(h("span", null, (p.hora || "") + " · " + (p.mozo ? "🤵 " + p.mozo : "📱 QR") + (p.de ? " · mesa " + p.de : "")));
+    c.appendChild(h("span", null, (p.hora || "") + " · " + (p.mozo ? p.mozo : "QR") + (p.de ? " · mesa " + p.de : "")));
     c.appendChild(h("span", "esp"));
     c.appendChild(h("span", "lc-chip e-" + MZ.norm(p.estado || "").replace(/\s/g, ""), !canc && n && !falta ? "✓ Entregado" : (p.estado || "")));
     var tit = "#" + (p.numero != null ? p.numero : id) + " · mesa " + DM.mesa;
-    function ic(txt, etq, cls, fn) { var x = btn(txt, "lc-a ic" + (cls ? " " + cls : ""), fn, etq); x.title = etq; c.appendChild(x); }
+    function ic(txt, etq, cls, fn) { var x = btn(txt, "lc-a ic" + (cls ? " " + cls : ""), fn, etq); x.title = etq; if (!txt) conIco(x, /Eliminar/.test(etq) ? "basura" : "precio", etq); c.appendChild(x); }
     if (!canc) {
       ic("✏️", "Editar este pedido", "", function () { editarPedidoLocal(id, tit); });
-      ic("🗑", "Eliminar el pedido", "mal", function (ev) {
+      ic("", "Eliminar el pedido", "mal", function (ev) {
         if (!confirm("¿Eliminar el pedido " + tit + (p.total != null ? " (" + soles(p.total) + ")" : "") + "?\n\nSe quita de cocina, de la cuenta y de los reportes. Queda en «Eliminados» de 💰 Cuentas y se puede recuperar.")) return;
-        hacer(ev.currentTarget, { mz: "l_elimped", id: id }, "🗑 Pedido " + tit + " eliminado");
+        hacer(ev.currentTarget, { mz: "l_elimped", id: id }, "Pedido " + tit + " eliminado");
       });
       ic("✖", "Cancelar el pedido", "mal", function (ev) { if (!confirm("¿Cancelar el pedido " + tit + "? Deja de sumar en la cuenta. Si tiene platos de cocina pendientes, se avisa a cocina.")) return; hacer(ev.currentTarget, { mz: "l_estado", id: id, estado: "Cancelado" }, "Pedido cancelado"); });
-      ic("💲", "Ajustar el precio", "", function () { ajustarPrecio(p, id, tit); });
+      ic("", "Ajustar el precio", "", function () { ajustarPrecio(p, id, tit); });
     }
     d.appendChild(c);
     var ls = h("div", "lc-det__lineas");
@@ -1008,8 +1055,8 @@
   function pasarMesa(m) {
     var mozos = (S.turno && S.turno.mozos) || [];
     if (!mozos.length) { MZ.toast("Hoy no hay mozos de turno.", "mal"); return; }
-    ventanaBotones("🤵 Pasar la mesa " + m.mesa + " a…", "Ahora: " + (m.atiende ? m.atiende.nombre : "sin mozo"),
-      mozos.map(function (z) { return { t: "🤵 " + z.nombre, v: z, on: m.atiende && m.atiende.id === z.id }; }),
+    ventanaBotones("Pasar la mesa " + m.mesa + " a…", "Ahora: " + (m.atiende ? m.atiende.nombre : "sin mozo"),
+      mozos.map(function (z) { return { t: z.nombre, v: z, on: m.atiende && m.atiende.id === z.id }; }),
       function (z, b, g, err) { hacerEnVentana(b, g, err, { mz: "pasar", mesa: m.mesa, a: z.id }, "Mesa " + m.mesa + " pasada a " + z.nombre); });
   }
   function juntarMesas(m) {
@@ -1017,28 +1064,28 @@
     if (!cand.length) { MZ.toast("No hay otras mesas disponibles para unir.", "mal"); return; }
     var el = [], g = h("div", "lc-mets"), err = h("p", "err"), ok;
     cand.forEach(function (x) {
-      var b = btn("", "lc-met", function () { var i = el.indexOf(x.mesa); if (i >= 0) el.splice(i, 1); else el.push(x.mesa); b.classList.toggle("on", i < 0); ok.disabled = !el.length; ok.textContent = el.length ? "🔗 Juntar mesa " + el.join(", ") + " con la " + m.mesa : "Elige las mesas"; });
+      var b = btn("", "lc-met", function () { var i = el.indexOf(x.mesa); if (i >= 0) el.splice(i, 1); else el.push(x.mesa); b.classList.toggle("on", i < 0); ok.disabled = !el.length; ok.textContent = el.length ? "Juntar mesa " + el.join(", ") + " con la " + m.mesa : "Elige las mesas"; });
       b.appendChild(h("b", null, "Mesa " + x.mesa)); b.appendChild(h("small", null, x.estado === "libre" ? "libre" : soles(x.total)));
       g.appendChild(b);
     });
     ok = btn("Elige las mesas", "btn prim", function () {
       ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
-      accion({ mz: "juntar", mesa: m.mesa, mesas: el }).then(function () { MZ.cerrarModal(); MZ.toast("🔗 Mesas unidas: una sola cuenta en la mesa " + m.mesa, "ok"); trasCambio(); cargarMesa(); })
+      accion({ mz: "juntar", mesa: m.mesa, mesas: el }).then(function () { MZ.cerrarModal(); MZ.toast("Mesas unidas: una sola cuenta en la mesa " + m.mesa, "ok"); trasCambio(); cargarMesa(); })
         .catch(function (e) { ok.disabled = false; ok.textContent = "Reintentar"; err.textContent = errTxt(e); });
     });
     ok.disabled = true;
-    MZ.abrirModal("🔗 Juntar mesas con la mesa " + m.mesa, [h("p", "vacio", "Las mesas que elijas pasan a una sola cuenta, la de la mesa " + m.mesa + ". Se pueden separar después."), g, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
+    MZ.abrirModal("Juntar mesas con la mesa " + m.mesa, [h("p", "vacio", "Las mesas que elijas pasan a una sola cuenta, la de la mesa " + m.mesa + ". Se pueden separar después."), g, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
   }
   function moverPedido(p, id) {
     var actual = String(p.de || DM.mesa);
     var ops = S.mesas.filter(function (x) { return x.activa && !x.unidaA && !x.llevar && String(x.mesa) !== actual; })
       .map(function (x) { return { t: "Mesa " + x.mesa, s: x.estado === "libre" ? "libre" : soles(x.total), v: x.mesa }; });
     if (!ops.length) { MZ.toast("No hay otra mesa activa.", "mal"); return; }
-    ventanaBotones("🔀 Pedido #" + (p.numero || id) + " · ¿a qué mesa pasa?", "Está en la mesa " + actual + ". Cocina recibe un aviso del cambio.", ops,
-      function (dest, b, g, err) { hacerEnVentana(b, g, err, { mz: "moverpedido", id: id, a: dest }, "🔀 Pedido #" + (p.numero || id) + " pasó a la mesa " + dest); });
+    ventanaBotones("Pedido #" + (p.numero || id) + " · ¿a qué mesa pasa?", "Está en la mesa " + actual + ". Cocina recibe un aviso del cambio.", ops,
+      function (dest, b, g, err) { hacerEnVentana(b, g, err, { mz: "moverpedido", id: id, a: dest }, "Pedido #" + (p.numero || id) + " pasó a la mesa " + dest); });
   }
   function cambiarEstadoPed(p, id, tit) {
-    ventanaBotones("🔁 Estado del pedido " + tit, "Ahora: " + (p.estado || "—"), ESTADOS_PED.map(function (x) { return { t: x, v: x, on: x === p.estado }; }),
+    ventanaBotones("Estado del pedido " + tit, "Ahora: " + (p.estado || "—"), ESTADOS_PED.map(function (x) { return { t: x, v: x, on: x === p.estado }; }),
       function (est, b, g, err) { hacerEnVentana(b, g, err, { mz: "l_estado", id: id, estado: est }, "✓ Pedido " + tit + ": " + est); });
   }
   var TIPOS_AJ = [["desc_pct", "Descuento %", "%"], ["desc_monto", "Descuento S/", "S/"], ["precio_final", "Precio final", "S/"], ["rec_monto", "Recargo S/", "S/"], ["rec_pct", "Recargo %", "%"], ["quitar", "Quitar ajuste", ""]];
@@ -1054,7 +1101,7 @@
       mot.placeholder = tipo === "quitar" ? "Motivo (opcional)" : "Motivo (obligatorio)";
     }
     TIPOS_AJ.forEach(function (t) { var b = btn(t[1], "lc-met", function () { tipo = t[0]; pintarT(); }); b.dataset.v = t[0]; g.appendChild(b); });
-    ok = btn("💲 Guardar ajuste", "btn prim", function () {
+    ok = btn("Guardar ajuste", "btn prim", function () {
       var v = Number(val.value), m = mot.value.trim();
       if (tipo !== "quitar") {
         if (!(v > 0)) { err.textContent = "Escribe un valor mayor que 0."; val.focus(); return; }
@@ -1062,18 +1109,18 @@
         if (m.length < 3) { err.textContent = "Escribe el motivo (mínimo 3 letras)."; mot.focus(); return; }
       }
       ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
-      accion({ mz: "l_ajustar", id: id, tipo: tipo, valor: tipo === "quitar" ? 0 : v, motivo: m }).then(function () { MZ.cerrarModal(); MZ.toast("💲 Precio del pedido " + tit + " ajustado", "ok"); trasCambio(); cargarMesa(); })
-        .catch(function (e) { ok.disabled = false; ok.textContent = "💲 Guardar ajuste"; err.textContent = errTxt(e); });
+      accion({ mz: "l_ajustar", id: id, tipo: tipo, valor: tipo === "quitar" ? 0 : v, motivo: m }).then(function () { MZ.cerrarModal(); MZ.toast("Precio del pedido " + tit + " ajustado", "ok"); trasCambio(); cargarMesa(); })
+        .catch(function (e) { ok.disabled = false; ok.textContent = "Guardar ajuste"; err.textContent = errTxt(e); });
     });
     pintarT();
-    MZ.abrirModal("💲 Ajustar precio · " + tit + (p.total != null ? " · " + soles(p.total) : ""), [h("p", "vacio", "No se puede ajustar un pedido ya cobrado o entregado."), g, lv, lm, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
+    MZ.abrirModal("Ajustar precio · " + tit + (p.total != null ? " · " + soles(p.total) : ""), [h("p", "vacio", "No se puede ajustar un pedido ya cobrado o entregado."), g, lv, lm, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
   }
   function imprimirCuenta(mesa, b) {
     function enviar(otra) {
       if (b) { b.disabled = true; b.dataset.t0 = b.dataset.t0 || b.textContent; b.textContent = "Guardando…"; }
       llamar({ mz: "pedircuenta", mesa: mesa, otra: !!otra }).then(function (r) {
         if (b) { b.disabled = false; b.textContent = b.dataset.t0; }
-        if (r && r.ok) { MZ.toast("🖨 Cuenta de la mesa " + mesa + " enviada a la impresora", "ok"); trasCambio(); cargarMesa(); return; }
+        if (r && r.ok) { MZ.toast("Cuenta de la mesa " + mesa + " enviada a la impresora", "ok"); trasCambio(); cargarMesa(); return; }
         if (!otra && confirm(((r && r.error) || "No se pudo imprimir la cuenta.") + "\n\n¿Reimprimir la cuenta de todas formas?")) enviar(true);
         else if (otra) MZ.toast((r && r.error) || "No se pudo imprimir la cuenta.", "mal");
       }).catch(function () { if (b) { b.disabled = false; b.textContent = b.dataset.t0; } MZ.toast("Sin conexión: no se imprimió.", "mal"); });
@@ -1083,7 +1130,7 @@
   }
   function comprobanteMesa(mesa, total) {
     // 5-dic: el comprobante de una mesa sale SIEMPRE de su cobro (ítems congelados al cobrar): así no se mezclan mesas ni visitas
-    MZ.toast("La boleta o factura de la mesa " + mesa + " se emite al cobrarla: en «Cobrar y cerrar» elige Boleta o Factura y escribe el DNI o RUC. Si ya se cobró, emítela en 🧾 Comprobantes › Cobrado hoy.", "ok");
+    MZ.toast("La boleta o factura de la mesa " + mesa + " se emite al cobrarla: en «Cobrar y cerrar» elige Boleta o Factura y escribe el DNI o RUC. Si ya se cobró, emítela en Comprobantes › Cobrado hoy.", "ok");
     return;
     function abrir() { formComp({ ref: { mesa: mesa }, tit: "Mesa " + mesa, total: total, pedido: "Mesa " + mesa, cli: {}, tipo: "Boleta" }); }
     if (COMP) { abrir(); return; }
@@ -1093,8 +1140,8 @@
   }
   /* cuentas cerradas de hoy (mismo bloque que «Cuentas»): editar cobro, reabrir, eliminar y papelera */
   function panelCerradas(der) {
-    var cab = h("div", "lc-sal__cab"); cab.appendChild(h("h3", null, "🧾 Cuentas cerradas de hoy")); cab.appendChild(h("span", "esp"));
-    cab.appendChild(btn("🔄", "lc-a ic", function () { pedirCuentas(true); }, "Actualizar"));
+    var cab = h("div", "lc-sal__cab"); cab.appendChild(h("h3", null, "Cuentas cerradas de hoy")); cab.appendChild(h("span", "esp"));
+    cab.appendChild(conIco(btn("", "lc-a ic", function () { pedirCuentas(true); }, "Actualizar"), "repetir", "Actualizar"));
     cab.appendChild(btn("✕", "lc-a ic", function () { DM.cerradas = false; MZ.refrescar(); }, "Cerrar"));
     der.appendChild(cab);
     if (CU.dia) { CU.dia = ""; CU.datos = null; }
@@ -1105,8 +1152,8 @@
     l.forEach(function (c) { der.appendChild(filaMesa(c)); });
     var pap = CU.datos.papelera || [];
     if (pap.length) {
-      var e = h("div", "lc-cu--elim"); e.appendChild(h("h4", null, "🗑 Papelera · " + pap.length));
-      pap.forEach(function (x) { var f = filaCu("🗑 " + (x.tipo || "Eliminado") + " · " + (x.fecha || ""), (x.resumen || "") + (x.quien ? " · eliminó " + x.quien : ""), null); f.querySelector(".lc-cu__acc").appendChild(btn("↺ Recuperar", "lc-a ok", function () { recuperar(x); })); e.appendChild(f); });
+      var e = h("div", "lc-cu--elim"); e.appendChild(h("h4", null, "Papelera · " + pap.length));
+      pap.forEach(function (x) { var f = filaCu((x.tipo || "Eliminado") + " · " + (x.fecha || ""), (x.resumen || "") + (x.quien ? " · eliminó " + x.quien : ""), null); f.querySelector(".lc-cu__acc").appendChild(btn("↺ Recuperar", "lc-a ok", function () { recuperar(x); })); e.appendChild(f); });
       der.appendChild(e);
     }
   }
@@ -1138,7 +1185,6 @@
     pedirCobros(true); pedirCuentas(true); MZ.pintar();
   }
   function ayerDe(iso) { var d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
-  var CANAL_IC = { mesa: "🍽", recojo: "🥡", llevar: "🥡", delivery: "🛵", tienda: "🛍", barra: "🍷" };
   var FISCAL = { pendiente: ["Por emitir", "pend"], parcial: ["Falta emitir", "pend"], enviando: ["Enviando a SUNAT…", "env"], emitido: ["Emitido", "ok"], anulado: ["Anulado", "anul"], no_requiere: ["Sin comprobante", "nr"] };
   function cpeCod(c) { return (c.serie || "") + "-" + (c.numero || ""); }
   function esTarjeta(x) { return (x.metodos || []).some(function (m) { return /tarjeta/i.test(m.metodo || m); }); }
@@ -1174,17 +1220,17 @@
     w.appendChild(kp);
     // pidieron comprobante (pedidos que lo solicitaron y aún no se emitió)
     if (esHoy && COMP && COMP.pendientes && COMP.pendientes.length) {
-      var pc = h("section", "lc-card lc-cb__pide"); pc.appendChild(h("h3", null, "🔔 Pidieron comprobante · " + COMP.pendientes.length));
-      COMP.pendientes.forEach(function (p) { pc.appendChild(filaComp({ ref: { numero: p.numero }, tit: (CANAL_IC[p.canal] || "") + " " + (p.canal === "mesa" ? "Mesa " + p.mesa : "#" + p.nd) + " · " + (p.nombre || ""),
+      var pc = h("section", "lc-card lc-cb__pide"); pc.appendChild(h("h3", null, "Pidieron comprobante · " + COMP.pendientes.length));
+      COMP.pendientes.forEach(function (p) { pc.appendChild(filaComp({ ref: { numero: p.numero }, tit: (p.canal === "mesa" ? "Mesa " + p.mesa : "#" + p.nd) + " · " + (p.nombre || ""),
         sub: p.comprobante + (p.doc ? " · " + p.doc : "") + (p.razon ? " · " + p.razon : "") + " · " + p.hora, total: p.total, pedido: String(p.numero), cli: p, tipo: p.comprobante })); });
       w.appendChild(pc);
     }
     // filtros
     var fl = h("div", "lc-cb__filtros"), f1 = h("div", "lc-cli__chips"), f2 = h("div", "lc-cli__chips");
-    [["todos", "Todos · " + L.length], ["pend", "Por emitir · " + nPend], ["tarjeta", "💳 Tarjeta sin comprobante · " + nTar], ["emitidos", "✓ Emitidos · " + nEmi]].forEach(function (x) {
+    [["todos", "Todos · " + L.length], ["pend", "Por emitir · " + nPend], ["tarjeta", "Tarjeta sin comprobante · " + nTar], ["emitidos", "✓ Emitidos · " + nEmi]].forEach(function (x) {
       var bf = btn(x[1], "lc-chipf" + (CB.filtro === x[0] ? " on" : "") + (x[0] === "tarjeta" && nTar ? " alerta" : ""), function () { CB.filtro = x[0]; CB.ts = Date.now(); MZ.refrescar(); }); bf.setAttribute("aria-pressed", String(CB.filtro === x[0])); f1.appendChild(bf);
     });
-    [["todos", "Todo"], ["mesa", "🍽 Salón"], ["externo", "🥡🛵 Recojo y delivery"], ["tienda", "🛍 Tienda"]].forEach(function (x) {
+    [["todos", "Todo"], ["mesa", "Salón"], ["externo", "Recojo y delivery"], ["tienda", "Tienda"]].forEach(function (x) {
       var bc = btn(x[1], "lc-chipf" + (CB.canal === x[0] ? " on" : ""), function () { CB.canal = x[0]; CB.ts = Date.now(); MZ.refrescar(); }); bc.setAttribute("aria-pressed", String(CB.canal === x[0])); f2.appendChild(bc);
     });
     var bus = h("input", "campo lc-cb__q"); bus.type = "search"; bus.placeholder = "Buscar mesa, n.º, cliente o B001-…"; bus.value = CB.q; bus.setAttribute("aria-label", "Buscar cobro");
@@ -1210,7 +1256,7 @@
     pintarLista(lista);
     // comprobantes sueltos (emitidos sin una venta de referencia)
     if ((d.libres || []).length) {
-      var lb = h("section", "lc-card lc-emi"); lb.appendChild(h("h3", null, "🧾 Comprobantes sueltos · " + d.libres.length));
+      var lb = h("section", "lc-card lc-emi"); lb.appendChild(h("h3", null, "Comprobantes sueltos · " + d.libres.length));
       d.libres.forEach(function (c) { var f = h("div", "lc-emi__f" + (estCpe(c) === "anul" ? " anulado" : "")); f.appendChild(h("b", null, c.tipo + " " + cpeCod(c)));
         f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(c.total || 0))); f.appendChild(h("span", "lc-chip", c.estado || ""));
         if (estCpe(c) === "pend") f.appendChild(btn("⟳ Consultar SUNAT", "lc-a", function (ev) { consultarEstado({ cpes: [c] }, ev.currentTarget); }));
@@ -1224,7 +1270,7 @@
     var k = claveCobro(x), enCurso = !!CB.emitiendo[k], fis = enCurso ? "enviando" : x.fiscal, fz = FISCAL[fis] || [fis || "", ""];
     var f = h("div", "lc-cb__f " + fz[1] + (esTarjeta(x) && porEmitir(x) ? " tarjeta" : ""));
     f.appendChild(h("span", "lc-cb__h", x.hora || ""));
-    var t = h("div", "lc-cb__t"); t.appendChild(h("b", null, (CANAL_IC[x.canal] || "") + " " + (x.etiqueta || x.id) + (x.cliente ? " · " + x.cliente : "")));
+    var t = h("div", "lc-cb__t"); t.appendChild(h("b", null, (x.etiqueta || x.id) + (x.cliente ? " · " + x.cliente : "")));
     var mets = h("div", "lc-cb__mets"); (x.metodos || []).forEach(function (m) { mets.appendChild(h("span", "lc-cb__met" + (/tarjeta/i.test(m.metodo) ? " tar" : ""), (/tarjeta/i.test(m.metodo) ? "💳 " : "") + m.metodo + ((x.metodos.length > 1) ? " " + soles(m.monto) : ""))); });
     if (Number(x.propina) > 0) mets.appendChild(h("span", "lc-cb__met", "Propina " + soles(x.propina)));
     t.appendChild(mets); f.appendChild(t);
@@ -1233,12 +1279,12 @@
     (x.cpes || []).forEach(function (c) {
       var ec = estCpe(c), anul = ec === "anul";
       est.appendChild(btn((anul ? "⊘ " : ec === "pend" ? "⏳ " : "✓ ") + c.tipo + " " + cpeCod(c), "lc-cb__cpe" + (anul ? " anul" : ""), function () { menuCpe(c); }, "Opciones del comprobante"));
-      if (imprimible(c)) est.appendChild(btn("🖨 Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(c, ev.currentTarget); }, "Imprimir " + c.tipo + " " + cpeCod(c)));
+      if (imprimible(c)) est.appendChild(btn("Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(c, ev.currentTarget); }, "Imprimir " + c.tipo + " " + cpeCod(c)));
       var br = botonReemitir(c); if (br) est.appendChild(br);
     });
     f.appendChild(est);
     var a = h("div", "lc-cb__acc");
-    if (porEmitir(x) && !enCurso && x.puedeEmitir !== false) a.appendChild(btn(elec ? "🧾 Emitir" : "🧾 Registrar SOL", "lc-a ok", function () { formComp({ ref: x.ref, tit: x.etiqueta + (x.cliente ? " · " + x.cliente : ""), total: x.total, pedido: x.ref && x.ref.numero ? String(x.ref.numero) : x.etiqueta, cli: { nombre: x.cliente }, clave: k, dia: CB.d && CB.d.dia }); }));
+    if (porEmitir(x) && !enCurso && x.puedeEmitir !== false) a.appendChild(btn(elec ? "Emitir" : "Registrar SOL", "lc-a ok", function () { formComp({ ref: x.ref, tit: x.etiqueta + (x.cliente ? " · " + x.cliente : ""), total: x.total, pedido: x.ref && x.ref.numero ? String(x.ref.numero) : x.etiqueta, cli: { nombre: x.cliente }, clave: k, dia: CB.d && CB.d.dia }); }));
     if (enCurso) a.appendChild(btn("Emitiendo…", "lc-a", null)).disabled = true;
     if (fis === "enviando" && !enCurso) {
       a.appendChild(btn("⟳ Consultar SUNAT", "lc-a", function (ev) { consultarEstado(x, ev.currentTarget); }));
@@ -1259,11 +1305,11 @@
   function imprimirCpe(c, b) {
     if (b) { b.disabled = true; b.textContent = "Enviando…"; }
     return llamar({ mz: "l_cpe_imprimir", id: c.id }).then(norm).then(function (r) {
-      MZ.toast(r && r.ok ? "🖨 " + c.tipo + " " + cpeCod(c) + " enviada a la impresora" : (r && r.error) || "No se pudo imprimir.", r && r.ok ? "ok" : "mal");
-    }).catch(function () { MZ.toast("Sin conexión: no se imprimió.", "mal"); }).then(function () { if (b) { b.disabled = false; b.textContent = "🖨 Reimprimir"; } });
+      MZ.toast(r && r.ok ? c.tipo + " " + cpeCod(c) + " enviada a la impresora" : (r && r.error) || "No se pudo imprimir.", r && r.ok ? "ok" : "mal");
+    }).catch(function () { MZ.toast("Sin conexión: no se imprimió.", "mal"); }).then(function () { if (b) { b.disabled = false; b.textContent = "Reimprimir"; } });
   }
   function accionesCpe(cont, c) {
-    if (imprimible(c)) cont.appendChild(btn("🖨 Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(c, ev.currentTarget); }, "Imprimir " + c.tipo + " " + cpeCod(c)));
+    if (imprimible(c)) cont.appendChild(btn("Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(c, ev.currentTarget); }, "Imprimir " + c.tipo + " " + cpeCod(c)));
     if (c.anulable) cont.appendChild(btn("Anular", "lc-a mal", function () { anularLocal(c); }));
     var br = botonReemitir(c); if (br) cont.appendChild(br);
   }
@@ -1281,17 +1327,17 @@
   function botonReemitir(c) {
     if (c.reintentable) return btn("↻ Reintentar re-emisión", "lc-a ok lc-cb__imp", function (ev) { reemitir(c, ev.currentTarget); }, "Reintentar la re-emisión pendiente de " + c.tipo + " " + cpeCod(c));
     if (!c.reemitible) return c.reemitidoPor ? h("span", "lc-chip e-ent", "↻ Re-emitido: " + c.reemitidoPor)
-      : c.bajaPendiente ? h("span", "lc-chip e-prep", "⏳ Volver a emitir: cuando SUNAT confirme la baja") : null;
+      : c.bajaPendiente ? h("span", "lc-chip e-prep", "Volver a emitir: cuando SUNAT confirme la baja") : null;
     return btn("↻ Volver a emitir", "lc-a ok lc-cb__imp", function (ev) { reemitir(c, ev.currentTarget); }, "Volver a emitir " + c.tipo + " " + cpeCod(c) + " con los mismos datos");
   }
   function menuCpe(c) {
     var anul = estCpe(c) === "anul", acc = [];
-    if (imprimible(c)) acc.push(btn("🖨 Imprimir", "btn prim", function (ev) { imprimirCpe(c, ev.currentTarget).then(function () { MZ.cerrarModal(); }); }));
+    if (imprimible(c)) acc.push(btn("Imprimir", "btn prim", function (ev) { imprimirCpe(c, ev.currentTarget).then(function () { MZ.cerrarModal(); }); }));
     if (c.reemitible || c.reintentable) acc.push(btn(c.reintentable ? "↻ Reintentar re-emisión" : "↻ Volver a emitir", "btn prim", function () { MZ.cerrarModal(); reemitir(c); }));
     if (c.anulable) acc.push(btn("⊘ Anular comprobante", "btn mal", function () { MZ.cerrarModal(); anularLocal(c); }));
     var cuerpo = [h("p", null, (c.tipo || "") + " " + cpeCod(c) + " · " + soles(c.total || 0)), h("p", "lc-nota", "Estado: " + (c.estado || "—") + (c.diaEmision ? " · emitido el " + fechaTxt(c.diaEmision) : ""))];
     if (!anul && !c.anulable && c.motivoNo) cuerpo.push(h("p", "lc-nota", "No se puede anular desde aquí: " + c.motivoNo));
-    MZ.abrirModal("🧾 " + (c.tipo || "Comprobante") + " " + cpeCod(c), cuerpo, [btn("Cerrar", "btn", MZ.cerrarModal)].concat(acc));
+    MZ.abrirModal((c.tipo || "Comprobante") + " " + cpeCod(c), cuerpo, [btn("Cerrar", "btn", MZ.cerrarModal)].concat(acc));
   }
   /* «⋯»: detalle completo y las acciones de antes (cambiar pago, editar, reabrir, eliminar/anular venta) */
   function buscarCu(x) {
@@ -1304,35 +1350,35 @@
   function masCobro(x) {
     var m = buscarCu(x), acc = [];
     function ir(fn) { return function (ev) { MZ.cerrarModal(); fn(ev); }; }
-    acc.push(btn("🔎 Ver detalle", "lc-a", ir(function () { detalleMov({ ref: x.refDetalle || x.id, etiqueta: x.etiqueta, hora: x.hora, dia: CB.d && CB.d.dia }); })));
+    acc.push(btn("Ver detalle", "lc-a", ir(function () { detalleMov({ ref: x.refDetalle || x.id, etiqueta: x.etiqueta, hora: x.hora, dia: CB.d && CB.d.dia }); })));
     if (m && m.tipo === "mesa") {
-      acc.push(btn("💳 Cambiar pago", "lc-a", ir(function () { cambiarPagoMesa(m.o); })));
+      acc.push(btn("Cambiar pago", "lc-a", ir(function () { cambiarPagoMesa(m.o); })));
       if (m.o.reabrible) acc.push(btn("↩ Reabrir mesa", "lc-a", ir(function (ev) { reabrirCuenta(m.o, ev.currentTarget); })));
-      acc.push(btn("🗑 Eliminar cobro", "lc-a mal", ir(function () { eliminarCobro(m.o); })));
+      acc.push(btn("Eliminar cobro", "lc-a mal", ir(function () { eliminarCobro(m.o); })));
     } else if (m && m.tipo === "pedido") {
-      acc.push(btn("💳 Cambiar pago", "lc-a", ir(function () { cambiarPagoPedido(m.o); })));
+      acc.push(btn("Cambiar pago", "lc-a", ir(function () { cambiarPagoPedido(m.o); })));
       acc.push(btn("✎ Editar pedido", "lc-a", ir(function () { editarPedidoLocal(m.o.numero, "#" + (m.o.nro || m.o.numero) + " " + (m.o.nombre || "")); })));
-      acc.push(btn("🗑 Eliminar pedido", "lc-a mal", ir(function () { eliminarPedido(m.o.numero, "#" + (m.o.nro || m.o.numero) + " de " + (m.o.nombre || "cliente"), m.o.total); })));
+      acc.push(btn("Eliminar pedido", "lc-a mal", ir(function () { eliminarPedido(m.o.numero, "#" + (m.o.nro || m.o.numero) + " de " + (m.o.nombre || "cliente"), m.o.total); })));
     } else if (m && m.tipo === "venta") {
-      acc.push(btn("💳 Cambiar pago", "lc-a", ir(function () { cambiarPagoVenta(m.o); })));
+      acc.push(btn("Cambiar pago", "lc-a", ir(function () { cambiarPagoVenta(m.o); })));
       acc.push(btn("⊘ Anular venta", "lc-a mal", ir(function () { anularVenta(m.o); })));
     } else if (!CU.datos) { pedirCuentas(true); }
     var g = h("div", "lc-cb__mas"); acc.forEach(function (b) { g.appendChild(b); });
     var nota = (x.cpes || []).some(function (c) { return estCpe(c) !== "anul"; }) ? h("p", "lc-nota", "Tiene comprobante vigente: para eliminar o anular la venta, primero anula el comprobante.") : null;
-    MZ.abrirModal((CANAL_IC[x.canal] || "") + " " + (x.etiqueta || x.id) + " · " + soles(x.total), [g].concat(nota ? [nota] : []).concat(m || CU.datos ? [] : [h("p", "lc-nota", "Cargando opciones… vuelve a tocar «⋯» en un momento.")]), [btn("Cerrar", "btn", MZ.cerrarModal)]);
+    MZ.abrirModal((x.etiqueta || x.id) + " · " + soles(x.total), [g].concat(nota ? [nota] : []).concat(m || CU.datos ? [] : [h("p", "lc-nota", "Cargando opciones… vuelve a tocar «⋯» en un momento.")]), [btn("Cerrar", "btn", MZ.cerrarModal)]);
   }
   function bloqueEliminados() {
     var d = CU.datos || {}, vts = d.ventas || [], peds = d.pedidos || [], pap = d.papelera || [];
     var anul = vts.filter(function (v) { return v.estado === "Anulada"; }), canc = peds.filter(function (p) { return p.estado === "Cancelado"; });
-    var e = h("details", "lc-card lc-cu--elim"); e.appendChild(h("summary", null, "🗑 Eliminados y anulados · " + (pap.length + anul.length + canc.length)));
+    var e = h("details", "lc-card lc-cu--elim"); e.appendChild(h("summary", null, "Eliminados y anulados · " + (pap.length + anul.length + canc.length)));
     if (!pap.length && !anul.length && !canc.length) e.appendChild(h("p", "lc-vacio", "Nada eliminado ni anulado."));
     pap.forEach(function (x) {
-      var f = filaCu("🗑 " + (x.tipo || "Eliminado") + " · " + (x.fecha || ""), (x.resumen || "") + (x.quien ? " · eliminó " + x.quien : ""), null);
+      var f = filaCu((x.tipo || "Eliminado") + " · " + (x.fecha || ""), (x.resumen || "") + (x.quien ? " · eliminó " + x.quien : ""), null);
       f.querySelector(".lc-cu__acc").appendChild(btn("↺ Recuperar", "lc-a ok", function () { recuperar(x); }));
       e.appendChild(f);
     });
-    anul.forEach(function (v) { e.appendChild(filaCu("🛍 Venta N° " + (v.numero || v.id) + " · " + (v.hora || "") + " · ANULADA", txtLineas(v.lineas) + (v.nota ? " · " + v.nota : ""), v.total)); });
-    canc.forEach(function (p) { e.appendChild(filaCu((p.canal === "delivery" ? "🛵" : "🥡") + " #" + (p.nro || p.numero) + " " + (p.nombre || "") + " · CANCELADO", txtLineas(p.lineas), p.total)); });
+    anul.forEach(function (v) { e.appendChild(filaCu("Venta N° " + (v.numero || v.id) + " · " + (v.hora || "") + " · ANULADA", txtLineas(v.lineas) + (v.nota ? " · " + v.nota : ""), v.total)); });
+    canc.forEach(function (p) { e.appendChild(filaCu((p.canal === "delivery" ? "Delivery" : "Recojo") + " #" + (p.nro || p.numero) + " " + (p.nombre || "") + " · CANCELADO", txtLineas(p.lineas), p.total)); });
     return e;
   }
 
@@ -1352,11 +1398,11 @@
     var g = h("div", "lc-comp");
     var a = h("section", "lc-card"); a.appendChild(h("h3", null, "Pidieron comprobante · " + COMP.pendientes.length));
     if (!COMP.pendientes.length) a.appendChild(h("p", "lc-vacio", "Ningún pedido pendiente de comprobante ✓"));
-    COMP.pendientes.forEach(function (p) { a.appendChild(filaComp({ ref: { numero: p.numero }, tit: (p.canal === "mesa" ? "Mesa " + p.mesa : p.canal === "delivery" ? "🛵 Delivery" : "🥡 Recojo") + " · #" + p.nd + " · " + (p.nombre || ""),
+    COMP.pendientes.forEach(function (p) { a.appendChild(filaComp({ ref: { numero: p.numero }, tit: (p.canal === "mesa" ? "Mesa " + p.mesa : p.canal === "delivery" ? "Delivery" : "Recojo") + " · #" + p.nd + " · " + (p.nombre || ""),
       sub: p.comprobante + (p.doc ? " · " + p.doc : "") + (p.razon ? " · " + p.razon : "") + " · " + p.dia + " " + p.hora, total: p.total, pedido: String(p.numero), cli: p, tipo: p.comprobante })); });
     var b = h("section", "lc-card"); b.appendChild(h("h3", null, "Cobrado hoy · " + COMP.cobrados.length));
     if (!COMP.cobrados.length) b.appendChild(h("p", "lc-vacio", "Todavía no hay cobros hoy."));
-    COMP.cobrados.forEach(function (c) { b.appendChild(filaComp({ ref: c.tipo === "mesa" ? { cobro: c.cobro || c.cuenta } : { numero: c.numero }, tit: (c.tipo === "mesa" ? "🍽 Mesa " + c.mesa : "#" + c.numero + " " + (c.nombre || "")),
+    COMP.cobrados.forEach(function (c) { b.appendChild(filaComp({ ref: c.tipo === "mesa" ? { cobro: c.cobro || c.cuenta } : { numero: c.numero }, tit: (c.tipo === "mesa" ? "Mesa " + c.mesa : "#" + c.numero + " " + (c.nombre || "")),
       sub: c.hora + " · " + c.metodos.join(" + "), total: c.total, pedido: c.tipo === "mesa" ? (c.cuenta ? String(c.cuenta) : "Mesa " + c.mesa) : String(c.numero), emitido: c.emitido, cli: { nombre: c.nombre } })); });
     g.appendChild(a); g.appendChild(b); w.appendChild(g);
     if (elec) w.appendChild(bloqueLote());
@@ -1371,7 +1417,7 @@
       .catch(function () {}).then(function () { EMI.pidiendo = false; EMI.ts = Date.now(); if (COMP) COMP.ts = Date.now(); MZ.refrescar(); });
   }
   function bloqueEmitidos() {
-    var c = h("section", "lc-card lc-emi"); c.appendChild(h("h3", null, "🧾 Emitidos hoy"));
+    var c = h("section", "lc-card lc-emi"); c.appendChild(h("h3", null, "Emitidos hoy"));
     if (!EMI.d) { pedirEmitidos(); c.appendChild(h("p", "lc-vacio", "Cargando…")); return c; }
     if (!EMI.d.length) c.appendChild(h("p", "lc-vacio", "Todavía no se emitió ningún comprobante en este día (de 10:00 a 10:00)."));
     EMI.d.forEach(function (x) {
@@ -1379,7 +1425,7 @@
       f.appendChild(h("b", null, x.tipo + " " + x.serie + "-" + x.numero));
       f.appendChild(h("span", null, [x.hora + (x.fecha && x.dia && x.fecha !== x.dia ? " (" + x.fecha.slice(8, 10) + "/" + x.fecha.slice(5, 7) + ")" : ""), x.mesa ? "Mesa " + x.mesa : x.canal, x.cliente || "Cliente varios", x.doc, x.tasa != null ? "IGV " + x.tasa + "%" : ""].filter(Boolean).join(" · ")));
       f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(x.total || 0))); f.appendChild(h("span", "lc-chip" + (anul ? " mal" : ""), x.estado || ""));
-      if (!anul && imprimible(x)) f.appendChild(btn("🖨 Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(x, ev.currentTarget); }));
+      if (!anul && imprimible(x)) f.appendChild(btn("Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(x, ev.currentTarget); }));
       if (x.anulable && !anul) f.appendChild(btn("Anular", "lc-a mal", function () { anularLocal(x); }));
       var brE = botonReemitir(x); if (brE) f.appendChild(brE);
       c.appendChild(f);
@@ -1392,14 +1438,14 @@
       b.disabled = true; b.textContent = "Anulando…";
       llamar({ mz: "cpe_anular", id: x.id, motivo: sel.value }).then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r;
         if (!r || !r.ok) { b.disabled = false; b.textContent = "Anular comprobante"; MZ.toast((r && r.error) || "No se pudo anular.", "mal"); return; }
-        MZ.cerrarModal(); MZ.toast("🗑 " + x.tipo + " " + x.serie + "-" + x.numero + " · " + (r.estado || "Anulación enviada"), "ok"); pedirEmitidos(true); pedirCobros(true);
+        MZ.cerrarModal(); MZ.toast(x.tipo + " " + x.serie + "-" + x.numero + " · " + (r.estado || "Anulación enviada"), "ok"); pedirEmitidos(true); pedirCobros(true);
           MZ.abrirModal("✓ " + x.tipo + " " + x.serie + "-" + x.numero + " anulada", [h("p", null, "Estado: " + (r.estado || "Anulación enviada") + "."), h("p", "lc-nota", (x.tipo === "Factura" ? "La factura se da de baja con una comunicación a SUNAT: queda «Anulación enviada» y pasa a «Anulado» cuando SUNAT la confirma. " : "") + ((r.estado || "") === "Anulado" ? "¿La emitiste por error? Vuelve a emitirla con los mismos datos." : "Para no duplicar, «↻ Volver a emitir» aparece en Cobros cuando SUNAT confirme la anulación (unos minutos).")) ],
             (r.estado || "") === "Anulado" ? [btn("Listo", "btn", MZ.cerrarModal), btn("↻ Volver a emitir", "btn prim", function () { MZ.cerrarModal(); reemitir(x); })] : [btn("Entendido", "btn prim", MZ.cerrarModal)]); })
         .catch(function () { b.disabled = false; b.textContent = "Anular comprobante"; MZ.toast("Sin conexión: no se anuló.", "mal"); });
     });
     var chk = h("input"); chk.type = "checkbox"; var lab = h("label", "chk-anular"); lab.appendChild(chk); lab.appendChild(document.createTextNode(" " + "Confirmo que el cliente NO se llevó este comprobante (o lo devolvió).")); b.disabled = true;
     chk.addEventListener("change", function () { b.disabled = !chk.checked; });
-    MZ.abrirModal("🗑 Anular " + x.tipo + " " + x.serie + "-" + x.numero, [lab, h("p", null, "Total " + soles(x.total || 0) + "."), h("p", "lc-nota", "Se informa la baja a SUNAT. El comprobante no se borra: queda ANULADO. Si el cliente necesita otro, emítelo de nuevo."), sel],
+    MZ.abrirModal("Anular " + x.tipo + " " + x.serie + "-" + x.numero, [lab, h("p", null, "Total " + soles(x.total || 0) + "."), h("p", "lc-nota", "Se informa la baja a SUNAT. El comprobante no se borra: queda ANULADO. Si el cliente necesita otro, emítelo de nuevo."), sel],
       [btn("Cancelar", "btn", MZ.cerrarModal), b]);
   }
   /* Emisión en lote (Piero 4-dic): boletas simples sin DNI de lo cobrado, filtradas por método (regla del panel admin), sin imprimir. */
@@ -1412,7 +1458,7 @@
   }
   function bloqueLote() {
     var c = h("section", "lc-card lc-lote");
-    var cab = h("div", "lc-lote__cab"); cab.appendChild(h("h3", null, "⚡ Emitir en lote · boletas simples sin imprimir")); c.appendChild(cab);
+    var cab = h("div", "lc-lote__cab"); cab.appendChild(h("h3", null, "Emitir en lote · boletas simples sin imprimir")); c.appendChild(cab);
     if (!LOTE.d) { pedirLote(); c.appendChild(h("p", "lc-vacio", LOTE.pidiendo ? "Buscando ventas sin comprobante…" : "Cargando…")); return c; }
     var L = LOTE.d.pendientes || [], mets = {};
     L.forEach(function (x) { String(x.metodo || "").split(/\s*\+\s*/).forEach(function (m) { if (m) mets[m] = 1; }); });
@@ -1429,7 +1475,7 @@
       var f = h("label", "lc-lote__f" + (x.requiereDni ? " dni" : "")), ch = h("input"); ch.type = "checkbox"; ch.checked = !!LOTE.sel[x.id]; ch.disabled = !!x.requiereDni || LOTE.enviando;
       ch.addEventListener("change", function () { if (ch.checked) LOTE.sel[x.id] = 1; else delete LOTE.sel[x.id]; COMP.ts = Date.now(); MZ.refrescar(); });
       f.appendChild(ch);
-      var t = h("span", "lc-lote__t"); t.appendChild(h("b", null, ({ mesa: "🍽 Mesa", llevar: "🥡 Recojo", recojo: "🥡 Recojo", delivery: "🛵 Delivery", tienda: "🛍 Tienda" }[x.canal] || x.canal) + " · " + (x.metodo || "")));
+      var t = h("span", "lc-lote__t"); t.appendChild(h("b", null, ({ mesa: "Mesa", llevar: "Recojo", recojo: "Recojo", delivery: "Delivery", tienda: "Tienda" }[x.canal] || x.canal) + " · " + (x.metodo || "")));
       t.appendChild(h("small", null, x.requiereDni ? "Desde S/ 700 la boleta lleva DNI: emítela 1 × 1" : x.comprobanteSolicitado ? "Pidió " + x.comprobanteSolicitado : (x.califica ? "Entra por la regla" : "Fuera de la regla"))); f.appendChild(t);
       var r = LOTE.res && LOTE.res[x.id]; if (r) f.appendChild(h("span", "lc-chip " + (r.ok ? "e-ent" : "e-can"), r.ok ? "✓ " + ((r.comprobantes || [])[0] || {}).codigo : "✕ " + (r.error || "")));
       f.appendChild(h("b", null, soles(x.total))); lista.appendChild(f);
@@ -1437,7 +1483,7 @@
     });
     c.appendChild(lista);
     var err = h("p", "err");
-    var go = btn(LOTE.enviando ? "Emitiendo…" : "⚡ Emitir " + n + (n === 1 ? " boleta" : " boletas") + " · " + soles(tot), "btn prim", function () {
+    var go = btn(LOTE.enviando ? "Emitiendo…" : "Emitir " + n + (n === 1 ? " boleta" : " boletas") + " · " + soles(tot), "btn prim", function () {
       var ids = Object.keys(LOTE.sel); if (!ids.length) return;
       if (!confirm("¿Emitir " + ids.length + " boleta(s) simple(s) sin DNI por " + soles(tot) + "? No se imprime nada: quedan en Comprobantes.")) return;
       LOTE.enviando = true; LOTE.res = LOTE.res || {}; MZ.refrescar();
@@ -1448,7 +1494,7 @@
           if (!r || !r.ok) { gr.forEach(function (id) { LOTE.res[id] = { ok: false, error: (r && r.error) || "No se pudo" }; mal++; }); return; }
           (r.resultados || []).forEach(function (x) { LOTE.res[x.id] = x; if (x.ok) ok++; else mal++; }); }); });
       }, Promise.resolve()).catch(function () { err.textContent = "Se cortó la conexión: vuelve a tocar Emitir, lo ya emitido no se repite."; })
-        .then(function () { LOTE.enviando = false; MZ.toast("🧾 " + ok + " emitida(s)" + (mal ? " · " + mal + " con error" : ""), mal ? "" : "ok"); pedirLote(true); pedirComp(true); pedirCobros(true); });
+        .then(function () { LOTE.enviando = false; MZ.toast(ok + " emitida(s)" + (mal ? " · " + mal + " con error" : ""), mal ? "" : "ok"); pedirLote(true); pedirComp(true); pedirCobros(true); });
     });
     go.disabled = !n || LOTE.enviando;
     var pie = h("div", "lc-lote__pie"); pie.appendChild(h("small", "lc-nota", "La regla de qué métodos entran se cambia en Administración → Comprobantes.")); pie.appendChild(h("span", "esp")); pie.appendChild(go);
@@ -1585,7 +1631,7 @@
     cuerpo.appendChild(partesEl);
     var impChk = h("input"); impChk.type = "checkbox"; impChk.checked = MZ.leer ? MZ.leer("pg-local-impcpe", true) !== false : true;
     impChk.addEventListener("change", function () { if (MZ.guardar) MZ.guardar("pg-local-impcpe", impChk.checked); });
-    var impLab = h("label", "lc-imp-chk"); impLab.appendChild(impChk); impLab.appendChild(document.createTextNode(" 🖨 Imprimir el comprobante en la impresora del local"));
+    var impLab = h("label", "lc-imp-chk"); impLab.appendChild(impChk); impLab.appendChild(document.createTextNode(" Imprimir el comprobante en la impresora del local"));
     if (elec) cuerpo.appendChild(impLab);
     tipo.addEventListener("change", function () { pintarIgv(); recargar(tipo.value); });
     igv.addEventListener("change", function () {
@@ -1615,7 +1661,7 @@
       if (!elec && (!/^[A-Za-z0-9]{4}$/.test(d.serie) || !(Number(d.numero) > 0))) return "Escribe la serie (4 caracteres) y el número que te dio SOL.";
       return "";
     }
-    var copiar = btn("📋 Copiar detalle para SOL", "btn", function () {
+    var copiar = btn("Copiar detalle para SOL", "btn", function () {
       var d = datos(), txt = d.tipo.toUpperCase() + (d.doc ? " · " + d.doc : "") + (d.razon ? " · " + d.razon : "") + "\n" + d.detalle;
       try { navigator.clipboard.writeText(txt).then(function () { MZ.toast("Detalle copiado", "ok"); }); } catch (e) { MZ.toast("No se pudo copiar.", "mal"); }
     });
@@ -1662,7 +1708,7 @@
     });
     var pie = [btn("Cancelar", "btn", MZ.cerrarModal)]; if (!elec) pie.push(copiar); pie.push(ok);
     if (conRef) recargar(null);
-    var m = MZ.abrirModal(o.reemiteDe ? "↻ Volver a emitir " + (o.anuladoCod || "") : o.nuevo ? "🧾 Nuevo comprobante" : (elec ? "Emitir " : "Registrar ") + "boleta / factura · " + o.tit, [cuerpo], pie); m.classList.add("lc-modal-ancho");
+    var m = MZ.abrirModal(o.reemiteDe ? "↻ Volver a emitir " + (o.anuladoCod || "") : o.nuevo ? "Nuevo comprobante" : (elec ? "Emitir " : "Registrar ") + "boleta / factura · " + o.tit, [cuerpo], pie); m.classList.add("lc-modal-ancho");
   }
   /* consulta automática de documento: al completar 8 (DNI) u 11 (RUC) dígitos trae el nombre / razón social (servidor mz l_doc, con caché) */
   var DOC_MEM = {};
@@ -1679,7 +1725,7 @@
     inp.addEventListener("input", function () {
       var n = inp.value.replace(/\D/g, ""); if (n === ult) return;
       if (n.length !== 8 && n.length !== 11) { est.textContent = ""; return; }
-      ult = n; est.textContent = "🔎 Buscando " + (n.length === 8 ? "en RENIEC…" : "en SUNAT…"); est.className = "lc-doc-est";
+      ult = n; est.textContent = "Buscando " + (n.length === 8 ? "en RENIEC…" : "en SUNAT…"); est.className = "lc-doc-est";
       consultarDoc(n).then(function (r) {
         if (inp.value.replace(/\D/g, "") !== n) return;
         if (r && r.ok) { est.textContent = "✓ " + (r.razon || r.nombre) + (r.estado && r.estado !== "ACTIVO" ? " · " + r.estado : "") + (r.condicion && r.condicion !== "HABIDO" ? " · " + r.condicion : ""); est.className = "lc-doc-est ok"; alTraer(r); }
@@ -1719,24 +1765,24 @@
     var pedOk = peds.filter(function (p) { return p.estado !== "Cancelado"; }), vtOk = vts.filter(function (v) { return v.estado !== "Anulada"; });
     var g = h("div", "lc-cu");
     ordenBloques().forEach(function (b) {
-      if (b === "salon") g.appendChild(bloqueCu("salon", "🍽 Mesas", sumar(mesas, function (c) { return c.consumo; }), mesas, filaMesa, "Ninguna mesa cobrada " + (esHoy ? "hoy" : "ese día") + "."));
-      else if (b === "llevar") g.appendChild(bloqueCu("llevar", "🥡 Recojo y delivery", sumar(pedOk, function (p) { return p.total; }), pedOk, filaPedidoCu, "Ningún pedido de recojo ni delivery."));
-      else g.appendChild(bloqueCu("tienda", "🛍 Tienda", sumar(vtOk, function (v) { return v.total; }), vtOk, filaVenta, "Ninguna venta de tienda."));
+      if (b === "salon") g.appendChild(bloqueCu("salon", "Mesas", sumar(mesas, function (c) { return c.consumo; }), mesas, filaMesa, "Ninguna mesa cobrada " + (esHoy ? "hoy" : "ese día") + "."));
+      else if (b === "llevar") g.appendChild(bloqueCu("llevar", "Recojo y delivery", sumar(pedOk, function (p) { return p.total; }), pedOk, filaPedidoCu, "Ningún pedido de recojo ni delivery."));
+      else g.appendChild(bloqueCu("tienda", "Tienda", sumar(vtOk, function (v) { return v.total; }), vtOk, filaVenta, "Ninguna venta de tienda."));
     });
     var tot = sumar(mesas, function (c) { return c.consumo; }) + sumar(pedOk, function (p) { return p.total; }) + sumar(vtOk, function (v) { return v.total; });
     var res = h("p", "lc-cu__tot"); res.appendChild(h("span", null, "Total del día (sin propinas)")); res.appendChild(h("b", null, soles(tot))); g.appendChild(res);
     // eliminados y anulados (se ven atenuados; lo de la papelera se puede recuperar)
     var pap = d.papelera || [], anul = vts.filter(function (v) { return v.estado === "Anulada"; }), canc = peds.filter(function (p) { return p.estado === "Cancelado"; });
     var e = h("section", "lc-card lc-cu__blq lc-cu--elim"); e.dataset.bloque = "eliminados";
-    var ec = h("div", "lc-cu__cab"); ec.appendChild(h("h3", null, "🗑 Eliminados y anulados · " + (pap.length + anul.length + canc.length))); e.appendChild(ec);
+    var ec = h("div", "lc-cu__cab"); ec.appendChild(h("h3", null, "Eliminados y anulados · " + (pap.length + anul.length + canc.length))); e.appendChild(ec);
     if (!pap.length && !anul.length && !canc.length) e.appendChild(h("p", "lc-vacio", "Nada eliminado ni anulado."));
     pap.forEach(function (x) {
-      var f = filaCu("🗑 " + (x.tipo || "Eliminado") + " · " + (x.fecha || ""), (x.resumen || "") + (x.quien ? " · eliminó " + x.quien : ""), null);
+      var f = filaCu((x.tipo || "Eliminado") + " · " + (x.fecha || ""), (x.resumen || "") + (x.quien ? " · eliminó " + x.quien : ""), null);
       f.querySelector(".lc-cu__acc").appendChild(btn("↺ Recuperar", "lc-a ok", function () { recuperar(x); }));
       e.appendChild(f);
     });
-    anul.forEach(function (v) { e.appendChild(filaCu("🛍 Venta N° " + (v.numero || v.id) + " · " + (v.hora || "") + " · ANULADA", txtLineas(v.lineas) + (v.nota ? " · " + v.nota : ""), v.total)); });
-    canc.forEach(function (p) { e.appendChild(filaCu((p.canal === "delivery" ? "🛵" : "🥡") + " #" + (p.nro || p.numero) + " " + (p.nombre || "") + " · CANCELADO", txtLineas(p.lineas), p.total)); });
+    anul.forEach(function (v) { e.appendChild(filaCu("Venta N° " + (v.numero || v.id) + " · " + (v.hora || "") + " · ANULADA", txtLineas(v.lineas) + (v.nota ? " · " + v.nota : ""), v.total)); });
+    canc.forEach(function (p) { e.appendChild(filaCu((p.canal === "delivery" ? "Delivery" : "Recojo") + " #" + (p.nro || p.numero) + " " + (p.nombre || "") + " · CANCELADO", txtLineas(p.lineas), p.total)); });
     g.appendChild(e);
     w.appendChild(g);
   }
@@ -1756,27 +1802,27 @@
     return f;
   }
   function filaMesa(c) {
-    var f = filaCu("🍽 Mesa " + c.mesa + " · " + (c.hora || ""), [c.mozo ? "🤵 " + c.mozo : "", c.personas ? "👥 " + c.personas : "", txtPagos(c.pagos)].filter(Boolean).join(" · "), c.consumo);
+    var f = filaCu("Mesa " + c.mesa + " · " + (c.hora || ""), [c.mozo ? c.mozo : "", c.personas ? c.personas + " pers." : "", txtPagos(c.pagos)].filter(Boolean).join(" · "), c.consumo);
     var a = f.querySelector(".lc-cu__acc");
-    a.appendChild(btn("💳 Cambiar pago", "lc-a", function () { cambiarPagoMesa(c); }));
+    a.appendChild(btn("Cambiar pago", "lc-a", function () { cambiarPagoMesa(c); }));
     if (c.reabrible) a.appendChild(btn("↩ Reabrir mesa", "lc-a", function (ev) { reabrirCuenta(c, ev.currentTarget); }));
-    a.appendChild(btn("🗑 Eliminar", "lc-a mal", function () { eliminarCobro(c); }));
+    a.appendChild(btn("Eliminar", "lc-a mal", function () { eliminarCobro(c); }));
     return f;
   }
   function filaPedidoCu(p) {
-    var f = filaCu((p.canal === "delivery" ? "🛵 Delivery" : "🥡 Recojo") + " #" + (p.nro || p.numero) + " · " + (p.nombre || "") + " · " + (p.hora || ""),
-      [txtLineas(p.lineas), (p.pago || "sin método") + (p.pagoEstado ? " (" + p.pagoEstado + ")" : ""), p.estado, p.comp ? "🧾 " + p.comp + (p.compEstado ? " " + p.compEstado : "") : ""].filter(Boolean).join(" · "), p.total);
+    var f = filaCu((p.canal === "delivery" ? "Delivery" : "Recojo") + " #" + (p.nro || p.numero) + " · " + (p.nombre || "") + " · " + (p.hora || ""),
+      [txtLineas(p.lineas), (p.pago || "sin método") + (p.pagoEstado ? " (" + p.pagoEstado + ")" : ""), p.estado, p.comp ? p.comp + (p.compEstado ? " " + p.compEstado : "") : ""].filter(Boolean).join(" · "), p.total);
     var a = f.querySelector(".lc-cu__acc");
     var wa = MZ.botonWa && MZ.botonWa(p.telefono || p.tel, p.nombre, p.nro || p.numero, "lc-a wa"); if (wa) a.appendChild(wa);
-    a.appendChild(btn("💳 Cambiar pago", "lc-a", function () { cambiarPagoPedido(p); }));
+    a.appendChild(btn("Cambiar pago", "lc-a", function () { cambiarPagoPedido(p); }));
     a.appendChild(btn("✎ Editar", "lc-a", function () { editarPedidoLocal(p.numero, "#" + (p.nro || p.numero) + " " + (p.nombre || "")); }));
-    a.appendChild(btn("🗑 Eliminar", "lc-a mal", function () { eliminarPedido(p.numero, "#" + (p.nro || p.numero) + " de " + (p.nombre || "cliente"), p.total); }));
+    a.appendChild(btn("Eliminar", "lc-a mal", function () { eliminarPedido(p.numero, "#" + (p.nro || p.numero) + " de " + (p.nombre || "cliente"), p.total); }));
     return f;
   }
   function filaVenta(v) {
-    var f = filaCu("🛍 Venta N° " + (v.numero || v.id) + " · " + (v.hora || ""), [txtLineas(v.lineas), txtPagos(v.pagos), v.cajero ? "🧑 " + v.cajero : "", v.nota || ""].filter(Boolean).join(" · "), v.total);
+    var f = filaCu("Venta N° " + (v.numero || v.id) + " · " + (v.hora || ""), [txtLineas(v.lineas), txtPagos(v.pagos), v.cajero ? v.cajero : "", v.nota || ""].filter(Boolean).join(" · "), v.total);
     var a = f.querySelector(".lc-cu__acc");
-    a.appendChild(btn("💳 Cambiar pago", "lc-a", function () { cambiarPagoVenta(v); }));
+    a.appendChild(btn("Cambiar pago", "lc-a", function () { cambiarPagoVenta(v); }));
     a.appendChild(btn("⊘ Anular", "lc-a mal", function () { anularVenta(v); }));
     return f;
   }
@@ -1794,12 +1840,12 @@
     MZ.abrirModal(titulo, [h("p", "vacio", nota), g, err], [btn("Cancelar", "btn", MZ.cerrarModal)]);
   }
   function cambiarPagoPedido(p) {
-    elegirMetodo("💳 Pago del pedido #" + (p.nro || p.numero) + " · " + soles(p.total), "Ahora: " + (p.pago || "sin método") + (p.canal === "delivery" ? ". El delivery se paga solo con Yape, Plin o transferencia." : ""),
+    elegirMetodo("Pago del pedido #" + (p.nro || p.numero) + " · " + soles(p.total), "Ahora: " + (p.pago || "sin método") + (p.canal === "delivery" ? ". El delivery se paga solo con Yape, Plin o transferencia." : ""),
       metodosPedido(p.canal), p.pago, function (m) { return accion({ mz: "l_ppago", id: p.numero, metodo: m }); });
   }
   function cambiarPagoVenta(v) {
     var mets = (CU.datos && CU.datos.metodosTienda && CU.datos.metodosTienda.length ? CU.datos.metodosTienda : MET_TIENDA);
-    elegirMetodo("💳 Pago de la venta N° " + (v.numero || v.id) + " · " + soles(v.total), "Ahora: " + (txtPagos(v.pagos) || "—"), mets, (v.pagos && v.pagos[0] && v.pagos[0].metodo) || "",
+    elegirMetodo("Pago de la venta N° " + (v.numero || v.id) + " · " + soles(v.total), "Ahora: " + (txtPagos(v.pagos) || "—"), mets, (v.pagos && v.pagos[0] && v.pagos[0].metodo) || "",
       function (m) { return accion({ mz: "l_tpago", id: v.id, metodo: m }); });
   }
   function cambiarPagoMesa(c) {
@@ -1807,7 +1853,7 @@
     function enviar(lista) { return accion({ mz: "l_cobro", cuenta: c.cuenta, datos: { pagos: lista, mozoId: c.mozo_id || "", personas: c.personas || 0 } }); }
     if (pagos.length <= 1) {
       var prop = pagos[0] ? Number(pagos[0].propina) || 0 : 0;
-      elegirMetodo("💳 Pago de la mesa " + c.mesa + " · " + soles(c.consumo), "Ahora: " + (txtPagos(pagos) || "—") + ". Se cambia el método; el monto y la propina quedan igual.", mets, pagos[0] && pagos[0].metodo,
+      elegirMetodo("Pago de la mesa " + c.mesa + " · " + soles(c.consumo), "Ahora: " + (txtPagos(pagos) || "—") + ". Se cambia el método; el monto y la propina quedan igual.", mets, pagos[0] && pagos[0].metodo,
         function (m) { return enviar([{ metodo: m, monto: c.consumo, propina: prop }]); });
       return;
     }
@@ -1847,16 +1893,16 @@
         .catch(function (e) { ok.disabled = false; ok.textContent = "Guardar pagos"; err.textContent = errTxt(e); });
     });
     pintarP();
-    MZ.abrirModal("💳 Pagos de la mesa " + c.mesa + " · consumo " + soles(c.consumo), [h("p", "vacio", "Los pagos deben sumar el consumo. La propina va aparte."), zona, res, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
+    MZ.abrirModal("Pagos de la mesa " + c.mesa + " · consumo " + soles(c.consumo), [h("p", "vacio", "Los pagos deben sumar el consumo. La propina va aparte."), zona, res, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
   }
   function eliminarCobro(c) {
     if (!confirm("¿Eliminar el cobro de la mesa " + c.mesa + " (" + soles(c.consumo) + ", " + (c.hora || "") + ")?" + (c.reabrible ? "\n\nLa cuenta vuelve a quedar abierta para cobrarla de nuevo." : "") + "\n\nQueda en «Eliminados» y se puede recuperar.")) return;
-    accion({ mz: "l_elimcobro", cuenta: c.cuenta }).then(function () { MZ.toast("🗑 Cobro de la mesa " + c.mesa + " eliminado", "ok"); trasCambio(); }).catch(function (e) { MZ.toast(errTxt(e), "mal"); });
+    accion({ mz: "l_elimcobro", cuenta: c.cuenta }).then(function () { MZ.toast("Cobro de la mesa " + c.mesa + " eliminado", "ok"); trasCambio(); }).catch(function (e) { MZ.toast(errTxt(e), "mal"); });
   }
   function eliminarPedido(id, txt, total) {
     if (!confirm("¿Eliminar el pedido " + txt + (total != null ? " (" + soles(total) + ")" : "") + "?\n\nSe quita de cocina, de la caja y de los reportes. Queda en «Eliminados» de 💰 Cuentas y se puede recuperar.")) return;
     accion({ mz: "l_elimped", id: id }).then(function () {
-      MZ.toast("🗑 Pedido " + txt + " eliminado", "ok");
+      MZ.toast("Pedido " + txt + " eliminado", "ok");
       S.externos = (S.externos || []).filter(function (x) { return x.id !== id; }); MZ.pintar(); trasCambio();
     }).catch(function (e) { MZ.toast(errTxt(e), "mal"); });
   }
@@ -1961,7 +2007,7 @@
     chk.appendChild(cb); chk.appendChild(h("span", null, "Si el programa de impresión no responde, imprimir por Chrome desde esta computadora (respaldo)."));
     cuerpo.appendChild(chk);
     cuerpo.appendChild(h("p", "lc-nota", "La impresión automática la hace el servidor con el programa de la computadora del local. Este panel solo muestra su estado y, si el programa se cae, imprime lo pendiente para que no se pierda ninguna comanda."));
-    MZ.abrirModal("🖨 Impresora del local", [cuerpo], [btn("Cerrar", "btn", MZ.cerrarModal)]);
+    MZ.abrirModal("Impresora del local", [cuerpo], [btn("Cerrar", "btn", MZ.cerrarModal)]);
   }
   function imprimirPendientes() {
     var imp = T && T.imp;
@@ -1987,7 +2033,7 @@
       if (!r.trabajos.length) { if (manual) MZ.toast("No hay tickets pendientes", "ok"); return; }
       imprimirTickets(r.trabajos);
       llamar({ mz: "l_colaok", ids: r.trabajos.map(function (t) { return t.id; }) }).catch(function () {});
-      MZ.toast("🖨 Imprimiendo " + r.trabajos.length + " ticket(s) por Chrome (respaldo)", "ok");
+      MZ.toast("Imprimiendo " + r.trabajos.length + " ticket(s) por Chrome (respaldo)", "ok");
       setTimeout(function () { pedirTablero(true); }, 5000);
     }).catch(function () {}).then(function () { tomando = false; });
   }
@@ -2009,7 +2055,7 @@
   var tiendaNodo = null, tiendaApp = null, INS = null;
   function vistaTienda(w) {
     var sub = S.tiendaSub || MZ.leer(K.tiendaSub, "vender");
-    var seg = MZ.segmento([["vender", "🛍 Vender"], ["compra", "📦 Registrar compra"]], sub, function (v) { S.tiendaSub = v; MZ.guardar(K.tiendaSub, v); MZ.pintar(); });
+    var seg = MZ.segmento([["vender", "Vender"], ["compra", "Registrar compra"]], sub, function (v) { S.tiendaSub = v; MZ.guardar(K.tiendaSub, v); MZ.pintar(); });
     seg.classList.add("lc-seg"); w.querySelector(".lc-cab").appendChild(seg);
     if (sub === "compra") { vistaCompra(w); return; }
     if (!tiendaNodo) {
@@ -2131,11 +2177,11 @@
   /* detalle completo de un movimiento del cierre (pedido, mesa, cliente, entrega, ítems, pagos, comprobante): mz l_mov_detalle {ref} */
   function detalleMov(x) {
     var cuerpo = h("div", "lc-det"); cuerpo.appendChild(h("p", "lc-vacio", "Cargando detalle…"));
-    MZ.abrirModal("🧾 " + (x.etiqueta || "Movimiento") + (x.hora ? " · " + x.hora : ""), [cuerpo], [btn("Cerrar", "btn", MZ.cerrarModal)]);
+    MZ.abrirModal((x.etiqueta || "Movimiento") + (x.hora ? " · " + x.hora : ""), [cuerpo], [btn("Cerrar", "btn", MZ.cerrarModal)]);
     llamar({ mz: "l_mov_detalle", ref: x.ref, dia: x.dia || (CI.d && CI.d.fecha) || CI.fecha || "" }).then(function (r) {
       r = r && r.r && r.r.ok != null ? r.r : r; cuerpo.textContent = "";
       if (!r || !r.ok) { cuerpo.appendChild(h("p", "err", (r && r.error) || "No se pudo cargar el detalle.")); return; }
-      var ENT = { salon: "🍽 Salón", mesa: "🍽 Salón", llevar: "🥡 Recojo", recojo: "🏃 Recojo en local", delivery: "🛵 Delivery", tienda: "🛍 Tienda", web: "🌐 Web" };
+      var ENT = { salon: "Salón", mesa: "Salón", llevar: "Recojo", recojo: "Recojo en local", delivery: "Delivery", tienda: "Tienda", web: "Web" };
       function fila(k, v) { if (v == null || v === "" || v === 0) return; var f = h("div", "lc-det__f"); f.appendChild(h("span", null, k)); f.appendChild(h("b", null, String(v))); cuerpo.appendChild(f); }
       var en = r.entrega || {}, cl = r.cliente || {}, hs = r.horas || {};
       fila("Tipo", ENT[en.tipo] || ENT[r.canal] || r.canal || en.tipo);
@@ -2183,7 +2229,7 @@
       g.appendChild(dia);
     }
     if (d.autoCierre && (d.autoCierre.mesas || d.autoCierre.emitidas || d.autoCierre.fallidas)) {
-      var ac = d.autoCierre; g.appendChild(h("p", "lc-ci__auto", "🌙 Cierre automático 00:00: " + [(ac.mesas ? (ac.mesas.length || ac.mesas) + " mesa(s) cerrada(s)" : ""), (ac.emitidas ? (ac.emitidas.length || ac.emitidas) + " boleta(s) emitida(s)" : ""), (ac.fallidas ? (ac.fallidas.length || ac.fallidas) + " boleta(s) con error (quedan pendientes)" : "")].filter(Boolean).join(" · ")));
+      var ac = d.autoCierre; g.appendChild(h("p", "lc-ci__auto", "Cierre automático 00:00: " + [(ac.mesas ? (ac.mesas.length || ac.mesas) + " mesa(s) cerrada(s)" : ""), (ac.emitidas ? (ac.emitidas.length || ac.emitidas) + " boleta(s) emitida(s)" : ""), (ac.fallidas ? (ac.fallidas.length || ac.fallidas) + " boleta(s) con error (quedan pendientes)" : "")].filter(Boolean).join(" · ")));
     }
     var top = h("section", "lc-ci__top");
     function kpi(t, val, sub, cls) { var k = h("div", "lc-ci__k" + (cls ? " " + cls : "")); k.appendChild(h("span", null, t)); k.appendChild(h("b", null, val)); if (sub) k.appendChild(h("small", null, sub)); top.appendChild(k); }
@@ -2207,11 +2253,11 @@
       g.appendChild(cp);
     }
     var avisos = [];
-    if (d.mesasAbiertas) avisos.push("🍽 Quedan " + d.mesasAbiertas + (d.mesasAbiertas === 1 ? " mesa abierta" : " mesas abiertas"));
-    if (d.pendientesCobro) avisos.push("💲 " + d.pendientesCobro + " pedido(s) sin cobrar");
-    if (d.cpe && d.cpe.pendientes) avisos.push("🧾 " + d.cpe.pendientes + " comprobante(s) por emitir");
+    if (d.mesasAbiertas) avisos.push("Quedan " + d.mesasAbiertas + (d.mesasAbiertas === 1 ? " mesa abierta" : " mesas abiertas"));
+    if (d.pendientesCobro) avisos.push(d.pendientesCobro + " pedido(s) sin cobrar");
+    if (d.cpe && d.cpe.pendientes) avisos.push(d.cpe.pendientes + " comprobante(s) por emitir");
     if (avisos.length) { var av = h("div", "lc-ci__av"); avisos.forEach(function (a) { av.appendChild(h("span", null, a)); }); g.appendChild(av); }
-    var c1 = h("section", "lc-card lc-ci__c"); c1.appendChild(h("h3", null, "💳 Por método de pago"));
+    var c1 = h("section", "lc-card lc-ci__c"); c1.appendChild(h("h3", null, "Por método de pago"));
     var tot = v.total || 0;
     // métodos fijos (Piero 5-dic): Efectivo, Yape, Plin, Tarjeta, Transferencia siempre visibles; al tocar uno se despliegan sus movimientos
     var FIJOS = ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"];
@@ -2241,9 +2287,9 @@
       }
     });
     if (!tot) c1.appendChild(h("p", "lc-vacio", "Todavía no hay cobros en este día."));
-    var c2 = h("section", "lc-card lc-ci__c"); c2.appendChild(h("h3", null, "📍 Por canal"));
-    [["mesa", "🍽 Salón"], ["llevar", "🥡 Recojo"], ["delivery", "🛵 Delivery"], ["tienda", "🛍 Tienda"]].forEach(function (x) { if (pc[x[0]] == null) return; var f = h("div", "lc-ci__f"); f.appendChild(h("span", null, x[1])); f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(pc[x[0]]))); c2.appendChild(f); });
-    var c3 = h("section", "lc-card lc-ci__c lc-ci__caja"); c3.appendChild(h("h3", null, "💵 Cuadre de caja"));
+    var c2 = h("section", "lc-card lc-ci__c"); c2.appendChild(h("h3", null, "Por canal"));
+    [["mesa", "Salón"], ["llevar", "Recojo"], ["delivery", "Delivery"], ["tienda", "Tienda"]].forEach(function (x) { if (pc[x[0]] == null) return; var f = h("div", "lc-ci__f"); f.appendChild(h("span", null, x[1])); f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(pc[x[0]]))); c2.appendChild(f); });
+    var c3 = h("section", "lc-card lc-ci__c lc-ci__caja"); c3.appendChild(h("h3", null, "Cuadre de caja"));
     [["Fondo inicial", ef.fondo], ["Ventas en efectivo", ef.ventas], ["Otros ingresos", ef.ingresos], ["Retiros", ef.retiros && -Math.abs(ef.retiros)], ["Compras pagadas de caja", ef.compras && -Math.abs(ef.compras)], ["Ajustes y transferencias", ef.ajustes]].forEach(function (x) {
       if (x[1] == null || x[1] === 0) return; var f = h("div", "lc-ci__f"); f.appendChild(h("span", null, x[0])); f.appendChild(h("span", "esp")); f.appendChild(h("b", null, soles(x[1]))); c3.appendChild(f);
     });
@@ -2269,16 +2315,16 @@
       errC.textContent = ""; bG.disabled = true; bG.textContent = "Guardando…";
       llamar({ mz: "l_cierre_guardar", fecha: d.fecha || "", contado: Number(inC.value), destino: destino, monto_retirado: destino === "caja_grande" ? Number(inR.value || inC.value) : 0, nota: nota.value.trim(), idem: "cierre-" + (d.fecha || "") + "-" + inC.value + "-" + destino })
         .then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r; if (!r || !r.ok) { bG.disabled = false; bG.textContent = "✓ Cerrar el día"; errC.textContent = (r && r.error) || "No se pudo guardar."; return; }
-          MZ.toast("🌙 Cierre guardado" + (destino === "caja_grande" ? " · pasó a la caja grande" : ""), "ok"); pedirCierre(true); })
+          MZ.toast("Cierre guardado" + (destino === "caja_grande" ? " · pasó a la caja grande" : ""), "ok"); pedirCierre(true); })
         .catch(function () { bG.disabled = false; bG.textContent = "✓ Cerrar el día"; errC.textContent = "Sin conexión. Reintenta: no se duplica."; });
     });
     if (d.puedeGuardar === false) { bG.disabled = true; errC.textContent = "Este día ya no se puede cerrar desde aquí."; }
     c3.appendChild(errC); c3.appendChild(bG);
-    var c4 = h("section", "lc-card lc-ci__c"); c4.appendChild(h("h3", null, "🛍 Queda en tienda (sin cocina)"));
+    var c4 = h("section", "lc-card lc-ci__c"); c4.appendChild(h("h3", null, "Queda en tienda (sin cocina)"));
     var st = d.stockSinCocina || [];
     if (!st.length) c4.appendChild(h("p", "lc-vacio", "Sin productos con stock registrado."));
     st.forEach(function (x) { var f = h("div", "lc-ci__f" + (x.bajo ? " bajo" : "")); f.appendChild(h("span", null, (x.bajo ? "⚠️ " : "") + x.nombre)); f.appendChild(h("span", "esp")); f.appendChild(h("b", null, (Math.round((x.stock || 0) * 100) / 100) + " " + (x.unidad || ""))); c4.appendChild(f); });
-    var c5 = h("section", "lc-card lc-ci__c"); c5.appendChild(h("h3", null, "🏆 Lo más vendido"));
+    var c5 = h("section", "lc-card lc-ci__c"); c5.appendChild(h("h3", null, "Lo más vendido"));
     (d.topProductos || []).slice(0, 8).forEach(function (x, i) { var f = h("div", "lc-ci__f"); f.appendChild(h("span", null, (i + 1) + ". " + x.nombre)); f.appendChild(h("span", "esp")); f.appendChild(h("small", null, "×" + x.cant + " · ")); f.appendChild(h("b", null, soles(x.total))); c5.appendChild(f); });
     if (!(d.topProductos || []).length) c5.appendChild(h("p", "lc-vacio", "—"));
     var cols = h("div", "lc-ci__cols"), a = h("div", "lc-ci__col"), b2 = h("div", "lc-ci__col");
@@ -2303,7 +2349,7 @@
       MZ.guardar(clave, true);
     } else try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, "1"); } catch (e) { return; }
     var cuerpo = h("div"); cuerpo.appendChild(h("p", null, "Ya cerraron las mesas. ¿Vemos el resumen del día y cuadramos la caja?"));
-    MZ.abrirModal("🌙 Cierre del día", [cuerpo], [btn("Ahora no", "btn", MZ.cerrarModal), btn("Ver el cierre", "btn prim", function () { MZ.cerrarModal(); irTab("cierre"); })]);
+    MZ.abrirModal("Cierre del día", [cuerpo], [btn("Ahora no", "btn", MZ.cerrarModal), btn("Ver el cierre", "btn prim", function () { MZ.cerrarModal(); irTab("cierre"); })]);
   }
   var ultHC = null;   // al entrar o salir del horario de cierre se repinta una vez para mostrar u ocultar la pestaña
   setInterval(function () { try { if (S && S.recibido) { var hc = horaDeCierre(); if (ultHC !== null && hc !== ultHC) MZ.pintar(); ultHC = hc; avisoCierre(); } } catch (e) {} }, 60000);
@@ -2418,7 +2464,7 @@
     var selO = h("select", "campo lc-cli__sel"); [["recientes", "↓ Más recientes"], ["pedidos", "↓ Más pedidos"], ["gasto", "↓ Más gasto"], ["nombre", "A → Z"]].forEach(function (x) { var o = h("option", null, x[1]); o.value = x[0]; selO.appendChild(o); });
     selO.value = CLI.orden; selO.addEventListener("change", function () { CLI.orden = selO.value; pintarCliRes(); });
     var chipsF = h("div", "lc-cli__chips");
-    [["todos", "Todos"], ["frecuentes", "⭐ Frecuentes"], ["delivery", "🛵 Con dirección"], ["nuevos", "🆕 Nuevos"], ["inactivos", "💤 +30 días sin pedir"]].forEach(function (x) {
+    [["todos", "Todos"], ["frecuentes", "Frecuentes"], ["delivery", "Con dirección"], ["nuevos", "Nuevos"], ["inactivos", "+30 días sin pedir"]].forEach(function (x) {
       var b = btn(x[1], "lc-chipf" + (CLI.filtro === x[0] ? " on" : ""), function () { CLI.filtro = x[0]; Array.prototype.forEach.call(chipsF.children, function (y) { y.classList.toggle("on", y === b); }); pintarCliRes(); });
       chipsF.appendChild(b);
     });
@@ -2447,9 +2493,9 @@
       var ini = h("span", "lc-clif__av", String(c.nombre || "?").trim().split(/\s+/).slice(0, 2).map(function (x) { return x.charAt(0); }).join("").toUpperCase() || "?");
       b.appendChild(ini);
       b.appendChild(h("b", null, c.nombre || c.razon || "Sin nombre"));
-      b.appendChild(h("small", null, [c.tel ? "📞 " + c.tel : "", c.doc ? (String(c.doc).length === 11 ? "🏢 RUC " : "🪪 DNI ") + c.doc : "", (c.pedidos || 0) + (c.pedidos === 1 ? " compra" : " compras"), c.gasto ? soles(c.gasto) : "", c.ultimo ? "último " + c.ultimo : ""].filter(Boolean).join(" · ")));
-      if (c.razon && c.razon !== c.nombre) b.appendChild(h("small", null, "🏢 " + c.razon));
-      if (c.dir) b.appendChild(h("small", null, "📍 " + c.dir));
+      b.appendChild(h("small", null, [c.tel ? "Tel. " + c.tel : "", c.doc ? (String(c.doc).length === 11 ? "RUC " : "DNI ") + c.doc : "", (c.pedidos || 0) + (c.pedidos === 1 ? " compra" : " compras"), c.gasto ? soles(c.gasto) : "", c.ultimo ? "último " + c.ultimo : ""].filter(Boolean).join(" · ")));
+      if (c.razon && c.razon !== c.nombre) b.appendChild(h("small", null, c.razon));
+      if (c.dir) b.appendChild(h("small", null, c.dir));
       res.appendChild(b);
     });
   }
@@ -2469,34 +2515,34 @@
     var c = CLI.ficha.cliente;
     d.appendChild(h("h2", "lc-cli__nom", c.nombre || c.razon || "Cliente"));
     var datos = h("div", "lc-cli__datos");
-    if (c.tel) datos.appendChild(h("span", null, "📞 " + c.tel));
-    if (c.doc) datos.appendChild(h("span", null, (String(c.doc).length === 11 ? "🏢 RUC " : "🪪 DNI ") + c.doc + (c.razon && c.razon !== c.nombre ? " · " + c.razon : "")));
-    if (c.dir_fiscal) datos.appendChild(h("span", null, "🏛 Dirección fiscal: " + c.dir_fiscal));
+    if (c.tel) datos.appendChild(h("span", null, "Tel. " + c.tel));
+    if (c.doc) datos.appendChild(h("span", null, (String(c.doc).length === 11 ? "RUC " : "DNI ") + c.doc + (c.razon && c.razon !== c.nombre ? " · " + c.razon : "")));
+    if (c.dir_fiscal) datos.appendChild(h("span", null, "Dirección fiscal: " + c.dir_fiscal));
     if (c.correo) datos.appendChild(h("span", null, "✉ " + c.correo));
     datos.appendChild(h("span", null, (c.pedidos || 0) + (c.pedidos === 1 ? " compra" : " compras") + (c.ultimo ? " · último " + c.ultimo : "")));
-    if (c.dir) datos.appendChild(h("span", null, "📍 " + c.dir + (c.ref ? " · " + c.ref : "") + (c.zona ? " · " + c.zona : "")));
-    if (c.suele && c.suele.length) datos.appendChild(h("span", null, "⭐ Suele pedir: " + c.suele.join(", ")));
+    if (c.dir) datos.appendChild(h("span", null, c.dir + (c.ref ? " · " + c.ref : "") + (c.zona ? " · " + c.zona : "")));
+    if (c.suele && c.suele.length) datos.appendChild(h("span", null, "Suele pedir: " + c.suele.join(", ")));
     d.appendChild(datos);
     var acc = h("div", "lc-cli__acc");
-    acc.appendChild(btn("🧾 Comprobante con sus datos", "btn", function () {
+    acc.appendChild(btn("Comprobante con sus datos", "btn", function () {
       var esRuc = String(c.doc || "").length === 11;
       formComp({ nuevo: true, tit: "Nuevo", total: 0, tipo: esRuc ? "Factura" : "Boleta", cli: { doc: c.doc || "", razon: c.razon || c.nombre || "", nombre: c.nombre || "", direccion: c.dir_fiscal || "", correo: c.correo || "", telefono: c.tel || "" } });
     }));
-    if (c.tel) acc.appendChild(btn("🛵 Nuevo delivery", "btn prim", function () { S.preCli = { tipo: "delivery", nombre: c.nombre, tel: c.tel, dir: c.dir, ref: c.ref, lat: c.lat, lng: c.lng }; MZ.nuevoExterno(MZ.DL); MZ.toast("Elige los productos: sus datos ya van en el formulario.", "ok"); }));
+    if (c.tel) acc.appendChild(btn("Nuevo delivery", "btn prim", function () { S.preCli = { tipo: "delivery", nombre: c.nombre, tel: c.tel, dir: c.dir, ref: c.ref, lat: c.lat, lng: c.lng }; MZ.nuevoExterno(MZ.DL); MZ.toast("Elige los productos: sus datos ya van en el formulario.", "ok"); }));
     if (c.tel) {
-      acc.appendChild(btn("🥡 Recojo", "btn", function () { S.preCli = { tipo: "recojo", nombre: c.nombre, tel: c.tel }; MZ.nuevoExterno(MZ.LL); }));
-      var t = h("a", "btn", "📞 Llamar"); t.href = "tel:" + c.tel; acc.appendChild(t);
+      acc.appendChild(btn("Recojo", "btn", function () { S.preCli = { tipo: "recojo", nombre: c.nombre, tel: c.tel }; MZ.nuevoExterno(MZ.LL); }));
+      var t = h("a", "btn", "Llamar"); t.href = "tel:" + c.tel; acc.appendChild(t);
       var wa = h("a", "btn", "WhatsApp"); wa.href = "https://wa.me/51" + c.tel; wa.target = "_blank"; wa.rel = "noopener"; acc.appendChild(wa);
     }
-    if (c.lat != null) { var m = h("a", "btn", "🗺 Ubicación"); m.href = MZ.mapsUrl({ lat: c.lat, lng: c.lng }); m.target = "_blank"; m.rel = "noopener"; acc.appendChild(m); }
+    if (c.lat != null) { var m = h("a", "btn", "Ubicación"); m.href = MZ.mapsUrl({ lat: c.lat, lng: c.lng }); m.target = "_blank"; m.rel = "noopener"; acc.appendChild(m); }
     // bloquear / desbloquear pedidos web de este celular (servidor Fase2.gs: Config telefonos_bloqueados)
-    if (c.bloqueado != null && c.tel) acc.appendChild(btn(c.bloqueado ? "✓ Desbloquear pedidos web" : "🚫 Bloquear pedidos web", "btn peq", function (ev) {
+    if (c.bloqueado != null && c.tel) acc.appendChild(btn(c.bloqueado ? "✓ Desbloquear pedidos web" : "Bloquear pedidos web", "btn peq", function (ev) {
       var bq = !c.bloqueado, b2 = ev.currentTarget;
       if (bq && !confirm("¿Bloquear los pedidos web del " + c.tel + "? No podrá pedir por la carta ni el QR hasta que lo desbloquees.")) return;
       b2.disabled = true; b2.textContent = "Guardando…";
       llamar({ mz: "l_bloquear", tel: c.tel, bloquear: bq }).then(function (r) {
-        if (!r || !r.ok) { b2.disabled = false; b2.textContent = bq ? "🚫 Bloquear pedidos web" : "✓ Desbloquear pedidos web"; MZ.toast((r && r.error) || "No se pudo.", "mal"); return; }
-        c.bloqueado = bq; MZ.toast(bq ? "🚫 " + c.tel + " bloqueado para pedidos web" : "✓ " + c.tel + " desbloqueado", "ok"); pintarFicha();
+        if (!r || !r.ok) { b2.disabled = false; b2.textContent = bq ? "Bloquear pedidos web" : "✓ Desbloquear pedidos web"; MZ.toast((r && r.error) || "No se pudo.", "mal"); return; }
+        c.bloqueado = bq; MZ.toast(bq ? c.tel + " bloqueado para pedidos web" : "✓ " + c.tel + " desbloqueado", "ok"); pintarFicha();
       }).catch(function () { b2.disabled = false; MZ.toast("Sin conexión.", "mal"); });
     }));
     d.appendChild(acc);
@@ -2504,7 +2550,7 @@
     if (!CLI.ficha.historial) { d.appendChild(h("p", "lc-vacio", "Cargando…")); return; }
     if (CLI.ficha.error) d.appendChild(h("p", "err", CLI.ficha.error));
     CLI.ficha.historial.forEach(function (p) {
-      var f = h("div", "lc-hp"); f.appendChild(h("b", null, [p.fecha, ({ delivery: "🛵 Delivery", mesa: "🍽 Mesa", tienda: "🛍 Tienda", recojo: "🥡 Recojo", llevar: "🥡 Recojo", barra: "🍷 Barra", comprobante: "🧾 Comprobante" }[p.canal] || p.canal || ""), p.n ? "#" + p.n : "", p.estado || "", p.comprobante ? "🧾 " + p.comprobante : ""].filter(Boolean).join(" · ")));
+      var f = h("div", "lc-hp"); f.appendChild(h("b", null, [p.fecha, ({ delivery: "Delivery", mesa: "Mesa", tienda: "Tienda", recojo: "Recojo", llevar: "Recojo", barra: "Barra", comprobante: "Comprobante" }[p.canal] || p.canal || ""), p.n ? "#" + p.n : "", p.estado || "", p.comprobante ? "🧾 " + p.comprobante : ""].filter(Boolean).join(" · ")));
       f.appendChild(h("small", null, String(p.detalle || "").replace(/ — S\/ [\d.]+/g, "").replace(/\n/g, " · "))); f.appendChild(h("span", "lc-hp__m", soles(p.total))); d.appendChild(f);
     });
   }
@@ -2549,6 +2595,8 @@
   });
 
   window.PG_LOCAL = {
+    /* Administración abre el local embebido en una pestaña concreta (Salón, Tienda…) */
+    ir: function (t) { if (MZ && tabValida(t)) { MZ.cerrarModal(); irTab(t); } },
     iniciar: function (nucleo) {
       MZ = nucleo; S = MZ.S; h = MZ.h; btn = MZ.btn; soles = MZ.soles;
       vistos = MZ_leerVistos();
