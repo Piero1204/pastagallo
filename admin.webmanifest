@@ -1,0 +1,15 @@
+{
+  "id": "/g",
+  "name": "Pasta Gallo · Administración",
+  "short_name": "Pasta Gallo",
+  "description": "Administración de Pasta Gallo.",
+  "start_url": "/g",
+  "scope": "/g",
+  "display": "standalone",
+  "background_color": "#1d1416",
+  "theme_color": "#1d1416",
+  "icons": [
+    { "src": "/local-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/local-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

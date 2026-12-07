@@ -396,6 +396,7 @@ body{background:var(--bg)}
 body.modo-emb .der{height:100vh;height:100dvh;min-height:0}
 body.modo-emb .cont{flex:none;padding-bottom:12px}
 body.modo-emb .cab{margin-bottom:0}
+@media (max-width:600px){body.modo-emb .cab{display:none}body.modo-emb .pest{margin-top:2px}}
 /* buscador */
 .pal{position:fixed;inset:0;z-index:60;background:rgba(20,14,15,.38);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;animation:aparece .12s ease-out}
 .pal__c{width:100%;max-width:560px;background:var(--sup);border-radius:18px;box-shadow:var(--sombra2);overflow:hidden}

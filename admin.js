@@ -85,13 +85,13 @@
      Cada subpanel: [nombre, ícono, destino, grupo]. destino:
        {nat:"id"}            vista propia (admin-vistas.js)
        {id:"x", v, a, x}     sección del panel completo, mostrada aquí dentro
-       {panel:"rol"}         panel del equipo (mozo, local, cocina, cajero, repartidor), aquí dentro
+       {panel:"rol", tab}    panel del local (en la pestaña tab) o pantalla de cocina, aquí dentro
        {url:"/"}             página pública (pestaña nueva) */
   var MODS = [
     { id: "operaciones", n: "Operaciones", ic: "pedidos", subs: [
-      ["Pedidos", "lista", { nat: "pedidos" }], ["Salón", "mesa", { id: "salon", v: "pedidos", a: "salon" }],
+      ["Pedidos", "lista", { nat: "pedidos" }], ["Salón", "mesa", { panel: "local", tab: "salon" }],
       ["Delivery y zonas", "mapa", { id: "delivery", v: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],
-      ["Cocina", "cocina", { id: "cocinaCfg", v: "cocina" }], ["Venta de tienda", "tienda", { id: "tiendaVenta", v: "tienda", x: { tab: "🛒 Vender" } }]] },
+      ["Cocina", "cocina", { id: "cocinaCfg", v: "cocina" }], ["Tienda", "tienda", { panel: "local", tab: "tienda" }], ["Pantalla de cocina", "pantallas", { panel: "cocina" }]] },
     { id: "caja", n: "Caja y cobros", ic: "caja", subs: [
       ["Caja del día", "caja", { nat: "caja" }], ["Cuentas", "recibo", { nat: "cuentas" }], ["Comprobantes", "recibo", { nat: "comprobantes" }],
       ["Gastos de caja", "lista", { nat: "gastos" }], ["Propinas", "persona", { nat: "propinas" }], ["Pagos a repartidores", "moto", { nat: "pagosReparto" }],
@@ -112,9 +112,6 @@
     { id: "equipo", n: "Equipo", ic: "equipo", subs: [
       ["Personal", "equipo", { id: "personal", v: "personal", x: { sel: "#persVolverBtn" } }], ["Turnos", "calendario", { id: "turnos", v: "personal", x: { sel: '[data-s="turnos"]' } }],
       ["Rendimiento", "finanzas", { id: "rend", v: "personal", x: { sel: '[data-s="rend"]' } }], ["Historial de cambios", "reloj", { id: "histPers", v: "personal", x: { sel: '[data-s="hist"]' } }]] },
-    { id: "paneles", n: "Paneles del equipo", ic: "pantallas", subs: [
-      ["Panel del local", "pantallas", { panel: "local" }], ["Mozo", "mesa", { panel: "mozo" }], ["Cocina", "cocina", { panel: "cocina" }],
-      ["Tienda", "tienda", { panel: "cajero" }], ["Repartidor", "moto", { panel: "repartidor" }]] },
     { id: "config", n: "Configuración", ic: "config", grupos: true, subs: [
       ["Local y horarios", "reloj", { id: "comercio", v: "comercio" }, "Operación"], ["Mesas y QR", "mesa", { id: "mesas", v: "mesas" }, "Operación"],
       ["Reglas del salón", "lista", { id: "reglas", v: "personal", x: { sel: '[data-s="reglas"]' } }, "Operación"],
@@ -122,7 +119,7 @@
       ["Ajustes generales", "config", { id: "ajustes", v: "ajustes" }, "Sistema"], ["Datos (hojas)", "tabla", { id: "hojas", v: "hojas" }, "Sistema"]] }
   ];
   function modPorId(id) { return MODS.filter(function (m) { return m.id === id; })[0]; }
-  function subId(x) { var d = x[2]; return d.nat || d.id || (d.panel ? "p-" + d.panel : ""); }
+  function subId(x) { var d = x[2]; return d.nat || d.id || (d.panel ? "p-" + d.panel + (d.tab ? "-" + d.tab : "") : ""); }
   function subPorId(M, id) { return M && id ? M.subs.filter(function (x) { return subId(x) === id; })[0] : null; }
   function subNat(M, id) { var x = subPorId(M, id); return x && x[2].nat ? x : null; }
   /* destino {v,a,x} del panel completo → [módulo, sub] para que los atajos de las vistas abran su lugar en el menú */
@@ -244,10 +241,10 @@
     var bs = h("button", "lat__salir"); bs.type = "button"; bs.setAttribute("aria-label", "Cerrar sesión"); bs.title = "Cerrar sesión"; bs.appendChild(ico("salir"));
     bs.addEventListener("click", function () { salir(false); }); who.appendChild(bs); pie.appendChild(who); lat.appendChild(pie);
     barraM.textContent = "";
-    [{ id: "inicio", n: "Inicio", ic: "inicio" }, { id: "operaciones", n: "Pedidos", ic: "pedidos" }, { id: "caja", n: "Caja", ic: "caja" }, { id: "paneles", n: "Paneles", ic: "pantallas" }, { id: "mas", n: "Más", ic: "menu" }].forEach(function (M) {
-      var on = S.vista === M.id || (M.id === "mas" && ["inicio", "operaciones", "caja", "paneles"].indexOf(S.vista) < 0);
+    [{ id: "inicio", n: "Inicio", ic: "inicio" }, { id: "operaciones", n: "Pedidos", ic: "pedidos" }, { id: "caja", n: "Caja", ic: "caja" }, { id: "operaciones", s: "p-local-salon", n: "Salón", ic: "mesa" }, { id: "mas", n: "Más", ic: "menu" }].forEach(function (M) {
+      var on = (S.vista === M.id && (M.id !== "operaciones" || (S.sub === "p-local-salon") === !!M.s)) || (M.id === "mas" && ["inicio", "operaciones", "caja"].indexOf(S.vista) < 0);
       var b = h("button", on ? "on" : ""); b.type = "button"; b.appendChild(ico(M.ic)); b.appendChild(h("span", null, M.n));
-      b.addEventListener("click", function () { if (M.id === "mas") abrirLat(true); else ir(M.id); }); barraM.appendChild(b);
+      b.addEventListener("click", function () { if (M.id === "mas") abrirLat(true); else ir(M.id, false, M.s); }); barraM.appendChild(b);
     });
   }
   function urlDe(v, sub) { return location.pathname + (v === "inicio" ? "" : "?m=" + v + (sub ? "&s=" + encodeURIComponent(sub) : "")) + location.hash; }
@@ -315,10 +312,11 @@
     cargando(EMB.base, "Abriendo…");
   }
   function enviarA(f, msg) { try { f.contentWindow.postMessage(msg, location.origin); } catch (e) {} }
-  function abrirPanel(rol, nombre) {
+  function abrirPanel(rol, nombre, tab) {
     var P = EMB.paneles[rol];
+    if (P && tab) { P.tab = tab; if (P.listo) enviarA(P.f, { tipo: "pg-tab", tab: tab }); }
     if (!P) {
-      P = EMB.paneles[rol] = { f: iframe("/panel-equipo?embed=1&rol=" + encodeURIComponent(rol), nombre), cred: null, listo: false };
+      P = EMB.paneles[rol] = { f: iframe("/panel-equipo?embed=1&rol=" + encodeURIComponent(rol) + (tab ? "&tab=" + encodeURIComponent(tab) : ""), nombre), cred: null, listo: false, tab: tab || "" };
       cargando(P.f, "Abriendo " + nombre.toLowerCase() + "…");
       P.f.addEventListener("load", function () { entregar(P, rol); });
       llamar("adminPanelToken", [rol]).then(function (r) { P.cred = r; entregar(P, rol); })
@@ -347,12 +345,13 @@
       if (!emb.hidden && !EMB.base.hidden) mostrarEmb(EMB.base);
     } else if (d.tipo === "pg-sesion-vencida") salir(true);
     else if (d.tipo === "pg-escritura") { olvidarTodo(); sincronizar(true); }
-    else if (d.tipo === "pg-equipo-listo" && P) { P.listo = true; listo(P.f); if (!emb.hidden && !P.f.hidden) mostrarEmb(P.f); }
+    else if (d.tipo === "pg-equipo-listo" && P) { P.listo = true; listo(P.f); if (P.tab) enviarA(P.f, { tipo: "pg-tab", tab: P.tab }); if (!emb.hidden && !P.f.hidden) mostrarEmb(P.f); }
     else if (d.tipo === "pg-equipo-error" && P) errorPanel(P, d.mensaje || "No se pudo abrir el panel.");
   });
   /* los atajos de las vistas («Hacer el cierre», «Emitir»…) llevan a su sección dentro de este panel */
   function abrirAnterior(d) {
     if (d.url) { window.open(d.url, "_blank", "noopener"); return; }
+    if (d.v === "pedidos" && d.a === "salon") { ir("operaciones", false, "p-local-salon"); return; }
     var u = ubicarLegado(d);
     S.legExtra = d;
     if (u) { ir(u[0], false, u[1]); return; }
@@ -379,7 +378,7 @@
       return;
     }
     if (x && x[2].v) { var d = S.legExtra && S.legExtra.v === x[2].v ? S.legExtra : x[2]; S.legExtra = null; abrirLegado(d); return; }
-    if (x && x[2].panel) { abrirPanel(x[2].panel, x[0]); return; }
+    if (x && x[2].panel) { abrirPanel(x[2].panel, x[2].panel === "local" ? "Panel del local" : x[0], x[2].tab); return; }
     var grupoAct = null, g = null;
     M.subs.forEach(function (s) {
       if (!g || (M.grupos && s[3] !== grupoAct)) { if (M.grupos) { grupoAct = s[3]; cont.appendChild(h("h2", "sec-t", s[3])); } g = h("div", "subs"); cont.appendChild(g); }
@@ -700,8 +699,9 @@
   function iniciar() {
     marco();
     var m = new URLSearchParams(location.search).get("m");
-    S.vista = m && modPorId(m) ? m : "inicio";
     var s0 = new URLSearchParams(location.search).get("s") || "";
+    if (m === "paneles") { m = "operaciones"; s0 = { "p-local": "p-local-salon", "p-mozo": "p-local-salon", "p-cajero": "p-local-tienda", "p-cocina": "p-cocina" }[s0] || ""; }   // enlaces guardados antes del 7-dic
+    S.vista = m && modPorId(m) ? m : "inicio";
     S.sub = s0 && subPorId(modPorId(S.vista), s0) ? s0 : "";
     try { history.replaceState({ v: S.vista, s: S.sub }, "", urlDe(S.vista, S.sub)); } catch (e) {}
     pintarNav(); pintar();
