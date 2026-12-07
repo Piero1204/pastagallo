@@ -73,12 +73,13 @@
   var NUMV = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
   /** Plural sencillo para la voz: «limonada helada» → «limonadas heladas»; respeta nombres italianos (penne, ravioli) y lo que va tras «de/con/al». */
   L.plural = function (nom) {
+    if (/cola$/.test(nom)) return nom;   // marcas: coca cola, inka cola
     var corte = false;
     return nom.split(" ").map(function (w, i) {
       if (corte || /^(de|del|con|al|a|en|y|sin|la|el)$/.test(w)) { corte = true; return w; }
       if (i > 0 && !/(ada|ado|ida|ido)$/.test(w)) return w;
       if (/[sx]$|[ie]$|\d$/.test(w)) return w;
-      return /z$/.test(w) ? w.slice(0, -1) + "ces" : /[aoáéó]$/.test(w) ? w + "s" : w + "es";
+      return /z$/.test(w) ? w.slice(0, -1) + "ces" : /[aoáéóè]$/.test(w) ? w + "s" : w + "es";
     }).join(" ");
   };
   /** «Señorita Mirna, tiene pedido. Mesa 3. Una limonada helada, dos chichas.» (agrupa platos iguales). */
@@ -259,12 +260,18 @@
     }
     /** Voz: cada área nueva de un pedido se anuncia una sola vez, a la persona que la prepara ese día. */
     function anunciar(n0) {
+      // Web Locks: dos pestañas del mismo equipo no anuncian el mismo pedido
+      if (root.navigator && navigator.locks && navigator.locks.request) {
+        navigator.locks.request(KVOZ, function () { anunciarYa(n0); }).catch(function () { anunciarYa(n0); });
+      } else anunciarYa(n0);
+    }
+    function anunciarYa(n0) {
       var vv = vozVistos();   // se relee aquí: otra pestaña de este equipo pudo anunciarlo ya
       var verArea = function (a) { return S.tab === "todas" || S.tab === a; };
       var nuevos = L.nuevosVoz(S.d.pedidos, vv, verArea), grupos = {}, orden = [];
       nuevos.forEach(function (x) {
         vv[x.key] = n0;
-        var reciente = n0 - (x.p.ts || n0) < 3 * 60000;
+        var reciente = n0 - (x.p.progMs || x.p.ts || n0) < 3 * 60000;   // programados: cuenta desde su hora
         if (S.primeraVoz && !reciente) return;   // al abrir el panel no se leen pedidos viejos
         var nombre = L.destinatario(x.area, n0, S.d.voz), g = x.p.n + "|" + nombre;
         if (!grupos[g]) { grupos[g] = { p: x.p, nombre: nombre, areas: [] }; orden.push(g); }
@@ -285,7 +292,11 @@
         u.lang = "es-PE"; u.rate = 0.95;
         var vs = speechSynthesis.getVoices().filter(function (v) { return /^es/i.test(v.lang); });
         if (vs.length) u.voice = vs.filter(function (v) { return /PE|419|MX|US/.test(v.lang); })[0] || vs[0];
-        setTimeout(function () { speechSynthesis.speak(u); }, 900);   // después del timbre
+        setTimeout(function () {   // después del timbre; si en ese momento se apagó la voz o el panel está oculto, no habla
+          var marco = root.frameElement;
+          if (!vivo() || S.mute || !S.voz || (marco && marco.closest && marco.closest("[hidden]"))) return;
+          speechSynthesis.speak(u);
+        }, 900);
       });
     }
     function sondear() {
