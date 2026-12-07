@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-06T20:58:42-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-06T21:29:53-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1106,7 +1106,7 @@ window.CARTA = {
   {
    "id": "promociones",
    "titulo": "Le Nostre Proposte",
-   "subtitulo": "Para llevar · cada día, su propuesta",
+   "subtitulo": "Recojo y delivery",
    "intro": "Delivery o recojo en el local.",
    "pie": "",
    "alcohol": false,
@@ -1349,7 +1349,7 @@ window.CARTA = {
     }
    ],
    "titulo_en": "Le Nostre Proposte",
-   "subtitulo_en": "To take away · every day has its own",
+   "subtitulo_en": "Pick-up and delivery",
    "intro_en": "Delivery or pick-up.",
    "pie_en": ""
   },
@@ -4034,5 +4034,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-06T20:58:42-05:00"
+ "publicado": "2026-12-06T21:29:53-05:00"
 };
