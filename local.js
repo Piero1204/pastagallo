@@ -101,7 +101,7 @@
 
   /* pedidos nuevos (web, sin aceptar): suenan al llegar y cada 30 s hasta que alguien los acepte */
   var vistos = MZ_leerVistos(), ultimaAlarma = 0;
-  function MZ_leerVistos() { if (MZ.embebido) return MZ.leer(K.vistos, {}); try { return JSON.parse(localStorage.getItem(K.vistos) || "{}") || {}; } catch (e) { return {}; } }
+  function MZ_leerVistos() { if (MZ && MZ.embebido) return MZ.leer(K.vistos, {}); try { return JSON.parse(localStorage.getItem(K.vistos) || "{}") || {}; } catch (e) { return {}; } }
   function alarmaNuevos() {
     var nuevos = (S.externos || []).filter(function (x) { return x.estado === "Nuevo" && !x.acep; });
     var frescos = nuevos.filter(function (x) { return !vistos[x.id]; });
@@ -986,7 +986,14 @@
       lb.appendChild(h("span", null, l.e || l.t || ""));
       if (l.d) lb.appendChild(h("small", null, l.d));
       if (canc) lb.disabled = true;
-      ls.appendChild(lb);
+      // mesa ↔ para llevar: solo si cocina aún no lo terminó ni se entregó (si ya salió, taper como cargo aparte)
+      if (!canc && !hecho && !l.lk && !l.fx && !/^(Listo|En camino|Entregado)$/.test(p.estado || "")) {
+        var fila = h("div", "lc-det__fila"), bm = btn(l.llevar ? "Llevar" : "Mesa", "lc-det__modo" + (l.llevar ? " llevar" : ""), function (ev) {
+          hacer(ev.currentTarget, { mz: "modolinea", id: id, i: i, n: l.nb, llevar: !l.llevar }, function (r) { return (r && r.llevar ? "Para llevar" : "En mesa") + (r && r.impreso === false ? " · avisa a cocina: no se pudo imprimir" : ""); });
+        });
+        bm.title = "Cambiar entre en mesa y para llevar";
+        fila.appendChild(lb); fila.appendChild(bm); ls.appendChild(fila);
+      } else ls.appendChild(lb);
     });
     else if (p.detalle) ls.appendChild(h("pre", null, String(p.detalle).replace(/ — S\/ [\d.]+/g, "")));
     d.appendChild(ls);
