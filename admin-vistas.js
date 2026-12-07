@@ -1,0 +1,1005 @@
+/* Panel de administración · vistas nativas (6-dic-2026)
+   Cada vista: PGA_V[id] = function (zona, cabecera, C). C = contexto de admin.js (h, ico, soles, llamar, toast, abrirAnterior…).
+   Local-first: cada consulta se guarda en sessionStorage por función y filtros; se pinta al instante y se actualiza en segundo plano.
+   Nunca se muestra un vacío o un 0 inventado: si el servidor manda null se ve «—» o «Sin datos». */
+(function () {
+  "use strict";
+  var V = window.PGA_V = {};
+  var SS = window.sessionStorage;
+  var LIMA = 5 * 3600000, CORTE = 10 * 3600000;   // Lima UTC-5 sin horario de verano; día operativo de 10:00 a 10:00
+
+  /* ---------- fechas ---------- */
+  function hoyOp() { return new Date(Date.now() - LIMA - CORTE).toISOString().slice(0, 10); }
+  function sumarDias(iso, n) { return new Date(Date.parse(iso + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10); }
+  function ddmm(iso) { return iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : ""; }
+  var DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"], MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
+  function diaSem(iso) { return DIAS[new Date(iso + "T12:00:00Z").getUTCDay()]; }
+  function fechaLarga(iso) { var d = new Date(iso + "T12:00:00Z"); return diaSem(iso) + " " + d.getUTCDate() + " de " + MESES[d.getUTCMonth()]; }
+  function inicioMes(iso) { return iso.slice(0, 8) + "01"; }
+  function lunes(iso) { var d = new Date(iso + "T12:00:00Z").getUTCDay(); return sumarDias(iso, d === 0 ? -6 : 1 - d); }
+
+  /* ---------- carga local-first ---------- */
+  function clave(fn, args) { return "pga:" + fn + ":" + JSON.stringify(args || []); }
+  function leerCache(k) { try { return JSON.parse(SS.getItem(k) || "null"); } catch (e) { return null; } }
+  function ponerCache(k, v) { try { SS.setItem(k, JSON.stringify(v)); } catch (e) { try { SS.clear(); } catch (x) {} } }
+  /* pinta en «caja» lo guardado y luego lo fresco. pintarFn(datos, deCache). Devuelve una promesa. */
+  function cargar(C, caja, fn, args, pintarFn, opts) {
+    opts = opts || {};
+    var k = clave(fn, args), c = leerCache(k), tok = C.token(), sec = caja._sec = (caja._sec || 0) + 1;
+    function vigente() { return C.vigente(tok) && caja._sec === sec; }
+    if (c) pintarFn(c, true); else if (!opts.sinEsqueleto) esqueleto(C, caja, opts.filas || 5);
+    var nota = opts.nota;
+    if (nota) nota.textContent = c ? "Actualizando…" : "Cargando…";
+    return C.llamar(fn, args || []).then(function (r) {
+      if (!vigente()) return;
+      ponerCache(k, r);
+      if (nota) nota.textContent = "Actualizado " + C.hhmm(Date.now());
+      if (!c || JSON.stringify(c) !== JSON.stringify(r)) pintarFn(r, false);
+    }).catch(function (e) {
+      if (!vigente()) return;
+      var m = String(e && e.message || e);
+      if (nota) nota.textContent = c ? "Sin conexión · mostrando lo último" : "";
+      if (!c) { caja.textContent = ""; var p = C.h("div", "aviso-err"); p.appendChild(C.h("p", null, m)); var b = boton(C, "Reintentar", "btn", function () { cargar(C, caja, fn, args, pintarFn, opts); }); p.appendChild(b); caja.appendChild(p); }
+    });
+  }
+  function olvidar(fn) { try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:" + fn + ":") === 0) SS.removeItem(k); }); } catch (e) {} }
+  function esqueleto(C, caja, n) {
+    caja.textContent = "";
+    var k = C.h("div", "kpis"); for (var i = 0; i < 4; i++) { var x = C.h("div", "kpi"); x.appendChild(C.h("span", "sk sk--l")); x.appendChild(C.h("span", "sk sk--v")); k.appendChild(x); }
+    caja.appendChild(k);
+    var t = C.h("div", "tarj"); for (var j = 0; j < n; j++) { var s = C.h("span", "sk sk--l"); s.style.width = (92 - j * 9) + "%"; t.appendChild(s); } caja.appendChild(t);
+  }
+
+  /* ---------- piezas ---------- */
+  function boton(C, txt, cls, fn, ic) { var b = C.h("button", cls || "btn"); b.type = "button"; if (ic) b.appendChild(C.ico(ic)); b.appendChild(C.h("span", null, txt)); b.addEventListener("click", fn); return b; }
+  function kpi(C, e, v, d, cls) { var c = C.h("div", "kpi" + (cls ? " " + cls : "")); c.appendChild(C.h("div", "kpi__e", e)); c.appendChild(C.h("div", "kpi__v", v == null ? "—" : v)); if (d) c.appendChild(C.h("div", "kpi__d", d)); return c; }
+  function tarj(C, titulo, extra) { var c = C.h("section", "tarj"); var hd = C.h("div", "tarj__c"); hd.appendChild(C.h("h2", null, titulo)); if (extra != null) hd.appendChild(typeof extra === "string" ? C.h("span", "tarj__n", extra) : extra); c.appendChild(hd); return c; }
+  function filaKV(C, k, v, cls) { var f = C.h("div", "kv" + (cls ? " " + cls : "")); f.appendChild(C.h("span", null, k)); f.appendChild(C.h("b", null, v)); return f; }
+  function vacio(C, t) { return C.h("p", "vacio", t); }
+  function chip(C, t, cls) { return C.h("span", "chip" + (cls ? " " + cls : ""), t); }
+  function sol(C, n) { return n == null ? "—" : C.soles(n); }
+  function pct(n) { return n == null || !isFinite(n) ? "—" : (Math.round(n * 10) / 10).toLocaleString("es-PE") + "%"; }
+  function fechaCorta(v) {
+    if (v == null || v === "") return "—";
+    if (typeof v === "number" || /^\d{10,}$/.test(String(v))) { try { return new Date(Number(v)).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit" }); } catch (e) { return "—"; } }
+    return ddmm(String(v).slice(0, 10));
+  }
+  function canalN(c) { return { salon: "Salón", mesa: "Salón", llevar: "Para llevar", recojo: "Para llevar", delivery: "Delivery", tienda: "Tienda" }[c] || c || ""; }
+
+  /* selector de un valor (chips) */
+  function segmentos(C, ops, val, onCambio, etiqueta) {
+    var g = C.h("div", "seg"); g.setAttribute("role", "radiogroup"); if (etiqueta) g.setAttribute("aria-label", etiqueta);
+    ops.forEach(function (o) {
+      var b = C.h("button", o[0] === val ? "on" : "", o[1]); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", o[0] === val ? "true" : "false");
+      b.addEventListener("click", function () { if (o[0] !== val) onCambio(o[0]); }); g.appendChild(b);
+    });
+    return g;
+  }
+  /* selector múltiple (chips que se encienden). sel = objeto {clave:true} */
+  function multi(C, ops, sel, onCambio, etiqueta) {
+    var g = C.h("div", "seg seg--multi"); g.setAttribute("role", "group"); if (etiqueta) g.setAttribute("aria-label", etiqueta);
+    ops.forEach(function (o) {
+      var b = C.h("button", sel[o[0]] ? "on" : "", o[1]); b.type = "button"; b.setAttribute("aria-pressed", sel[o[0]] ? "true" : "false");
+      b.addEventListener("click", function () { var n = {}; Object.keys(sel).forEach(function (k) { n[k] = sel[k]; }); if (n[o[0]]) delete n[o[0]]; else n[o[0]] = true; onCambio(n); });
+      g.appendChild(b);
+    });
+    return g;
+  }
+  function selClaves(sel) { return Object.keys(sel).filter(function (k) { return sel[k]; }); }
+  /* rango de fechas: atajos + dos fechas */
+  function rango(C, R, onCambio, conHoy) {
+    var w = C.h("div", "rango"), hoy = hoyOp();
+    var ops = [["hoy", "Hoy"], ["ayer", "Ayer"], ["7", "7 días"], ["30", "30 días"], ["mes", "Este mes"]];
+    if (conHoy === false) ops = ops.slice(2);
+    w.appendChild(segmentos(C, ops, R.atajo, function (a) {
+      var d = hoy, h = hoy;
+      if (a === "ayer") d = h = sumarDias(hoy, -1);
+      else if (a === "7") d = sumarDias(hoy, -6);
+      else if (a === "30") d = sumarDias(hoy, -29);
+      else if (a === "mes") d = inicioMes(hoy);
+      onCambio({ atajo: a, desde: d, hasta: h });
+    }, "Periodo"));
+    var f = C.h("div", "rango__f");
+    var a = C.h("input", "fecha"); a.type = "date"; a.value = R.desde; a.max = hoy; a.setAttribute("aria-label", "Desde");
+    var b = C.h("input", "fecha"); b.type = "date"; b.value = R.hasta; b.max = hoy; b.setAttribute("aria-label", "Hasta");
+    function cambio() { if (!a.value || !b.value) return; var d = a.value, h = b.value; if (d > h) { var t = d; d = h; h = t; } onCambio({ atajo: "", desde: d, hasta: h }); }
+    a.addEventListener("change", cambio); b.addEventListener("change", cambio);
+    f.appendChild(a); f.appendChild(C.h("span", null, "a")); f.appendChild(b); w.appendChild(f);
+    return w;
+  }
+  function selectorDia(C, dia, onCambio) {
+    var hoy = hoyOp(), w = C.h("div", "rango");
+    w.appendChild(segmentos(C, [[hoy, "Hoy"], [sumarDias(hoy, -1), "Ayer"]], dia, onCambio, "Día"));
+    var f = C.h("input", "fecha"); f.type = "date"; f.value = dia; f.max = hoy; f.setAttribute("aria-label", "Día");
+    f.addEventListener("change", function () { if (f.value) onCambio(f.value); });
+    w.appendChild(f); return w;
+  }
+  /* estado de filtros por vista, recordado en la pestaña */
+  function estado(id, def) { var k = "pga:f:" + id, v = leerCache(k); var o = {}; Object.keys(def).forEach(function (x) { o[x] = v && v[x] !== undefined ? v[x] : def[x]; }); o.guardar = function () { var c = {}; Object.keys(def).forEach(function (x) { c[x] = o[x]; }); ponerCache(k, c); }; return o; }
+
+  /* ventana (diálogo) */
+  function ventana(C, titulo, nodos, botones, ancho) {
+    var fondo = C.h("div", "vent__fondo"), d = C.h("div", "vent" + (ancho ? " vent--ancha" : "")); d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", titulo);
+    var hd = C.h("div", "vent__c"); hd.appendChild(C.h("h2", null, titulo));
+    var x = C.h("button", "vent__x"); x.type = "button"; x.setAttribute("aria-label", "Cerrar"); x.appendChild(C.ico("cerrar")); hd.appendChild(x); d.appendChild(hd);
+    var cu = C.h("div", "vent__b"); (nodos || []).forEach(function (n) { if (n) cu.appendChild(n); }); d.appendChild(cu);
+    if (botones && botones.length) { var p = C.h("div", "vent__p"); botones.forEach(function (b) { p.appendChild(b); }); d.appendChild(p); }
+    fondo.appendChild(d); document.body.appendChild(fondo);
+    var previo = document.activeElement;
+    function cerrar() { fondo.remove(); document.removeEventListener("keydown", tecla); if (previo && previo.focus) previo.focus(); }
+    function tecla(e) {
+      if (e.key !== "Escape") return;
+      var todos = document.querySelectorAll(".vent__fondo"); if (todos[todos.length - 1] === fondo) { e.stopImmediatePropagation(); cerrar(); }
+    }
+    // el foco no sale de la ventana con Tab
+    d.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var f = d.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select,textarea"); if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    });
+    x.addEventListener("click", cerrar); fondo.addEventListener("click", function (e) { if (e.target === fondo) cerrar(); });
+    document.addEventListener("keydown", tecla);
+    setTimeout(function () { var f = d.querySelector("input,select,textarea,button:not(.vent__x)"); (f || x).focus(); }, 30);
+    return { cerrar: cerrar, cuerpo: cu, d: d };
+  }
+  function campo(C, t, el, ayuda) { var l = C.h("label", "campo"); l.appendChild(C.h("span", null, t)); l.appendChild(el); if (ayuda) l.appendChild(C.h("small", null, ayuda)); return l; }
+  function entrada(C, tipo, val, attrs) { var i = C.h("input"); i.type = tipo || "text"; if (val != null) i.value = val; Object.keys(attrs || {}).forEach(function (k) { i.setAttribute(k, attrs[k]); }); return i; }
+  function lista(C, ops, val) { var s = C.h("select"); ops.forEach(function (o) { var x = C.h("option", null, o[1]); x.value = o[0]; if (String(o[0]) === String(val)) x.selected = true; s.appendChild(x); }); return s; }
+  function interruptor(C, t, on) { var l = C.h("label", "inter"); var i = C.h("input"); i.type = "checkbox"; i.checked = !!on; i.setAttribute("role", "switch"); l.appendChild(i); l.appendChild(C.h("i")); l.appendChild(C.h("span", null, t)); return { w: l, i: i }; }
+  function num(v) { var n = Number(String(v == null ? "" : v).replace(",", ".")); return isFinite(n) ? n : NaN; }
+  function solicitud() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function abrirWa(tel, texto, ventanaPrevia) {
+    var url = "https://wa.me/" + String(tel || "").replace(/\D/g, "") + (texto ? "?text=" + encodeURIComponent(texto) : "");
+    if (ventanaPrevia) ventanaPrevia.location.href = url; else window.open(url, "_blank", "noopener");
+  }
+
+  /* barras horizontales simples (sin librerías) */
+  function barras(C, filas, fmt) {
+    var max = Math.max.apply(null, filas.map(function (f) { return f[1] || 0; }).concat([0]));
+    var w = C.h("div", "barras");
+    filas.forEach(function (f) {
+      var r = C.h("div", "barras__f"); r.appendChild(C.h("span", "barras__e", f[0]));
+      var t = C.h("span", "barras__t"), b = C.h("i"); b.style.width = (max > 0 ? Math.max(2, (f[1] || 0) / max * 100) : 0) + "%"; t.appendChild(b); r.appendChild(t);
+      r.appendChild(C.h("b", null, fmt ? fmt(f[1]) : String(f[1]))); w.appendChild(r);
+    });
+    return w;
+  }
+  /* columnas verticales (serie diaria u horaria) */
+  function columnas(C, filas, fmt, etiq) {
+    var max = Math.max.apply(null, filas.map(function (f) { return f[1] || 0; }).concat([0]));
+    var w = C.h("div", "cols"); w.setAttribute("role", "img");
+    w.setAttribute("aria-label", filas.map(function (f) { return f[0] + ": " + (fmt ? fmt(f[1]) : f[1]); }).join(", "));
+    filas.forEach(function (f, i) {
+      var c = C.h("div", "cols__c"); c.title = f[0] + " · " + (fmt ? fmt(f[1]) : f[1]);
+      var b = C.h("i"); b.style.height = (max > 0 ? Math.max(f[1] > 0 ? 3 : 0, (f[1] || 0) / max * 100) : 0) + "%"; c.appendChild(b);
+      var lab = etiq ? etiq(f, i, filas.length) : f[0]; c.appendChild(C.h("small", null, lab || "")); w.appendChild(c);
+    });
+    return w;
+  }
+
+  /* =========================================================================================
+     CAJA DEL DÍA — adminCajaDia
+     ========================================================================================= */
+  V.caja = function (zona, cab, C) {
+    var F = estado("caja", { dia: "" }); if (!F.dia || F.dia > hoyOp()) F.dia = hoyOp();
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pintarFiltros() { filtros.textContent = ""; filtros.appendChild(selectorDia(C, F.dia, function (d) { F.dia = d; F.guardar(); pintarFiltros(); pedir(); })); }
+    function pedir() { cargar(C, cuerpo, "adminCajaDia", [F.dia], pintarCaja, { nota: nota }); }
+    function pintarCaja(d) {
+      cuerpo.textContent = "";
+      var est = { abierta: ["Caja abierta", "ok"], cerrada: ["Día cerrado", ""], sin_abrir: ["Caja sin abrir", "aviso"] }[d.estado] || [d.estado || "", ""];
+      var top = C.h("div", "fila-est"); top.appendChild(chip(C, est[0], est[1])); top.appendChild(C.h("span", "cab__sub", fechaLarga(d.dia)));
+      if (d.actual && d.estado !== "cerrada") top.appendChild(boton(C, "Hacer el cierre", "btn btn--p", function () { C.abrirAnterior({ v: "cierre" }); }, "luna"));
+      cuerpo.appendChild(top);
+      var v = d.ventas || {}, ef = d.efectivo || {}, g = d.gastos || {};
+      var k = C.h("section", "kpis");
+      k.appendChild(kpi(C, "Vendido", sol(C, v.total), (v.pedidos == null ? "" : v.pedidos + " pedidos") + (v.ticket ? " · ticket " + C.soles(v.ticket) : "")));
+      k.appendChild(kpi(C, "Cobrado", sol(C, d.cobros && d.cobros.total), "todos los métodos"));
+      k.appendChild(kpi(C, "Efectivo en caja", sol(C, ef.esperado), ef.contado != null ? "Contado " + C.soles(ef.contado) : "lo que debe haber"));
+      k.appendChild(kpi(C, "Gastos de caja", sol(C, g.total), (g.items || []).filter(function (x) { return !x.anulado; }).length + " registrados"));
+      cuerpo.appendChild(k);
+      var av = [];
+      if (d.pendientesCobro) av.push(d.pendientesCobro + (d.pendientesCobro === 1 ? " pedido sin cobrar" : " pedidos sin cobrar"));
+      if (d.cpe && d.cpe.pendientes) av.push(d.cpe.pendientes + (d.cpe.pendientes === 1 ? " comprobante por emitir" : " comprobantes por emitir"));
+      if (ef.diferencia != null && Math.abs(ef.diferencia) >= 0.5) av.push("Diferencia en el conteo: " + C.soles(ef.diferencia));
+      if (av.length) { var a = C.h("div", "avisos"); av.forEach(function (t) { var x = C.h("div", "alerta"); x.appendChild(C.ico("alerta")); x.appendChild(C.h("span", null, t)); a.appendChild(x); }); cuerpo.appendChild(a); }
+
+      var r = C.h("div", "rejilla");
+      var t1 = tarj(C, "Por método de pago");
+      var pm = (d.cobros && d.cobros.porMetodo) || [];
+      if (!pm.length) t1.appendChild(vacio(C, "Sin cobros"));
+      pm.forEach(function (m) { t1.appendChild(filaKV(C, (m.etiqueta || m.metodo) + (m.n ? " · " + m.n : ""), C.soles(m.total))); });
+      r.appendChild(t1);
+      var t2 = tarj(C, "Por canal"), pc = v.porCanal || {};
+      t2.appendChild(barras(C, [["Salón", pc.salon], ["Para llevar", pc.llevar], ["Delivery", pc.delivery], ["Tienda", pc.tienda]], function (x) { return sol(C, x); }));
+      r.appendChild(t2);
+      var t3 = tarj(C, "Efectivo");
+      t3.appendChild(filaKV(C, "Fondo inicial", sol(C, ef.fondo)));
+      t3.appendChild(filaKV(C, "Ventas en efectivo", sol(C, ef.ventas)));
+      t3.appendChild(filaKV(C, "Gastos", ef.gastos == null ? "—" : "− " + C.soles(ef.gastos)));
+      t3.appendChild(filaKV(C, "Debe haber", sol(C, ef.esperado), "kv--tot"));
+      if (ef.contado != null) { t3.appendChild(filaKV(C, "Contado", C.soles(ef.contado))); t3.appendChild(filaKV(C, "Diferencia", sol(C, ef.diferencia), ef.diferencia < 0 ? "kv--mal" : "")); }
+      r.appendChild(t3);
+
+      var p = d.propinas || {}, t4 = tarj(C, "Propinas");
+      t4.appendChild(filaKV(C, "En efectivo (ya entregadas)", sol(C, p.efectivoEntregado)));
+      t4.appendChild(filaKV(C, "Electrónicas por entregar", sol(C, p.pendiente), "kv--tot"));
+      (p.porPersona || []).filter(function (x) { return x.pendiente > 0; }).forEach(function (x) { t4.appendChild(filaKV(C, x.nombre, C.soles(x.pendiente), "kv--sub")); });
+      if (p.sinAsignar) t4.appendChild(filaKV(C, "Sin persona asignada", C.soles(p.sinAsignar), "kv--sub"));
+      r.appendChild(t4);
+      var rp = d.reparto || {}, t5 = tarj(C, "Repartidores");
+      if (rp.pendiente == null) t5.appendChild(vacio(C, "Aún sin liquidaciones registradas"));
+      else {
+        t5.appendChild(filaKV(C, "Por pagar", C.soles(rp.pendiente), "kv--tot"));
+        (rp.porRepartidor || []).forEach(function (x) { t5.appendChild(filaKV(C, x.nombre + (x.servicios ? " · " + x.servicios + (x.servicios === 1 ? " servicio" : " servicios") : ""), C.soles(x.monto), "kv--sub")); });
+      }
+      r.appendChild(t5);
+      var t6 = tarj(C, "Más vendidos");
+      var top5 = (d.top || []).slice(0, 6);
+      if (!top5.length) t6.appendChild(vacio(C, "Sin ventas"));
+      top5.forEach(function (x) { t6.appendChild(filaKV(C, x.cant + " · " + x.nombre, C.soles(x.total))); });
+      var nc = d.noComercial && d.noComercial.cortesias;
+      if (nc && nc.n) t6.appendChild(C.h("p", "nota", "Cortesías aparte: " + nc.n + (nc.monto ? " · " + C.soles(nc.monto) : "")));
+      r.appendChild(t6);
+      cuerpo.appendChild(r);
+
+      var gs = (g.items || []);
+      var t7 = tarj(C, "Gastos de caja", gs.length ? String(gs.length) : null);
+      if (!gs.length) t7.appendChild(vacio(C, "Sin gastos"));
+      gs.forEach(function (x) { var f = filaKV(C, (x.hora ? x.hora + " · " : "") + (x.concepto || "") + (x.etiquetaCategoria ? " · " + x.etiquetaCategoria : ""), (x.anulado ? "Anulado · " : "") + C.soles(x.monto), x.anulado ? "kv--anul" : ""); t7.appendChild(f); });
+      t7.appendChild(boton(C, "Gestionar gastos", "btn btn--chico", function () { C.ir("caja", false, "gastos"); }));
+      cuerpo.appendChild(t7);
+      if (d.cierre) { var t8 = tarj(C, "Cierre guardado"); t8.appendChild(filaKV(C, "Hora", d.cierre.ts ? C.hhmm(d.cierre.ts) : "—")); t8.appendChild(filaKV(C, "Esperado", sol(C, d.cierre.esperado))); t8.appendChild(filaKV(C, "Contado", sol(C, d.cierre.contado))); t8.appendChild(filaKV(C, "Diferencia", sol(C, d.cierre.diferencia))); if (d.cierre.quien) t8.appendChild(filaKV(C, "Por", d.cierre.quien)); cuerpo.appendChild(t8); }
+    }
+    pintarFiltros(); pedir();
+  };
+
+  /* =========================================================================================
+     GASTOS DE CAJA — adminCajaDia (lista) + adminGastoGuardar / adminGastoAnular
+     ========================================================================================= */
+  var CATS_GASTO = [["gasto_menor", "Gasto menor"], ["insumos", "Insumos"], ["pago_proveedor", "Pago a proveedor"], ["movilidad", "Movilidad"], ["limpieza", "Limpieza"], ["mantenimiento", "Mantenimiento"], ["otro", "Otro"]];
+  function formGasto(C, g, alGuardar) {
+    var mo = entrada(C, "number", g ? g.monto : "", { inputmode: "decimal", min: "0", step: "0.10" });
+    var co = entrada(C, "text", g ? g.concepto : "", { maxlength: "120", placeholder: "Ej. hielo, gas, movilidad" });
+    var ca = lista(C, CATS_GASTO, g ? g.categoria : "gasto_menor");
+    var err = C.h("p", "err"), sid = solicitud();
+    var ok = boton(C, g ? "Guardar cambios" : "Registrar gasto", "btn btn--p", function () {
+      var m = num(mo.value);
+      if (!(m > 0)) { err.textContent = "Escribe el importe."; mo.focus(); return; }
+      if (!co.value.trim()) { err.textContent = "Escribe el concepto."; co.focus(); return; }
+      ok.disabled = true; err.textContent = "";
+      C.llamar("adminGastoGuardar", [{ id: g ? g.id : "", solicitudId: sid, monto: m, concepto: co.value.trim(), categoria: ca.value }]).then(function () {
+        w.cerrar(); C.toast(g ? "Gasto actualizado" : "Gasto registrado"); olvidar("adminCajaDia"); alGuardar();
+      }).catch(function (e) { ok.disabled = false; err.textContent = String(e.message || e); });
+    });
+    var w = ventana(C, g ? "Editar gasto" : "Nuevo gasto", [campo(C, "Importe (S/)", mo), campo(C, "Concepto", co), campo(C, "Categoría", ca), C.h("p", "nota", "Sale del efectivo de la caja y entra al cierre del día."), err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
+  }
+  V.gastos = function (zona, cab, C) {
+    var F = estado("gastos", { dia: "" }); if (!F.dia || F.dia > hoyOp()) F.dia = hoyOp();
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var nuevo = boton(C, "Nuevo gasto", "btn btn--p", function () { formGasto(C, null, pedir); }, "mas"); cab.appendChild(nuevo);
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pintarFiltros() { filtros.textContent = ""; filtros.appendChild(selectorDia(C, F.dia, function (d) { F.dia = d; F.guardar(); pintarFiltros(); pedir(); })); nuevo.disabled = F.dia !== hoyOp(); }
+    function pedir() { cargar(C, cuerpo, "adminCajaDia", [F.dia], pintarG, { nota: nota, filas: 4 }); }
+    function pintarG(d) {
+      cuerpo.textContent = "";
+      var g = d.gastos || {}, items = g.items || [], vig = items.filter(function (x) { return !x.anulado; });
+      var k = C.h("section", "kpis kpis--3");
+      k.appendChild(kpi(C, "Gastos del día", sol(C, g.total), vig.length + (vig.length === 1 ? " gasto" : " gastos")));
+      k.appendChild(kpi(C, "Efectivo en caja", sol(C, d.efectivo && d.efectivo.esperado), "después de los gastos"));
+      var porCat = {}; vig.forEach(function (x) { var c = x.etiquetaCategoria || x.categoria || "Otro"; porCat[c] = (porCat[c] || 0) + (x.monto || 0); });
+      var mayor = Object.keys(porCat).sort(function (a, b) { return porCat[b] - porCat[a]; })[0];
+      k.appendChild(kpi(C, "Mayor categoría", mayor || "—", mayor ? C.soles(porCat[mayor]) : ""));
+      cuerpo.appendChild(k);
+      var t = tarj(C, "Movimientos");
+      if (!items.length) t.appendChild(vacio(C, d.estado === "sin_abrir" ? "La caja no se abrió este día" : "Sin gastos registrados"));
+      var ul = C.h("ul", "lista lista--acc");
+      items.forEach(function (x) {
+        var li = C.h("li", x.anulado ? "anul" : "");
+        li.appendChild(C.h("span", "h", x.hora || ""));
+        var tt = C.h("span", "t"); tt.appendChild(C.h("b", null, x.concepto || "Gasto")); tt.appendChild(C.h("small", null, (x.etiquetaCategoria || x.categoria || "") + (x.quien ? " · " + x.quien : "") + (x.anulado ? " · anulado" : ""))); li.appendChild(tt);
+        li.appendChild(C.h("span", "m", C.soles(x.monto)));
+        if (!x.anulado && d.actual && d.estado === "abierta") {
+          li.appendChild(boton(C, "Editar", "btn btn--chico", function () { formGasto(C, x, pedir); }));
+          li.appendChild(boton(C, "Anular", "btn btn--chico btn--mal", function () {
+            var mot = entrada(C, "text", "", { maxlength: "120", placeholder: "Motivo" }), ok;
+            ok = boton(C, "Anular gasto", "btn btn--p", function () {
+              if (!mot.value.trim()) { mot.focus(); return; } ok.disabled = true;
+              C.llamar("adminGastoAnular", [{ id: x.id, motivo: mot.value.trim() }]).then(function () { w.cerrar(); C.toast("Gasto anulado"); olvidar("adminCajaDia"); pedir(); })
+                .catch(function (e) { ok.disabled = false; C.toast(String(e.message || e)); });
+            });
+            var w = ventana(C, "Anular " + C.soles(x.monto) + " · " + (x.concepto || ""), [campo(C, "Motivo", mot)], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
+          }));
+        }
+        ul.appendChild(li);
+      });
+      t.appendChild(ul); cuerpo.appendChild(t);
+    }
+    pintarFiltros(); pedir();
+  };
+
+  /* =========================================================================================
+     CUENTAS — adminCuentas (cronológico, filtros múltiples)
+     ========================================================================================= */
+  var CANALES = [["salon", "Salón"], ["llevar", "Para llevar"], ["delivery", "Delivery"], ["tienda", "Tienda"]];
+  var EST_CTA = [["abierta", "Abiertas"], ["cobrada", "Cobradas"], ["pendiente", "Por cobrar"], ["anulada", "Anuladas"]];
+  V.cuentas = function (zona, cab, C) {
+    var F = estado("cuentas", { atajo: "hoy", desde: hoyOp(), hasta: hoyOp(), canales: {}, estados: {}, q: "" });
+    if (F.atajo === "hoy") F.desde = F.hasta = hoyOp();
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    var datos = null;
+    function pintarFiltros() {
+      filtros.textContent = "";
+      filtros.appendChild(rango(C, F, function (r) { F.atajo = r.atajo; F.desde = r.desde; F.hasta = r.hasta; F.guardar(); pintarFiltros(); pedir(); }));
+      var f2 = C.h("div", "filtros__f");
+      f2.appendChild(multi(C, CANALES, F.canales, function (n) { F.canales = n; F.guardar(); pintarFiltros(); pedir(); }, "Canal"));
+      f2.appendChild(multi(C, EST_CTA, F.estados, function (n) { F.estados = n; F.guardar(); pintarFiltros(); pedir(); }, "Estado"));
+      var bq = C.h("label", "buscador"); bq.appendChild(C.ico("buscar")); var q = entrada(C, "search", F.q, { placeholder: "Buscar cliente, mesa o número", "aria-label": "Buscar" }); bq.appendChild(q);
+      var tq = null; q.addEventListener("input", function () { clearTimeout(tq); tq = setTimeout(function () { F.q = q.value.trim(); F.guardar(); if (datos) pintarC(datos); }, 200); });
+      f2.appendChild(bq); filtros.appendChild(f2);
+    }
+    function args() { return [{ desde: F.desde, hasta: F.hasta, canales: selClaves(F.canales), estados: selClaves(F.estados) }]; }
+    function pedir() { cargar(C, cuerpo, "adminCuentas", args(), function (d) { datos = d; pintarC(d); }, { nota: nota }); }
+    function pintarC(d) {
+      cuerpo.textContent = "";
+      var q = (F.q || "").toLowerCase();
+      var items = (d.items || []).filter(function (x) { return !q || [x.titulo, x.cliente, x.mozo, x.id, x.cpe && x.cpe.numero].join(" ").toLowerCase().indexOf(q) >= 0; });
+      var tot = 0, deuda = 0, desconocido = false; items.forEach(function (x) { if (x.estado === "anulada") return; if (x.total == null) desconocido = true; else tot += x.total; if (x.saldo != null) deuda += Math.max(0, x.saldo); });
+      var k = C.h("section", "kpis kpis--3");
+      k.appendChild(kpi(C, "Cuentas", String(items.length), d.truncado ? "Mostrando las más recientes" : ""));
+      k.appendChild(kpi(C, "Total", C.soles(tot), desconocido ? "Hay cuentas sin importe" : ""));
+      k.appendChild(kpi(C, "Por cobrar", C.soles(deuda), ""));
+      cuerpo.appendChild(k);
+      if (!items.length) { cuerpo.appendChild(vacio(C, "Sin cuentas con estos filtros")); return; }
+      var diaAct = "";
+      var g = null;
+      items.forEach(function (x) {
+        if (x.dia !== diaAct) { diaAct = x.dia; cuerpo.appendChild(C.h("h2", "sec-t", fechaLarga(x.dia))); g = C.h("div", "cuentas"); cuerpo.appendChild(g); }
+        g.appendChild(tarjCuenta(C, x));
+      });
+    }
+    pintarFiltros(); pedir();
+  };
+  var EST_TXT = { abierta: ["Abierta", "aviso"], cobrada: ["Cobrada", "ok"], pendiente: ["Por cobrar", "mal"], anulada: ["Anulada", ""] };
+  function tarjCuenta(C, x) {
+    var c = C.h("article", "cta" + (x.estado === "anulada" ? " cta--anul" : ""));
+    var a = C.h("div", "cta__a");
+    a.appendChild(C.h("span", "cta__h", x.hora || ""));
+    var t = C.h("div", "cta__t"); t.appendChild(C.h("b", null, x.titulo || x.id)); var sub = [canalN(x.canal), x.cliente, x.mozo].filter(Boolean).join(" · "); t.appendChild(C.h("small", null, sub)); a.appendChild(t);
+    var e = EST_TXT[x.estado] || [x.estado, ""]; a.appendChild(chip(C, e[0], e[1]));
+    a.appendChild(C.h("b", "cta__m", C.soles(x.total)));
+    c.appendChild(a);
+    var b = C.h("div", "cta__b");
+    if ((x.metodos || []).length) b.appendChild(C.h("span", null, x.metodos.join(" · ")));
+    if (x.saldo > 0.009 && x.estado !== "anulada") b.appendChild(C.h("span", "mal", "Saldo " + C.soles(x.saldo)));
+    if (x.cpe) b.appendChild(C.h("span", null, (x.cpe.tipo ? x.cpe.tipo.charAt(0).toUpperCase() + x.cpe.tipo.slice(1) + " " : "") + (x.cpe.numero || "") + (x.cpe.estado ? " · " + x.cpe.estado : "")));
+    if (b.childNodes.length) c.appendChild(b);
+    var det = C.h("div", "cta__d"); det.hidden = true;
+    (x.lineas || []).forEach(function (l) { det.appendChild(C.h("div", null, l.cant + " × " + l.nombre)); });
+    if (x.ref) det.appendChild(boton(C, "Abrir en el panel", "btn btn--chico", function () { C.abrirAnterior(x.ref); }, "externo"));
+    c.appendChild(det);
+    c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-expanded", "false");
+    function alternar(ev) { if (ev && ev.target && ev.target.closest && ev.target.closest(".btn")) return; det.hidden = !det.hidden; c.setAttribute("aria-expanded", det.hidden ? "false" : "true"); }
+    c.addEventListener("click", alternar);
+    c.addEventListener("keydown", function (ev) { if (ev.target === c && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); alternar(); } });
+    return c;
+  }
+
+  /* =========================================================================================
+     COMPROBANTES — adminComprobantes
+     ========================================================================================= */
+  V.comprobantes = function (zona, cab, C) {
+    var F = estado("comp", { atajo: "7", desde: sumarDias(hoyOp(), -6), hasta: hoyOp(), estados: {}, tipos: {} });
+    if (F.atajo === "hoy") F.desde = F.hasta = hoyOp(); else if (F.atajo === "7") { F.desde = sumarDias(hoyOp(), -6); F.hasta = hoyOp(); }
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    cab.appendChild(boton(C, "Emitir o corregir", "btn", function () { C.abrirAnterior({ v: "comp" }); }, "externo"));
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pintarFiltros() {
+      filtros.textContent = "";
+      filtros.appendChild(rango(C, F, function (r) { F.atajo = r.atajo; F.desde = r.desde; F.hasta = r.hasta; F.guardar(); pintarFiltros(); pedir(); }));
+      var f2 = C.h("div", "filtros__f");
+      f2.appendChild(multi(C, [["boleta", "Boletas"], ["factura", "Facturas"], ["nota", "Notas"], ["ticket", "Tickets"]], F.tipos, function (n) { F.tipos = n; F.guardar(); pintarFiltros(); pedir(); }, "Tipo"));
+      f2.appendChild(multi(C, [["emitido", "Emitidos"], ["pendiente", "Pendientes"], ["anulado", "Anulados"], ["rechazado", "Rechazados"]], F.estados, function (n) { F.estados = n; F.guardar(); pintarFiltros(); pedir(); }, "Estado"));
+      filtros.appendChild(f2);
+    }
+    function pedir() { cargar(C, cuerpo, "adminComprobantes", [{ desde: F.desde, hasta: F.hasta, estados: selClaves(F.estados), tipos: selClaves(F.tipos) }], pintarCp, { nota: nota }); }
+    function pintarCp(d) {
+      cuerpo.textContent = "";
+      var r = d.resumen || {}, k = C.h("section", "kpis");
+      k.appendChild(kpi(C, "Emitidos", r.emitidos == null ? null : String(r.emitidos)));
+      k.appendChild(kpi(C, "Pendientes", r.pendientes == null ? null : String(r.pendientes), "", r.pendientes ? "kpi--aviso" : ""));
+      k.appendChild(kpi(C, "Anulados", r.anulados == null ? null : String(r.anulados)));
+      k.appendChild(kpi(C, "Rechazados", r.rechazados == null ? null : String(r.rechazados), "", r.rechazados ? "kpi--mal" : ""));
+      cuerpo.appendChild(k);
+      var items = d.items || [];
+      if (!items.length) { cuerpo.appendChild(vacio(C, "Sin comprobantes con estos filtros")); return; }
+      var t = C.h("div", "tarj tarj--tabla"), tb = C.h("table", "tabla"), th = C.h("thead"), tr = C.h("tr");
+      ["Fecha", "Tipo", "Número", "Cliente", "Total", "Estado"].forEach(function (x, i) { var c = C.h("th", i === 4 ? "num" : "", x); c.scope = "col"; tr.appendChild(c); });
+      th.appendChild(tr); tb.appendChild(th); var bd = C.h("tbody");
+      items.forEach(function (x) {
+        var f = C.h("tr");
+        f.appendChild(C.h("td", null, ddmm(x.dia) + (x.ts ? " " + C.hhmm(x.ts) : "")));
+        f.appendChild(C.h("td", null, x.tipo ? x.tipo.charAt(0).toUpperCase() + x.tipo.slice(1) : ""));
+        f.appendChild(C.h("td", "mono", [x.serie, x.numero].filter(Boolean).join("-")));
+        f.appendChild(C.h("td", null, x.cliente || ""));
+        f.appendChild(C.h("td", "num", C.soles(x.total)));
+        var e = C.h("td"); var es = String(x.estado || ""); e.appendChild(chip(C, es, /rechaz|error/i.test(es) ? "mal" : /pend/i.test(es) ? "aviso" : /anul/i.test(es) ? "" : "ok")); if (x.ambiente && !/prod/i.test(x.ambiente)) e.appendChild(C.h("small", "nota", " " + x.ambiente)); f.appendChild(e);
+        bd.appendChild(f);
+      });
+      tb.appendChild(bd); t.appendChild(tb); cuerpo.appendChild(t);
+    }
+    pintarFiltros(); pedir();
+  };
+
+  /* =========================================================================================
+     DASHBOARD — adminDashboard
+     ========================================================================================= */
+  V.dashboard = function (zona, cab, C) {
+    var F = estado("dash", { atajo: "7", desde: sumarDias(hoyOp(), -6), hasta: hoyOp(), canal: "todos" });
+    var hoy = hoyOp();
+    if (F.atajo === "hoy") F.desde = F.hasta = hoy; else if (F.atajo === "7") { F.desde = sumarDias(hoy, -6); F.hasta = hoy; } else if (F.atajo === "30") { F.desde = sumarDias(hoy, -29); F.hasta = hoy; } else if (F.atajo === "mes") { F.desde = inicioMes(hoy); F.hasta = hoy; }
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pintarFiltros() {
+      filtros.textContent = "";
+      filtros.appendChild(rango(C, F, function (r) { F.atajo = r.atajo; F.desde = r.desde; F.hasta = r.hasta; F.guardar(); pintarFiltros(); pedir(); }));
+      filtros.appendChild(segmentos(C, [["todos", "Todo"]].concat(CANALES), F.canal, function (c) { F.canal = c; F.guardar(); pintarFiltros(); pedir(); }, "Canal"));
+    }
+    function pedir() { cargar(C, cuerpo, "adminDashboard", [{ desde: F.desde, hasta: F.hasta, canal: F.canal }], pintarD, { nota: nota, filas: 8 }); }
+    function delta(a, b) { if (a == null || b == null || !b) return ""; var p = (a - b) / b * 100; return (p >= 0 ? "+" : "") + pct(p) + " vs. periodo anterior"; }
+    function pintarD(d) {
+      cuerpo.textContent = "";
+      var k = d.kpis || {}, cp = d.comparado || {};
+      var g = C.h("section", "kpis");
+      g.appendChild(kpi(C, "Ventas", sol(C, k.ventas), delta(k.ventas, cp.ventas)));
+      g.appendChild(kpi(C, "Pedidos", k.pedidos == null ? null : String(k.pedidos), delta(k.pedidos, cp.pedidos)));
+      g.appendChild(kpi(C, "Ticket promedio", sol(C, k.ticket)));
+      g.appendChild(kpi(C, k.resultado != null ? "Resultado" : "Margen bruto", k.resultado != null ? C.soles(k.resultado) : k.margen != null ? C.soles(k.margen) : null, k.gastos != null ? "Gastos " + C.soles(k.gastos) : F.canal !== "todos" ? "Resultado disponible en «Todo»" : "Faltan costos o gastos del periodo"));
+      cuerpo.appendChild(g);
+      var serie = d.serie || [];
+      if (serie.length > 1) {
+        var t0 = tarj(C, "Ventas por día");
+        t0.appendChild(columnas(C, serie.map(function (x) { return [x.dia, x.ventas]; }), function (n) { return sol(C, n); }, function (f, i, n) { return n <= 14 || i % Math.ceil(n / 10) === 0 ? (n <= 7 ? diaSem(f[0]) + " " : "") + ddmm(f[0]).slice(0, 2) : ""; }));
+        cuerpo.appendChild(t0);
+      }
+      var r = C.h("div", "rejilla");
+      var pc = d.porCanal || {}, t1 = tarj(C, "Por canal");
+      t1.appendChild(barras(C, [["Salón", pc.salon], ["Para llevar", pc.llevar], ["Delivery", pc.delivery], ["Tienda", pc.tienda]], function (x) { return sol(C, x); }));
+      r.appendChild(t1);
+      var t2 = tarj(C, "Por método de pago");
+      if (!(d.porMetodo || []).length) t2.appendChild(vacio(C, "Sin datos"));
+      else t2.appendChild(barras(C, d.porMetodo.map(function (m) { return [m.metodo, m.total]; }), function (x) { return sol(C, x); }));
+      r.appendChild(t2);
+      var t3 = tarj(C, "Horas de más venta");
+      var ph = (d.porHora || []).filter(function (x) { return x.ventas > 0; });
+      if (!ph.length) t3.appendChild(vacio(C, "Sin datos"));
+      else t3.appendChild(columnas(C, d.porHora.map(function (x) { return [String(x.h).padStart(2, "0") + ":00", x.ventas]; }), function (n) { return sol(C, n); }, function (f) { return f[0].slice(0, 2); }));
+      r.appendChild(t3);
+      cuerpo.appendChild(r);
+      var r2 = C.h("div", "rejilla rejilla--2");
+      var t4 = tarj(C, "Más vendidos");
+      if (!(d.ranking || []).length) t4.appendChild(vacio(C, "Sin ventas"));
+      (d.ranking || []).slice(0, 10).forEach(function (x, i) { t4.appendChild(filaKV(C, (i + 1) + ". " + x.nombre + " · " + x.cant, C.soles(x.total))); });
+      r2.appendChild(t4);
+      var t5 = tarj(C, "Menos vendidos");
+      if (!(d.menosVendidos || []).length) t5.appendChild(vacio(C, "Sin datos"));
+      (d.menosVendidos || []).slice(0, 10).forEach(function (x) { t5.appendChild(filaKV(C, x.nombre + " · " + x.cant, C.soles(x.total))); });
+      r2.appendChild(t5);
+      cuerpo.appendChild(r2);
+      var nc = d.noComercial || {};
+      var partes = [];
+      if (nc.cortesias && nc.cortesias.n) partes.push("Cortesías: " + nc.cortesias.n + (nc.cortesias.monto ? " (" + C.soles(nc.cortesias.monto) + ")" : ""));
+      if (nc.interno && nc.interno.n) partes.push("Consumo interno: " + nc.interno.n + (nc.interno.monto ? " (" + C.soles(nc.interno.monto) + ")" : ""));
+      if (partes.length) cuerpo.appendChild(C.h("p", "nota", partes.join(" · ") + ". No cuentan como venta."));
+      cuerpo.appendChild(boton(C, "Resultados, gastos y planilla", "btn", function () { C.abrirAnterior({ v: "finanzas" }); }, "externo"));
+    }
+    pintarFiltros(); pedir();
+  };
+
+  /* =========================================================================================
+     PEDIDOS (operaciones) — adminOperaciones · se actualiza cada 20 s mientras está abierta
+     ========================================================================================= */
+  var COLS_OP = [["por_aceptar", "Por aceptar"], ["preparacion", "En preparación"], ["listo", "Listos"], ["en_curso", "En camino"]];
+  var REPS = { d: null, ts: 0 };
+  function repartidores(C) {
+    if (REPS.d && Date.now() - REPS.ts < 60000) return Promise.resolve(REPS.d);
+    return C.llamar("adminRepartidores", []).then(function (r) { REPS.d = r; REPS.ts = Date.now(); return r; });
+  }
+  function enviarRepartidor(C, p, alTerminar) {
+    repartidores(C).then(function (r) {
+      var act = (r.items || []).filter(function (x) { return x.activo !== false && x.whatsapp; }).sort(function (a, b) { return (b.preferido ? 1 : 0) - (a.preferido ? 1 : 0) || (a.prioridad || 9) - (b.prioridad || 9); });
+      var c = C.h("div", "elige");
+      if (!act.length) c.appendChild(vacio(C, "No hay repartidores con WhatsApp. Agrégalos en Repartidores."));
+      act.forEach(function (x) {
+        var b = C.h("button", "elige__b"); b.type = "button";
+        b.appendChild(C.h("b", null, x.nombre)); b.appendChild(C.h("small", null, [x.preferido ? "Preferido" : "", x.calificacion != null ? x.calificacion.toFixed(1) + " / 5" : "", x.deuda ? "Deuda " + C.soles(x.deuda) : ""].filter(Boolean).join(" · ") || x.whatsapp));
+        b.addEventListener("click", function () {
+          var v = null; try { v = window.open("", "_blank"); } catch (e) { v = null; }
+          c.querySelectorAll("button").forEach(function (y) { y.disabled = true; });
+          C.llamar("adminWhatsappReparto", [{ numero: p.numero, repartidorId: x.id }]).then(function (m) {
+            olvidar("adminOperaciones"); if (alTerminar) alTerminar();
+            var url = "https://wa.me/" + String(m.telefono || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(m.texto || "");
+            if (v && !v.closed) { v.location.href = url; w.cerrar(); C.toast("Asignado a " + x.nombre); return; }
+            // el navegador bloqueó la ventana: queda el enlace para abrirlo con un toque
+            c.textContent = ""; c.appendChild(C.h("p", null, "Asignado a " + x.nombre + "."));
+            var a = C.h("a", "btn btn--p", "Abrir WhatsApp"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.addEventListener("click", function () { w.cerrar(); }); c.appendChild(a); a.focus();
+          }).catch(function (e) { if (v) v.close(); C.toast(String(e.message || e)); c.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); });
+        });
+        c.appendChild(b);
+      });
+      var w = ventana(C, "Enviar a repartidor · #" + (p.nro || p.numero), [c], [boton(C, "Cerrar", "btn", function () { w.cerrar(); })]);
+    }).catch(function (e) { C.toast(String(e.message || e)); });
+  }
+  V.pedidos = function (zona, cab, C) {
+    var F = estado("ops", { atajo: "hoy", desde: hoyOp(), hasta: hoyOp(), canales: {}, terminados: false });
+    if (F.atajo === "hoy") F.desde = F.hasta = hoyOp();
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    cab.appendChild(boton(C, "Nuevo o editar en el panel", "btn", function () { C.abrirAnterior({ v: "pedidos", a: "todos" }); }, "externo"));
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    var tok = C.token(), timer = null;
+    function pintarFiltros() {
+      filtros.textContent = "";
+      filtros.appendChild(rango(C, F, function (r) { F.atajo = r.atajo; F.desde = r.desde; F.hasta = r.hasta; F.guardar(); pintarFiltros(); pedir(); }));
+      filtros.appendChild(multi(C, [["salon", "Salón"], ["llevar", "Para llevar"], ["delivery", "Delivery"], ["tienda", "Tienda"]], F.canales, function (n) { F.canales = n; F.guardar(); pintarFiltros(); pedir(); }, "Canal"));
+    }
+    function pedir() { cargar(C, cuerpo, "adminOperaciones", [{ desde: F.desde, hasta: F.hasta, canales: selClaves(F.canales) }], pintarO, { nota: nota, sinEsqueleto: !!cuerpo.firstChild }); }
+    function pintarO(d) {
+      cuerpo.textContent = "";
+      var items = d.items || [], cn = d.conteo || {};
+      var tab = C.h("div", "tablero");
+      COLS_OP.forEach(function (col) {
+        var lst = items.filter(function (x) { return x.estado === col[0]; });
+        var s = C.h("section", "tablero__c" + (col[0] === "por_aceptar" && lst.length ? " alerta" : ""));
+        var hd = C.h("div", "tablero__t"); hd.appendChild(C.h("h2", null, col[1])); hd.appendChild(C.h("span", "tarj__n", String(cn[col[0]] != null ? cn[col[0]] : lst.length))); s.appendChild(hd);
+        if (!lst.length) s.appendChild(vacio(C, "Ninguno"));
+        lst.forEach(function (p) { s.appendChild(tarjPedido(C, p, pedir)); });
+        tab.appendChild(s);
+      });
+      cuerpo.appendChild(tab);
+      var term = items.filter(function (x) { return x.estado === "entregado" || x.estado === "cancelado"; });
+      if (term.length) {
+        var b = boton(C, (F.terminados ? "Ocultar" : "Ver") + " terminados (" + term.length + ")", "btn btn--chico", function () { F.terminados = !F.terminados; F.guardar(); pintarO(d); });
+        cuerpo.appendChild(b);
+        if (F.terminados) { var g = C.h("div", "cuentas"); term.forEach(function (p) { g.appendChild(tarjPedido(C, p, pedir)); }); cuerpo.appendChild(g); }
+      }
+    }
+    pintarFiltros(); pedir();
+    timer = setInterval(function () { if (!C.vigente(tok)) { clearInterval(timer); return; } if (!document.hidden && F.hasta === hoyOp()) pedir(); }, 20000);
+  };
+  function tarjPedido(C, p, recargar) {
+    var c = C.h("article", "ped" + (p.estado === "cancelado" ? " cta--anul" : ""));
+    var a = C.h("div", "ped__a");
+    a.appendChild(C.h("b", null, "#" + (p.nro || p.numero)));
+    a.appendChild(C.h("span", "ped__h", p.hora || ""));
+    a.appendChild(chip(C, canalN(p.canal)));
+    if (p.programado) a.appendChild(chip(C, "Para las " + p.programado, "aviso"));
+    a.appendChild(C.h("b", "ped__m", C.soles(p.total)));
+    c.appendChild(a);
+    c.appendChild(C.h("div", "ped__cli", [p.cliente, p.telefono].filter(Boolean).join(" · ")));
+    if (p.direccion) c.appendChild(C.h("div", "ped__dir", p.direccion + (p.referencia ? " · " + p.referencia : "")));
+    var l = (p.lineas || []).map(function (x) { return x.cant + " × " + x.nombre; }).join(", ");
+    if (l) c.appendChild(C.h("div", "ped__l", l));
+    var pie = C.h("div", "ped__p");
+    var pg = p.pago || {};
+    if (pg.metodo || pg.estado) pie.appendChild(chip(C, [pg.metodo, pg.estado].filter(Boolean).join(" · "), /verificar|pendiente/i.test(pg.estado || "") ? "aviso" : /pagado|confirmado/i.test(pg.estado || "") ? "ok" : ""));
+    if (p.repartidor) pie.appendChild(chip(C, p.repartidor.nombre));
+    if (p.canal === "delivery" && /^(por_aceptar|preparacion|listo)$/.test(p.estado)) pie.appendChild(boton(C, p.repartidor ? "Reenviar" : "Repartidor", "btn btn--chico", function () { enviarRepartidor(C, p, recargar); }, "wa"));
+    if (p.maps) { var m = C.h("a", "btn btn--chico", "Mapa"); m.href = p.maps; m.target = "_blank"; m.rel = "noopener"; pie.appendChild(m); }
+    pie.appendChild(boton(C, "Abrir", "btn btn--chico", function () { C.abrirAnterior({ v: "pedidos", a: "todos" }); }));
+    c.appendChild(pie);
+    return c;
+  }
+
+  /* =========================================================================================
+     REPARTIDORES — adminRepartidores / adminRepartidorGuardar
+     ========================================================================================= */
+  function formRepartidor(C, x, alGuardar) {
+    var no = entrada(C, "text", x ? x.nombre : "", { maxlength: "60", autocomplete: "off" });
+    var wa = entrada(C, "tel", x ? x.whatsapp : "", { inputmode: "tel", placeholder: "9xx xxx xxx" });
+    var pr = lista(C, [[1, "Alta"], [2, "Media"], [3, "Baja"]], x && x.prioridad ? x.prioridad : 2);
+    var ac = interruptor(C, "Activo", x ? x.activo !== false : true);
+    var pf = interruptor(C, "Preferido (se sugiere primero)", x ? x.preferido : false);
+    var err = C.h("p", "err");
+    var ok = boton(C, "Guardar", "btn btn--p", function () {
+      var t = wa.value.replace(/\D/g, "");
+      if (!no.value.trim()) { err.textContent = "Escribe el nombre."; no.focus(); return; }
+      if (t.length < 9) { err.textContent = "Revisa el número de WhatsApp."; wa.focus(); return; }
+      ok.disabled = true;
+      C.llamar("adminRepartidorGuardar", [{ id: x ? x.id : "", nombre: no.value.trim(), whatsapp: t, prioridad: Number(pr.value), activo: ac.i.checked, preferido: pf.i.checked }]).then(function () {
+        w.cerrar(); REPS.d = null; olvidar("adminRepartidores"); C.toast("Guardado"); alGuardar();
+      }).catch(function (e) { ok.disabled = false; err.textContent = String(e.message || e); });
+    });
+    var w = ventana(C, x ? "Editar repartidor" : "Nuevo repartidor", [campo(C, "Nombre", no), campo(C, "WhatsApp", wa), campo(C, "Prioridad", pr), ac.w, pf.w, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
+  }
+  V.repartidores = function (zona, cab, C) {
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    cab.appendChild(boton(C, "Nuevo repartidor", "btn btn--p", function () { formRepartidor(C, null, pedir); }, "mas"));
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pedir() { cargar(C, cuerpo, "adminRepartidores", [], pintarR, { nota: nota, filas: 4 }); }
+    function pintarR(d) {
+      REPS.d = d; REPS.ts = Date.now();
+      cuerpo.textContent = "";
+      var it = d.items || [];
+      if (!it.length) { cuerpo.appendChild(vacio(C, "Sin repartidores. Agrega el primero con su WhatsApp.")); return; }
+      var g = C.h("div", "rejilla");
+      it.forEach(function (x) {
+        var t = tarj(C, x.nombre, x.activo === false ? chip(C, "Inactivo") : x.preferido ? chip(C, "Preferido", "ok") : null);
+        t.appendChild(filaKV(C, "WhatsApp", x.whatsapp || "—"));
+        t.appendChild(filaKV(C, "Prioridad", { 1: "Alta", 2: "Media", 3: "Baja" }[x.prioridad] || "—"));
+        t.appendChild(filaKV(C, "Calificación", x.calificacion == null ? "—" : x.calificacion.toFixed(1) + " / 5"));
+        t.appendChild(filaKV(C, "Servicios (30 días)", x.servicios30 == null ? "—" : String(x.servicios30)));
+        t.appendChild(filaKV(C, "Por pagar", x.deuda == null ? "—" : C.soles(x.deuda), x.deuda > 0 ? "kv--tot" : ""));
+        var p = C.h("div", "acc");
+        if (x.whatsapp) p.appendChild(boton(C, "Escribir", "btn btn--chico", function () { abrirWa(x.whatsapp.length === 9 ? "51" + x.whatsapp : x.whatsapp, ""); }, "wa"));
+        p.appendChild(boton(C, "Editar", "btn btn--chico", function () { formRepartidor(C, x, pedir); }));
+        t.appendChild(p); g.appendChild(t);
+      });
+      cuerpo.appendChild(g);
+    }
+    pedir();
+  };
+
+  /* =========================================================================================
+     CATÁLOGO — adminCatalogo (un solo catálogo: restaurante y tienda)
+     ========================================================================================= */
+  var CAT = { d: null };
+  /* margen en % calculado aquí: el servidor manda margen en soles */
+  function margenPct(x) { var p = (x.tamanos || []).length ? x.tamanos[0].precio : x.precio; return x.costo != null && p > 0 ? (p - x.costo) / p * 100 : null; }
+  function catalogo(C) { if (CAT.d) return Promise.resolve(CAT.d); var c = leerCache(clave("adminCatalogo", [])); if (c) { CAT.d = c; return Promise.resolve(c); } return C.llamar("adminCatalogo", []).then(function (r) { CAT.d = r; ponerCache(clave("adminCatalogo", []), r); return r; }); }
+  V.catalogo = function (zona, cab, C) {
+    var F = estado("cat", { sec: "", q: "", tipo: "todo" });
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    cab.appendChild(boton(C, "Editar en el panel", "btn", function () { C.abrirAnterior({ v: "carta" }); }, "externo"));
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    var datos = null;
+    function pintarFiltros() {
+      filtros.textContent = "";
+      var f = C.h("div", "filtros__f");
+      var bq = C.h("label", "buscador"); bq.appendChild(C.ico("buscar")); var q = entrada(C, "search", F.q, { placeholder: "Buscar producto", "aria-label": "Buscar producto" }); bq.appendChild(q);
+      var tq = null; q.addEventListener("input", function () { clearTimeout(tq); tq = setTimeout(function () { F.q = q.value.trim(); F.guardar(); if (datos) pintarK(datos); }, 150); });
+      f.appendChild(bq);
+      f.appendChild(segmentos(C, [["todo", "Todo"], ["rest", "Restaurante"], ["tienda", "Tienda"]], F.tipo, function (t) { F.tipo = t; F.guardar(); pintarFiltros(); if (datos) pintarK(datos); }, "Tipo"));
+      if (datos && (datos.secciones || []).length) {
+        var s = lista(C, [["", "Todas las categorías"]].concat(datos.secciones.map(function (x) { return [x.id, x.titulo]; })), F.sec);
+        s.setAttribute("aria-label", "Categoría"); s.className = "sel";
+        s.addEventListener("change", function () { F.sec = s.value; F.guardar(); pintarK(datos); }); f.appendChild(s);
+      }
+      filtros.appendChild(f);
+    }
+    function pedir() { cargar(C, cuerpo, "adminCatalogo", [], function (d) { datos = d; CAT.d = d; pintarFiltros(); pintarK(d); }, { nota: nota, filas: 8 }); }
+    function pintarK(d) {
+      cuerpo.textContent = "";
+      var q = (F.q || "").toLowerCase(), secs = {}; (d.secciones || []).forEach(function (s) { secs[s.id] = s.titulo; });
+      var it = (d.items || []).filter(function (x) {
+        if (F.sec && x.seccion !== F.sec) return false;
+        if (F.tipo === "tienda" && !x.tienda) return false;
+        if (F.tipo === "rest" && x.tienda && !x.cocina) return false;
+        return !q || [x.nombre, x.nombreInterno, x.descripcion].join(" ").toLowerCase().indexOf(q) >= 0;
+      });
+      var conCosto = it.filter(function (x) { return x.costo != null && margenPct(x) != null; });
+      var k = C.h("section", "kpis kpis--3");
+      k.appendChild(kpi(C, "Productos", String(it.length), it.filter(function (x) { return x.disponible === false; }).length + " no disponibles"));
+      k.appendChild(kpi(C, "Con costo", String(conCosto.length), it.length ? pct(conCosto.length / it.length * 100) + " del total" : ""));
+      var mp = conCosto.length ? conCosto.reduce(function (a, x) { return a + margenPct(x); }, 0) / conCosto.length : null;
+      k.appendChild(kpi(C, "Margen promedio", mp == null ? null : pct(mp), "de los productos con costo"));
+      cuerpo.appendChild(k);
+      if (!it.length) { cuerpo.appendChild(vacio(C, "Sin productos con estos filtros")); return; }
+      var porSec = {}, orden = [];
+      it.forEach(function (x) { var s = x.seccion || ""; if (!porSec[s]) { porSec[s] = []; orden.push(s); } porSec[s].push(x); });
+      var ordSec = {}; (d.secciones || []).forEach(function (s, i) { ordSec[s.id] = s.orden != null ? s.orden : i; });
+      orden.sort(function (a, b) { return (ordSec[a] != null ? ordSec[a] : 999) - (ordSec[b] != null ? ordSec[b] : 999); });
+      orden.forEach(function (s) {
+        cuerpo.appendChild(C.h("h2", "sec-t", secs[s] || s || "Sin categoría"));
+        var g = C.h("div", "prods");
+        porSec[s].forEach(function (x) {
+          var b = C.h("button", "prod" + (x.disponible === false ? " prod--off" : "")); b.type = "button";
+          var f = C.h("span", "prod__f"); if (x.foto) { var im = C.h("img"); im.src = x.foto; im.alt = ""; im.loading = "lazy"; f.appendChild(im); } b.appendChild(f);
+          var t = C.h("span", "prod__t"); t.appendChild(C.h("b", null, x.nombre));
+          if (x.nombreInterno && x.nombreInterno !== x.nombre) t.appendChild(C.h("small", null, "Cocina: " + x.nombreInterno));
+          var pr = (x.tamanos || []).length ? x.tamanos.map(function (z) { return (z.etiqueta || z.clave) + " " + C.soles(z.precio).replace("S/ ", ""); }).join(" · ") : sol(C, x.precio);
+          t.appendChild(C.h("small", "prod__p", pr)); b.appendChild(t);
+          var mg = margenPct(x);
+          if (mg != null) b.appendChild(chip(C, pct(mg), mg < 55 ? "aviso" : "ok"));
+          else if (x.disponible === false) b.appendChild(chip(C, "No disponible"));
+          b.addEventListener("click", function () { fichaProducto(C, x, secs); });
+          g.appendChild(b);
+        });
+        cuerpo.appendChild(g);
+      });
+    }
+    pedir();
+  };
+  function fichaProducto(C, x, secs) {
+    var n = [];
+    if (x.foto) { var im = C.h("img", "ficha__img"); im.src = x.foto; im.alt = x.nombre; n.push(im); }
+    var t = C.h("div", "ficha");
+    t.appendChild(filaKV(C, "Nombre para el cliente", x.nombre));
+    t.appendChild(filaKV(C, "Nombre interno", x.nombreInterno || x.nombre));
+    t.appendChild(filaKV(C, "Categoría", secs[x.seccion] || x.seccion || "—"));
+    if ((x.tamanos || []).length) x.tamanos.forEach(function (z) { t.appendChild(filaKV(C, "Tamaño " + (z.etiqueta || z.clave), C.soles(z.precio))); });
+    else t.appendChild(filaKV(C, "Precio", sol(C, x.precio)));
+    t.appendChild(filaKV(C, "Costo", sol(C, x.costo)));
+    var mg = margenPct(x);
+    t.appendChild(filaKV(C, "Margen", mg == null ? "Falta la receta o el costo" : pct(mg) + (x.margen != null ? " · " + C.soles(x.margen) : "")));
+    t.appendChild(filaKV(C, "Disponible", x.disponible === false ? "No" : "Sí"));
+    if (x.canales) t.appendChild(filaKV(C, "Se vende en", Array.isArray(x.canales) ? x.canales.map(canalN).join(", ") : String(x.canales)));
+    t.appendChild(filaKV(C, "Tipo", [x.cocina ? "Cocina" : "", x.tienda ? "Tienda" : ""].filter(Boolean).join(" y ") || "—"));
+    if ((x.grupos || []).length) t.appendChild(filaKV(C, "Opciones", x.grupos.length + (x.grupos.length === 1 ? " grupo" : " grupos")));
+    n.push(t);
+    if (x.descripcion) n.push(C.h("p", "nota", x.descripcion));
+    var w = ventana(C, x.nombre, n, [boton(C, "Cerrar", "btn", function () { w.cerrar(); }), boton(C, "Editar", "btn btn--p", function () { C.abrirAnterior({ v: "carta" }); }, "externo")]);
+  }
+
+  /* =========================================================================================
+     ARMAR PROMOCIÓN — adminPromoCotizar (productos reales, precio, descuento, costo y margen)
+     ========================================================================================= */
+  V.promo = function (zona, cab, C) {
+    var P = estado("promo", { comps: [], precio: "" });
+    var cuerpo = C.h("div", "promo"); zona.appendChild(cuerpo);
+    var res = C.h("section", "tarj promo__res");
+    var tok = C.token(), tCot = null;
+    catalogo(C).then(function (d) { if (C.vigente(tok)) pintarP(d); }).catch(function (e) { cuerpo.appendChild(vacio(C, String(e.message || e))); });
+    function pintarP(d) {
+      cuerpo.textContent = "";
+      var por = {}; (d.items || []).forEach(function (x) { por[x.id] = x; });
+      var izq = C.h("section", "tarj");
+      izq.appendChild(C.h("h2", null, "Productos de la promoción"));
+      var bq = C.h("label", "buscador"); bq.appendChild(C.ico("buscar")); var q = entrada(C, "search", "", { placeholder: "Agregar producto", "aria-label": "Agregar producto" }); bq.appendChild(q); izq.appendChild(bq);
+      var sug = C.h("div", "sug"); izq.appendChild(sug);
+      q.addEventListener("input", function () {
+        sug.textContent = ""; var t = q.value.trim().toLowerCase(); if (t.length < 2) return;
+        (d.items || []).filter(function (x) { return x.nombre.toLowerCase().indexOf(t) >= 0; }).slice(0, 8).forEach(function (x) {
+          var b = C.h("button", "sug__b", x.nombre); b.type = "button";
+          b.addEventListener("click", function () { P.comps.push({ productoId: x.id, tam: (x.tamanos || [])[0] ? x.tamanos[0].clave : "", cantidad: 1 }); P.guardar(); q.value = ""; sug.textContent = ""; pintarP(d); });
+          sug.appendChild(b);
+        });
+      });
+      var ul = C.h("div", "promo__l");
+      if (!P.comps.length) ul.appendChild(vacio(C, "Busca y agrega los productos que incluye"));
+      P.comps.forEach(function (c, i) {
+        var x = por[c.productoId]; if (!x) return;
+        var f = C.h("div", "promo__f");
+        f.appendChild(C.h("b", null, x.nombre));
+        if ((x.tamanos || []).length) { var s = lista(C, x.tamanos.map(function (z) { return [z.clave, z.etiqueta || z.clave]; }), c.tam); s.setAttribute("aria-label", "Tamaño"); s.addEventListener("change", function () { c.tam = s.value; P.guardar(); cotizar(); }); f.appendChild(s); }
+        var st = C.h("div", "paso");
+        var m = boton(C, "−", "btn btn--chico", function () { if (c.cantidad > 1) { c.cantidad--; P.guardar(); pintarP(d); } }); m.setAttribute("aria-label", "Quitar uno");
+        var mas = boton(C, "+", "btn btn--chico", function () { c.cantidad++; P.guardar(); pintarP(d); }); mas.setAttribute("aria-label", "Agregar uno");
+        st.appendChild(m); st.appendChild(C.h("span", null, String(c.cantidad))); st.appendChild(mas); f.appendChild(st);
+        var qx = boton(C, "", "btn btn--chico btn--ic", function () { P.comps.splice(i, 1); P.guardar(); pintarP(d); }, "cerrar"); qx.setAttribute("aria-label", "Quitar " + x.nombre); f.appendChild(qx);
+        ul.appendChild(f);
+      });
+      izq.appendChild(ul);
+      var pr = entrada(C, "number", P.precio, { inputmode: "decimal", min: "0", step: "0.50" });
+      pr.addEventListener("input", function () { P.precio = pr.value; P.guardar(); clearTimeout(tCot); tCot = setTimeout(cotizar, 300); });
+      izq.appendChild(campo(C, "Precio de la promoción (S/)", pr));
+      var g = C.h("div", "rejilla rejilla--2"); g.appendChild(izq); g.appendChild(res); cuerpo.appendChild(g);
+      cotizar();
+    }
+    function cotizar() {
+      res.textContent = ""; res.appendChild(C.h("h2", null, "Resultado"));
+      if (!P.comps.length) { res.appendChild(vacio(C, "Agrega productos para calcular")); return; }
+      var s = C.h("span", "sk sk--l"); res.appendChild(s);
+      var args = [{ componentes: JSON.parse(JSON.stringify(P.comps)), precio: num(P.precio) > 0 ? num(P.precio) : null }], firma = JSON.stringify(args);
+      var sec = res._sec = (res._sec || 0) + 1;
+      C.llamar("adminPromoCotizar", args).then(function (r) {
+        if (!C.vigente(tok) || res._sec !== sec || firma !== JSON.stringify([{ componentes: P.comps, precio: num(P.precio) > 0 ? num(P.precio) : null }])) return;
+        res.textContent = ""; res.appendChild(C.h("h2", null, "Resultado"));
+        res.appendChild(filaKV(C, "Precio normal", sol(C, r.original)));
+        res.appendChild(filaKV(C, "Precio promoción", sol(C, r.precio), "kv--tot"));
+        res.appendChild(filaKV(C, "Descuento", r.descuento == null ? "—" : C.soles(r.descuento) + " (" + pct(r.descuentoPct) + ")"));
+        res.appendChild(filaKV(C, "Costo", sol(C, r.costo)));
+        res.appendChild(filaKV(C, "Margen", r.margen == null ? "—" : C.soles(r.margen) + " (" + pct(r.margenPct) + ")", r.margenPct != null && r.margenPct < 40 ? "kv--mal" : ""));
+        if ((r.faltantes || []).length) res.appendChild(C.h("p", "nota", "Sin costo: " + r.faltantes.join(", ") + ". El margen no los incluye."));
+        res.appendChild(boton(C, "Crear la promoción", "btn btn--p", function () { C.abrirAnterior({ v: "promos" }); }, "externo"));
+      }).catch(function (e) { if (res._sec !== sec) return; res.textContent = ""; res.appendChild(C.h("h2", null, "Resultado")); res.appendChild(vacio(C, String(e.message || e))); });
+    }
+  };
+
+  /* =========================================================================================
+     CALENDARIO — adminCalendario (semana o mes)
+     ========================================================================================= */
+  V.calendario = function (zona, cab, C) {
+    var F = estado("cal", { modo: "semana", ref: hoyOp() });
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    cab.appendChild(boton(C, "Editar promociones", "btn", function () { C.abrirAnterior({ v: "promos" }); }, "externo"));
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function rangoAct() {
+      if (F.modo === "semana") { var l = lunes(F.ref); return { desde: l, hasta: sumarDias(l, 6) }; }
+      var ini = inicioMes(F.ref), d = new Date(ini + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0);
+      return { desde: lunes(ini), hasta: sumarDias(lunes(d.toISOString().slice(0, 10)), 6) };
+    }
+    function titulo() { if (F.modo === "semana") { var r = rangoAct(); return ddmm(r.desde) + " al " + ddmm(r.hasta); } var d = new Date(F.ref + "T12:00:00Z"); return MESES[d.getUTCMonth()].replace(/^./, function (c) { return c.toUpperCase(); }) + " " + d.getUTCFullYear(); }
+    function mover(n) { if (F.modo === "semana") F.ref = sumarDias(F.ref, 7 * n); else { var d = new Date(inicioMes(F.ref) + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); F.ref = d.toISOString().slice(0, 10); } F.guardar(); pintarFiltros(); pedir(); }
+    function pintarFiltros() {
+      filtros.textContent = "";
+      filtros.appendChild(segmentos(C, [["semana", "Semana"], ["mes", "Mes"]], F.modo, function (m) { F.modo = m; F.guardar(); pintarFiltros(); pedir(); }, "Vista"));
+      var nav = C.h("div", "calnav");
+      var a = boton(C, "", "btn btn--chico btn--ic", function () { mover(-1); }, "izquierda"); a.setAttribute("aria-label", "Anterior");
+      var b = boton(C, "", "btn btn--chico btn--ic", function () { mover(1); }, "derecha"); b.setAttribute("aria-label", "Siguiente");
+      nav.appendChild(a); nav.appendChild(C.h("b", null, titulo())); nav.appendChild(b);
+      nav.appendChild(boton(C, "Hoy", "btn btn--chico", function () { F.ref = hoyOp(); F.guardar(); pintarFiltros(); pedir(); }));
+      filtros.appendChild(nav);
+    }
+    function pedir() { var r = rangoAct(); cargar(C, cuerpo, "adminCalendario", [r], pintarCal, { nota: nota }); }
+    function pintarCal(d) {
+      cuerpo.textContent = "";
+      var r = rangoAct(), porDia = {};
+      (d.eventos || []).forEach(function (e) { (porDia[e.dia] = porDia[e.dia] || []).push(e); });
+      var g = C.h("div", "cal cal--" + F.modo);
+      ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].forEach(function (x) { g.appendChild(C.h("div", "cal__dn", x)); });
+      var mesRef = F.ref.slice(0, 7), hoy = hoyOp();
+      for (var dia = r.desde; dia <= r.hasta; dia = sumarDias(dia, 1)) {
+        var c = C.h("div", "cal__d" + (dia === hoy ? " hoy" : "") + (F.modo === "mes" && dia.slice(0, 7) !== mesRef ? " fuera" : ""));
+        c.appendChild(C.h("span", "cal__n", String(Number(dia.slice(8, 10)))));
+        (porDia[dia] || []).forEach(function (e) {
+          var b = C.h("button", "cal__e" + (e.tipo ? " t-" + e.tipo : "")); b.type = "button";
+          b.appendChild(C.h("b", null, e.nombre)); if (e.desde || e.hasta) b.appendChild(C.h("small", null, [e.desde, e.hasta].filter(Boolean).join("–")));
+          b.title = e.nombre + (e.desde ? " · " + e.desde + "–" + (e.hasta || "") : "");
+          b.addEventListener("click", function () { C.abrirAnterior({ v: "promos" }); });
+          c.appendChild(b);
+        });
+        g.appendChild(c);
+      }
+      cuerpo.appendChild(g);
+      if (!(d.eventos || []).length) cuerpo.appendChild(vacio(C, "Sin promociones en estas fechas"));
+    }
+    pintarFiltros(); pedir();
+  };
+
+  /* =========================================================================================
+     CUPONES — adminCupones / adminCuponCrear / adminCuponActivo
+     ========================================================================================= */
+  function formCupon(C, pre, alGuardar) {
+    pre = pre || {};
+    var co = entrada(C, "text", pre.codigo || "", { maxlength: "20", autocapitalize: "characters", autocomplete: "off", placeholder: "VERANO10" });
+    co.addEventListener("input", function () { var p = co.selectionStart; co.value = co.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); try { co.setSelectionRange(p, p); } catch (e) {} });
+    var ti = lista(C, [["porcentaje", "Porcentaje"], ["monto", "Monto fijo (S/)"]], pre.tipo || "porcentaje");
+    var va = entrada(C, "number", pre.valor || "", { inputmode: "decimal", min: "0", step: "1" });
+    var mi = entrada(C, "number", pre.minimo || "", { inputmode: "decimal", min: "0", step: "1", placeholder: "Sin mínimo" });
+    var de = entrada(C, "date", pre.desde || hoyOp()), ha = entrada(C, "date", pre.hasta || "");
+    var us = entrada(C, "number", pre.usosMax || "", { inputmode: "numeric", min: "1", step: "1", placeholder: "Sin límite" });
+    var ds = entrada(C, "text", pre.descripcion || "", { maxlength: "120", placeholder: "Para qué es (solo lo ves tú)" });
+    var err = C.h("p", "err");
+    var fila = C.h("div", "campos2"); fila.appendChild(campo(C, "Tipo", ti)); fila.appendChild(campo(C, "Descuento", va));
+    var fila2 = C.h("div", "campos2"); fila2.appendChild(campo(C, "Desde", de)); fila2.appendChild(campo(C, "Hasta", ha, "Vacío = sin fin"));
+    var fila3 = C.h("div", "campos2"); fila3.appendChild(campo(C, "Compra mínima (S/)", mi)); fila3.appendChild(campo(C, "Usos máximos", us));
+    var ok = boton(C, "Crear cupón", "btn btn--p", function () {
+      var v = num(va.value);
+      if (co.value.length < 3) { err.textContent = "El código debe tener al menos 3 letras o números."; co.focus(); return; }
+      if (!(v > 0) || (ti.value === "porcentaje" && v > 100)) { err.textContent = "Revisa el descuento."; va.focus(); return; }
+      if (mi.value && !(num(mi.value) >= 0)) { err.textContent = "Revisa la compra mínima."; mi.focus(); return; }
+      if (us.value && !(num(us.value) >= 1 && Math.round(num(us.value)) === num(us.value))) { err.textContent = "Los usos máximos deben ser un número entero."; us.focus(); return; }
+      if (ha.value && ha.value < de.value) { err.textContent = "La fecha final es antes de la inicial."; ha.focus(); return; }
+      ok.disabled = true; err.textContent = "";
+      C.llamar("adminCuponCrear", [{ codigo: co.value, tipo: ti.value, valor: v, minimo: num(mi.value) > 0 ? num(mi.value) : null, desde: de.value || null, hasta: ha.value || null, usosMax: num(us.value) > 0 ? Math.round(num(us.value)) : null, activo: true, descripcion: ds.value.trim() }]).then(function (r) {
+        w.cerrar(); C.toast("Cupón " + (r && r.codigo || co.value) + " creado"); olvidar("adminCupones"); if (alGuardar) alGuardar(r);
+      }).catch(function (e) { ok.disabled = false; err.textContent = String(e.message || e); });
+    });
+    var w = ventana(C, "Nuevo cupón", [campo(C, "Código", co), fila, fila2, fila3, campo(C, "Descripción", ds), err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
+  }
+  V.cupones = function (zona, cab, C) {
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    cab.appendChild(boton(C, "Nuevo cupón", "btn btn--p", function () { formCupon(C, null, pedir); }, "mas"));
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pedir() { cargar(C, cuerpo, "adminCupones", [], pintarCu, { nota: nota, filas: 4 }); }
+    function pintarCu(d) {
+      cuerpo.textContent = "";
+      var it = d.items || [];
+      if (!it.length) { cuerpo.appendChild(vacio(C, "Sin cupones todavía")); return; }
+      var hoy = hoyOp();
+      var g = C.h("div", "rejilla");
+      it.forEach(function (x) {
+        var vencido = x.hasta && x.hasta < hoy, agotado = x.usosMax && x.usos >= x.usosMax, futuro = x.desde && x.desde > hoy;
+        var t = tarj(C, x.codigo, chip(C, !x.activo ? "Pausado" : vencido ? "Vencido" : agotado ? "Agotado" : futuro ? "Programado" : "Activo", x.activo && !vencido && !agotado && !futuro ? "ok" : ""));
+        t.appendChild(C.h("div", "kpi__v", x.valor == null ? "—" : x.tipo === "monto" ? C.soles(x.valor) : (x.valor + "%")));
+        if (x.descripcion) t.appendChild(C.h("p", "nota", x.descripcion));
+        t.appendChild(filaKV(C, "Vigencia", (x.desde ? ddmm(x.desde) : "Desde siempre") + " – " + (x.hasta ? ddmm(x.hasta) : "sin fin")));
+        t.appendChild(filaKV(C, "Usos", (x.usos || 0) + (x.usosMax ? " de " + x.usosMax : "")));
+        if (x.minimo) t.appendChild(filaKV(C, "Compra mínima", C.soles(x.minimo)));
+        var sw = interruptor(C, "Activo", x.activo);
+        sw.i.addEventListener("change", function () {
+          sw.i.disabled = true;
+          C.llamar("adminCuponActivo", [x.codigo, sw.i.checked]).then(function () { olvidar("adminCupones"); C.toast(sw.i.checked ? "Cupón activo" : "Cupón pausado"); pedir(); })
+            .catch(function (e) { sw.i.checked = !sw.i.checked; sw.i.disabled = false; C.toast(String(e.message || e)); });
+        });
+        t.appendChild(sw.w); g.appendChild(t);
+      });
+      cuerpo.appendChild(g);
+    }
+    pedir();
+  };
+
+  /* =========================================================================================
+     CLIENTES (CRM) — adminClientes / adminClienteFicha
+     ========================================================================================= */
+  V.clientes = function (zona, cab, C) {
+    var F = estado("cli", { q: "", orden: "reciente" });
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    var tq = null;
+    function pintarFiltros() {
+      filtros.textContent = "";
+      var f = C.h("div", "filtros__f");
+      var bq = C.h("label", "buscador"); bq.appendChild(C.ico("buscar")); var q = entrada(C, "search", F.q, { placeholder: "Nombre o celular", "aria-label": "Buscar cliente" }); bq.appendChild(q);
+      q.addEventListener("input", function () { clearTimeout(tq); tq = setTimeout(function () { F.q = q.value.trim(); F.guardar(); pedir(); }, 350); });
+      f.appendChild(bq);
+      f.appendChild(segmentos(C, [["reciente", "Recientes"], ["gasto", "Más gasto"], ["frecuencia", "Más frecuentes"]], F.orden, function (o) { F.orden = o; F.guardar(); pintarFiltros(); pedir(); }, "Orden"));
+      filtros.appendChild(f);
+    }
+    function pedir() { cargar(C, cuerpo, "adminClientes", [{ q: F.q, orden: F.orden, limite: 120 }], pintarCl, { nota: nota }); }
+    function pintarCl(d) {
+      cuerpo.textContent = "";
+      var it = d.items || [];
+      if (!it.length) { cuerpo.appendChild(vacio(C, F.q ? "Sin resultados" : "Sin clientes registrados")); return; }
+      var t = C.h("div", "tarj tarj--tabla"), tb = C.h("table", "tabla"), th = C.h("thead"), tr = C.h("tr");
+      ["Cliente", "Pedidos", "Gasto", "Ticket", "Último", "Cada"].forEach(function (x, i) { var c = C.h("th", i > 0 && i < 4 ? "num" : "", x); c.scope = "col"; tr.appendChild(c); });
+      th.appendChild(tr); tb.appendChild(th); var bd = C.h("tbody");
+      it.forEach(function (x) {
+        var f = C.h("tr", "clic"); f.tabIndex = 0;
+        var c0 = C.h("td"); c0.appendChild(C.h("b", null, x.nombre || "Sin nombre")); c0.appendChild(C.h("small", "bloque", [x.telefono, x.favorito].filter(Boolean).join(" · "))); f.appendChild(c0);
+        f.appendChild(C.h("td", "num", x.pedidos == null ? "—" : String(x.pedidos)));
+        f.appendChild(C.h("td", "num", sol(C, x.gasto)));
+        f.appendChild(C.h("td", "num", sol(C, x.ticket)));
+        f.appendChild(C.h("td", null, fechaCorta(x.ultimo)));
+        f.appendChild(C.h("td", null, x.diasEntre ? Math.round(x.diasEntre) + " días" : "—"));
+        f.addEventListener("click", function () { fichaCliente(C, x); });
+        f.addEventListener("keydown", function (e) { if (e.key === "Enter") fichaCliente(C, x); });
+        bd.appendChild(f);
+      });
+      tb.appendChild(bd); t.appendChild(tb); cuerpo.appendChild(t);
+    }
+    pintarFiltros(); pedir();
+  };
+  function fichaCliente(C, x) {
+    var cu = C.h("div", "ficha"); esqueleto(C, cu, 4);
+    var w = ventana(C, x.nombre || x.telefono || "Cliente", [cu], null, true);
+    C.llamar("adminClienteFicha", [x.id]).then(function (f) {
+      cu.textContent = "";
+      var k = C.h("section", "kpis");
+      k.appendChild(kpi(C, "Gasto total", sol(C, f.gasto)));
+      k.appendChild(kpi(C, "Pedidos", f.pedidos ? String(f.pedidos.length) : null));
+      k.appendChild(kpi(C, "Ticket", sol(C, f.ticket)));
+      k.appendChild(kpi(C, "Frecuencia", f.frecuenciaDias ? "Cada " + Math.round(f.frecuenciaDias) + " días" : "—", f.puntos != null ? f.puntos + " puntos" : ""));
+      cu.appendChild(k);
+      var acc = C.h("div", "acc");
+      if (f.telefono) acc.appendChild(boton(C, "WhatsApp", "btn btn--chico", function () { var t = String(f.telefono).replace(/\D/g, ""); abrirWa(t.length === 9 ? "51" + t : t, "Hola " + String(f.nombre || "").split(" ")[0] + ", "); }, "wa"));
+      acc.appendChild(boton(C, "Crear cupón de un uso", "btn btn--chico", function () {
+        var base = String(f.nombre || "CLIENTE").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 8) || "CLIENTE";
+        formCupon(C, { codigo: base + "10", tipo: "porcentaje", valor: 10, usosMax: 1, descripcion: "Un uso, para " + (f.nombre || f.telefono || "") });
+      }, "etiqueta"));
+      cu.appendChild(acc);
+      var r = C.h("div", "rejilla rejilla--2");
+      var t1 = tarj(C, "Favoritos");
+      if (!(f.favoritos || []).length) t1.appendChild(vacio(C, "Sin datos"));
+      (f.favoritos || []).slice(0, 6).forEach(function (z) { t1.appendChild(filaKV(C, z.nombre, String(z.cant))); });
+      r.appendChild(t1);
+      var t2 = tarj(C, "Pedidos por mes");
+      if (!(f.porMes || []).length) t2.appendChild(vacio(C, "Sin datos"));
+      else t2.appendChild(columnas(C, f.porMes.slice().sort(function (a, b) { return a.mes < b.mes ? -1 : 1; }).slice(-12).map(function (m) { return [m.mes, m.n]; }), String, function (q) { return q[0].slice(5, 7); }));
+      r.appendChild(t2);
+      cu.appendChild(r);
+      if ((f.direcciones || []).length) { var t3 = tarj(C, "Direcciones"); f.direcciones.forEach(function (dd) { t3.appendChild(C.h("div", "kv", typeof dd === "string" ? dd : [dd.direccion, dd.referencia].filter(Boolean).join(" · "))); }); cu.appendChild(t3); }
+      var t4 = tarj(C, "Historial");
+      if (!(f.pedidos || []).length) t4.appendChild(vacio(C, "Sin pedidos"));
+      (f.pedidos || []).slice(0, 15).forEach(function (p) {
+        t4.appendChild(filaKV(C, (p.ts ? new Date(p.ts).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "2-digit" }) + " · " : "") + canalN(p.canal) + ((p.lineas || []).length ? " · " + p.lineas.map(function (l) { return l.cant + " " + l.nombre; }).join(", ") : ""), C.soles(p.total)));
+      });
+      cu.appendChild(t4);
+      if ((f.opiniones || []).length) { var t5 = tarj(C, "Opiniones"); f.opiniones.forEach(function (o) { t5.appendChild(filaKV(C, (o.comentario || "Sin comentario"), o.estrellas + " / 5")); }); cu.appendChild(t5); }
+      if (f.notas) cu.appendChild(C.h("p", "nota", f.notas));
+    }).catch(function (e) { cu.textContent = ""; cu.appendChild(vacio(C, String(e.message || e))); });
+    return w;
+  }
+})();

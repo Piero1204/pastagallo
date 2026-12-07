@@ -19,7 +19,7 @@
     else K = lee(LS, "pg-adm-k");
   })();
 
-  var S = { sesion: lee(SS, "pg-sesion"), nombre: lee(LS, "pg-nombre"), vista: "inicio", ini: null, ver: "", act: 0, cargando: false, error: "" };
+  var S = { gen: 0, sesion: lee(SS, "pg-sesion"), nombre: lee(LS, "pg-nombre"), vista: "inicio", ini: null, ver: "", act: 0, cargando: false, error: "" };
   try { S.ini = JSON.parse(lee(SS, "pga:inicio") || "null"); S.ver = S.ini && S.ini.version || ""; } catch (e) { S.ini = null; }
 
   /* ---------- utilidades ---------- */
@@ -64,7 +64,12 @@
     web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
     tabla: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 4v16"/>',
     regalo: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v9h14v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
-    salir: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>'
+    salir: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+    externo: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    mas: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+    wa: '<path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/>',
+    buscar: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    cerrar: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
   };
   function ICO(n) {
     var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -77,32 +82,36 @@
      Cada subpanel: [nombre, ícono, destino]. destino.v/a/x = sección del panel anterior (mientras no tenga pantalla propia). */
   var MODS = [
     { id: "operaciones", n: "Operaciones y pedidos", ic: "pedidos", subs: [
-      ["Pedidos en curso", "lista", { v: "pedidos", a: "todos" }], ["Salón", "mesa", { v: "pedidos", a: "salon" }],
-      ["Para llevar y delivery", "moto", { v: "pedidos", a: "llevar" }], ["Reparto", "moto", { v: "reparto" }],
-      ["Mapa y zonas", "mapa", { v: "delivery" }], ["Tienda", "tienda", { v: "tienda", x: { tab: "🛒 Vender" } }], ["Cocina", "cocina", { v: "cocina" }]] },
+      ["Pedidos", "lista", { nat: "pedidos" }], ["Repartidores", "moto", { nat: "repartidores" }],
+      ["Salón", "mesa", { v: "pedidos", a: "salon" }], ["Mapa y zonas", "mapa", { v: "delivery" }],
+      ["Tienda", "tienda", { v: "tienda", x: { tab: "🛒 Vender" } }], ["Cocina", "cocina", { v: "cocina" }]] },
     { id: "caja", n: "Caja y cobros", ic: "caja", subs: [
-      ["Cuentas", "recibo", { v: "cuentas" }], ["Caja", "caja", { v: "caja", x: { tab: "Hoy" } }], ["Comprobantes", "recibo", { v: "comp" }],
-      ["Cierre del día", "luna", { v: "cierre" }], ["Conciliación", "tabla", { v: "caja", x: { tab: "Conciliación" } }], ["Historial de caja", "reloj", { v: "caja", x: { tab: "Historial" } }]] },
+      ["Caja del día", "caja", { nat: "caja" }], ["Cuentas", "recibo", { nat: "cuentas" }], ["Comprobantes", "recibo", { nat: "comprobantes" }],
+      ["Gastos de caja", "lista", { nat: "gastos" }], ["Hacer el cierre", "luna", { v: "cierre" }],
+      ["Conciliación", "tabla", { v: "caja", x: { tab: "Conciliación" } }], ["Historial de caja", "reloj", { v: "caja", x: { tab: "Historial" } }]] },
     { id: "finanzas", n: "Finanzas y estadísticas", ic: "finanzas", subs: [
-      ["Dashboard", "finanzas", { v: "dash" }], ["Reportes", "tabla", { v: "reportes" }], ["Resultados, gastos y planilla", "caja", { v: "finanzas" }]] },
+      ["Dashboard", "finanzas", { nat: "dashboard" }], ["Resultados, gastos y planilla", "tabla", { v: "finanzas" }]] },
     { id: "carta", n: "Carta y productos", ic: "carta", subs: [
-      ["Productos y precios", "carta", { v: "carta" }], ["Opciones y adicionales", "lista", { v: "opciones" }], ["Promociones", "etiqueta", { v: "promos" }],
+      ["Catálogo", "carta", { nat: "catalogo" }], ["Armar promoción", "etiqueta", { nat: "promo" }],
+      ["Editar productos", "lista", { v: "carta" }], ["Opciones y adicionales", "lista", { v: "opciones" }],
       ["Catálogo de tienda", "tienda", { v: "tienda", x: { tab: "Catálogo" } }], ["Ver la carta", "web", { url: "/" }]] },
     { id: "almacen", n: "Almacén e inventario", ic: "almacen", subs: [
-      ["Insumos y kardex", "almacen", { v: "inventario", x: { tab: "Insumos" } }], ["Recetas", "lista", { v: "inventario", x: { tab: "Recetas" } }],
-      ["Movimientos", "tabla", { v: "inventario", x: { tab: "Movimientos" } }], ["Compras", "recibo", { v: "inventario", x: { tab: "Compras" } }]] },
+      ["Insumos", "almacen", { v: "inventario", x: { tab: "Insumos" } }], ["Kardex", "tabla", { v: "inventario", x: { tab: "Movimientos" } }],
+      ["Recetas", "lista", { v: "inventario", x: { tab: "Recetas" } }], ["Compras", "recibo", { v: "inventario", x: { tab: "Compras" } }]] },
     { id: "marketing", n: "Marketing y clientes", ic: "marketing", subs: [
-      ["Calendario de promociones", "calendario", { v: "promos" }], ["Cupones", "etiqueta", { v: "hojas", x: { hoja: "Cupones" } }],
-      ["Clientes", "persona", { v: "clientes", x: { tab: "Clientes" } }], ["Opiniones", "estrella", { v: "clientes", x: { tab: "Opiniones" } }], ["Fidelidad", "regalo", { v: "clientes", x: { tab: "Fidelidad" } }]] },
+      ["Calendario", "calendario", { nat: "calendario" }], ["Cupones", "etiqueta", { nat: "cupones" }], ["Clientes", "persona", { nat: "clientes" }],
+      ["Editar promociones", "etiqueta", { v: "promos" }], ["Opiniones", "estrella", { v: "clientes", x: { tab: "Opiniones" } }], ["Fidelidad", "regalo", { v: "clientes", x: { tab: "Fidelidad" } }]] },
     { id: "equipo", n: "Equipo", ic: "equipo", subs: [
       ["Personal", "equipo", { v: "personal", x: { sel: "#persVolverBtn" } }], ["Turnos", "calendario", { v: "personal", x: { sel: '[data-s="turnos"]' } }],
       ["Rendimiento y propinas", "finanzas", { v: "personal", x: { sel: '[data-s="rend"]' } }], ["Historial de cambios", "reloj", { v: "personal", x: { sel: '[data-s="hist"]' } }]] },
-    { id: "config", n: "Configuración", ic: "config", subs: [
-      ["Ajustes generales", "config", { v: "ajustes" }], ["Pedido web y horarios", "web", { v: "comercio" }], ["Mesas y QR", "mesa", { v: "mesas" }],
-      ["Computadora e impresora", "impresora", { v: "personal", x: { sel: '[data-s="local"]' } }], ["Reglas del salón", "lista", { v: "personal", x: { sel: '[data-s="reglas"]' } }],
-      ["Datos (hojas)", "tabla", { v: "hojas" }]] }
+    { id: "config", n: "Configuración", ic: "config", grupos: true, subs: [
+      ["Local y horarios", "reloj", { v: "comercio" }, "Operación"], ["Pedido web y delivery", "web", { v: "comercio" }, "Operación"], ["Mesas y QR", "mesa", { v: "mesas" }, "Operación"],
+      ["Reglas del salón", "lista", { v: "personal", x: { sel: '[data-s="reglas"]' } }, "Operación"],
+      ["Computadora e impresora", "impresora", { v: "personal", x: { sel: '[data-s="local"]' } }, "Equipos"],
+      ["Ajustes generales", "config", { v: "ajustes" }, "Sistema"], ["Datos (hojas)", "tabla", { v: "hojas" }, "Sistema"]] }
   ];
   function modPorId(id) { return MODS.filter(function (m) { return m.id === id; })[0]; }
+  function subNat(M, id) { return M && M.subs.filter(function (x) { return x[2].nat === id; })[0]; }
 
   /* ---------- servidor ---------- */
   function llamar(fn, args) {
@@ -148,7 +157,8 @@
   function campo(t, tipo, auto) { var w = h("label", "campo"); w.appendChild(h("span", null, t)); var i = h("input"); i.type = tipo; i.autocomplete = auto; w.appendChild(i); return { w: w, i: i }; }
   function salir(vencida) {
     if (!vencida && S.sesion) llamar("cerrarSesion", []).catch(function () {});
-    S.sesion = ""; pon(SS, "pg-sesion", ""); pon(SS, "pga:inicio", ""); pon(LS, "pga:inicio", ""); S.ini = null; S.ver = "";
+    S.sesion = ""; pon(SS, "pg-sesion", ""); pon(LS, "pga:inicio", ""); S.ini = null; S.ver = ""; S.gen++;
+    try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:") === 0) SS.removeItem(k); }); } catch (e) {}   // datos de caja, clientes y filtros de esta sesión
     pantallaAcceso(vencida ? "Tu sesión terminó. Vuelve a entrar." : "");
   }
 
@@ -183,13 +193,13 @@
       b.addEventListener("click", function () { ir(M.id); }); barraM.appendChild(b);
     });
   }
-  function ir(v, sinHistorial) {
+  function ir(v, sinHistorial, sub) {
     if (!cont) return;
-    S.vista = v; pintarNav();
-    if (!sinHistorial) try { history.pushState({ v: v }, "", v === "inicio" ? location.pathname : location.pathname + "?m=" + v); } catch (e) {}
+    S.vista = v; S.sub = sub || ""; pintarNav();
+    if (!sinHistorial) try { history.pushState({ v: v, s: S.sub }, "", v === "inicio" ? location.pathname : location.pathname + "?m=" + v + (S.sub ? "&s=" + S.sub : "")); } catch (e) {}
     pintar(); window.scrollTo(0, 0);
   }
-  window.addEventListener("popstate", function (e) { var v = (e.state && e.state.v) || "inicio"; ir(v, true); });
+  window.addEventListener("popstate", function (e) { var v = (e.state && e.state.v) || "inicio"; ir(v, true, e.state && e.state.s); });
 
   function pintar() {
     if (!cont) return;
@@ -209,17 +219,32 @@
   /* ---------- módulos ---------- */
   function pintarModulo(M) {
     if (!M) { ir("inicio"); return; }
-    var vb = h("button", "volver"); vb.type = "button"; vb.appendChild(ico("izquierda")); vb.appendChild(h("span", null, "Inicio"));
-    vb.addEventListener("click", function () { ir("inicio"); }); cont.appendChild(vb);
+    var sn = S.sub && subNat(M, S.sub), V = sn && (window.PGA_V || {})[S.sub];
+    var vb = h("button", "volver"); vb.type = "button"; vb.appendChild(ico("izquierda")); vb.appendChild(h("span", null, sn ? M.n : "Inicio"));
+    vb.addEventListener("click", function () { sn ? ir(M.id) : ir("inicio"); }); cont.appendChild(vb);
+    S.gen++;
+    if (sn && V) {
+      var nat = M.subs.filter(function (x) { return x[2].nat; });
+      if (nat.length > 1) {
+        var tabs = h("nav", "pest"); tabs.setAttribute("aria-label", M.n);
+        nat.forEach(function (x) { var b = h("button", x[2].nat === S.sub ? "on" : "", x[0]); b.type = "button"; if (x[2].nat === S.sub) b.setAttribute("aria-current", "page"); b.addEventListener("click", function () { if (x[2].nat !== S.sub) ir(M.id, false, x[2].nat); }); tabs.appendChild(b); });
+        cont.appendChild(tabs);
+      }
+      var cab0 = h("header", "cab"); cab0.appendChild(h("h1", null, sn[0])); cont.appendChild(cab0);
+      var zona = h("div", "vista"); cont.appendChild(zona);
+      try { V(zona, cab0, CTX); } catch (e) { console.error(e); zona.appendChild(h("p", "vacio", "No se pudo mostrar esta sección.")); }
+      return;
+    }
     var cab = h("header", "cab"); cab.appendChild(h("h1", null, M.n)); cont.appendChild(cab);
-    var g = h("div", "subs");
+    var grupoAct = null, g = null;
     M.subs.forEach(function (s) {
-      var b = h("button", "sub"); b.type = "button"; b.appendChild(ico(s[1])); b.appendChild(h("span", "sub__n", s[0]));
-      var ir_ = ico("derecha"); ir_.classList.add("ir"); b.appendChild(ir_);
-      b.addEventListener("click", function () { abrirAnterior(s[2]); });
+      if (!g || (M.grupos && s[3] !== grupoAct)) { if (M.grupos) { grupoAct = s[3]; cont.appendChild(h("h2", "sec-t", s[3])); } g = h("div", "subs"); cont.appendChild(g); }
+      var b = h("button", "sub" + (s[2].nat ? " sub--nat" : "")); b.type = "button"; b.appendChild(ico(s[1])); b.appendChild(h("span", "sub__n", s[0]));
+      var ir_ = ico(s[2].nat ? "derecha" : "externo"); ir_.classList.add("ir"); b.appendChild(ir_);
+      if (!s[2].nat) b.title = "Abre la sección del panel completo";
+      b.addEventListener("click", function () { if (s[2].nat) ir(M.id, false, s[2].nat); else abrirAnterior(s[2]); });
       g.appendChild(b);
     });
-    cont.appendChild(g);
   }
   function pintarMas() {
     var cab = h("header", "cab"); cab.appendChild(h("h1", null, "Módulos")); cont.appendChild(cab);
@@ -263,12 +288,12 @@
     r.appendChild(tarjetaActivos(I));
     r.appendChild(tarjetaLista("Programados para hoy", I && I.programadosHoy, function (p) {
       return [p.hora || "", (p.cliente || "Cliente") + " · " + canalNombre(p.canal), soles(p.total)];
-    }, "Sin pedidos programados", function () { abrirAnterior({ v: "pedidos", a: "todos" }); }));
+    }, "Sin pedidos programados", function () { ir("operaciones", false, "pedidos"); }));
     r.appendChild(tarjetaAlertas(I));
     r.appendChild(tarjetaLista("Mesas que piden atención", I && I.mesasAtencion, function (m) {
       return [m.desde ? hhmm(m.desde) : "", "Mesa " + m.mesa + (m.motivo ? " · " + m.motivo : ""), ""];
     }, "Ninguna mesa llamando", function () { abrirAnterior({ v: "pedidos", a: "salon" }); }));
-    r.appendChild(tarjetaNum("Comprobantes por emitir", I ? I.comprobantesPendientes : null, "recibo", function () { abrirAnterior({ v: "comp" }); }));
+    r.appendChild(tarjetaNum("Comprobantes por emitir", I ? I.comprobantesPendientes : null, "recibo", function () { ir("caja", false, "comprobantes"); }));
     r.appendChild(tarjetaLista("Insumos por reponer", I && I.reponer, function (x) {
       return ["", x.nombre, (x.stock == null ? "—" : x.stock) + (x.unidad ? " " + x.unidad : "")];
     }, "Todo con stock", function () { abrirAnterior({ v: "inventario", x: { tab: "Insumos" } }); }));
@@ -320,7 +345,7 @@
   }
   function tarjetaActivos(I) {
     var a = I && I.activos;
-    var c = tarjeta("Pedidos en curso", a ? a.total : null, function () { abrirAnterior({ v: "pedidos", a: "todos" }); });
+    var c = tarjeta("Pedidos en curso", a ? a.total : null, function () { ir("operaciones", false, "pedidos"); });
     if (!a) { esqueleto(c, 2); return c; }
     if (a.porAceptar > 0) c.classList.add("tarj--alerta");
     var ch = h("div", "chips");
@@ -348,8 +373,16 @@
     g.appendChild(kpi("Cobros pendientes", I ? entero(ci.cobrosPendientes) : null, ""));
     var b = h("button", "btn btn--p"); b.type = "button"; b.appendChild(ico("luna")); b.appendChild(h("span", null, "Hacer el cierre"));
     b.addEventListener("click", function () { abrirAnterior({ v: "cierre" }); });
-    g.appendChild(b); c.appendChild(g);
+    var bv = h("button", "btn"); bv.type = "button"; bv.appendChild(h("span", null, "Ver caja del día"));
+    bv.addEventListener("click", function () { ir("caja", false, "caja"); });
+    var acc = h("div", "cierre__acc"); acc.appendChild(b); acc.appendChild(bv);
+    g.appendChild(acc); c.appendChild(g);
     g.querySelectorAll(".kpi").forEach(function (k) { k.style.border = "0"; k.style.boxShadow = "none"; k.style.padding = "0"; k.style.minHeight = "0"; });
+    var pp = (ci.propinasPorPersona || []).filter(function (x) { return x.pendiente > 0; });
+    if (pp.length) {
+      var ul = h("ul", "lista lista--prop"); pp.slice(0, 5).forEach(function (x) { var li = h("li"); li.appendChild(h("span", "t", x.nombre)); li.appendChild(h("span", "m", soles(x.pendiente))); ul.appendChild(li); });
+      c.appendChild(h("p", "nota", "Propinas electrónicas por entregar")); c.appendChild(ul);
+    }
     return c;
   }
 
@@ -395,7 +428,8 @@
     S.cargando = true;
     var ses = S.sesion;
     llamar("adminInicio", [{ version: forzar ? "" : S.ver }]).then(function (r) {
-      S.cargando = false; if (ses !== S.sesion) return;   // se cerró la sesión mientras llegaba S.error = ""; S.act = Date.now();
+      S.cargando = false; if (ses !== S.sesion) return;   // se cerró la sesión mientras llegaba
+      S.error = ""; S.act = Date.now();
       if (r && !r.sinCambios) { S.ini = r; S.ver = r.version || ""; guardarIni(); if (S.vista === "inicio") pintar(); pintarNav(); }
       else { var e = document.getElementById("actTxt"); if (e) actTxt(e); }
     }).catch(function (x) {
@@ -409,11 +443,17 @@
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden && S.sesion) sincronizar(false); });
 
+  /* contexto para las vistas nativas (admin-vistas.js) */
+  var CTX = { h: h, ico: ico, soles: soles, entero: entero, hhmm: hhmm, llamar: llamar, toast: toast, abrirAnterior: abrirAnterior,
+    ir: ir, sesion: function () { return S.sesion; }, vigente: function (tok) { return S.sesion === tok.ses && S.gen === tok.gen && cont && cont.isConnected && S.sub === tok.sub; },
+    token: function () { return { ses: S.sesion, sub: S.sub, gen: S.gen }; }, inicio: function () { return S.ini; } };
   function iniciar() {
     marco();
     var m = new URLSearchParams(location.search).get("m");
     S.vista = m && (modPorId(m) || m === "mas") ? m : "inicio";
-    try { history.replaceState({ v: S.vista }, "", location.pathname + location.search); } catch (e) {}
+    var s0 = new URLSearchParams(location.search).get("s") || "";
+    S.sub = s0 && subNat(modPorId(S.vista), s0) ? s0 : "";
+    try { history.replaceState({ v: S.vista, s: S.sub }, "", location.pathname + location.search); } catch (e) {}
     pintarNav(); pintar();
     sincronizar(!S.ini); programar();
   }
