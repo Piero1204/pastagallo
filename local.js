@@ -101,14 +101,15 @@
 
   /* pedidos nuevos (web, sin aceptar): suenan al llegar y cada 30 s hasta que alguien los acepte */
   var vistos = MZ_leerVistos(), ultimaAlarma = 0;
-  function MZ_leerVistos() { try { return JSON.parse(localStorage.getItem(K.vistos) || "{}") || {}; } catch (e) { return {}; } }
+  function MZ_leerVistos() { if (MZ.embebido) return MZ.leer(K.vistos, {}); try { return JSON.parse(localStorage.getItem(K.vistos) || "{}") || {}; } catch (e) { return {}; } }
   function alarmaNuevos() {
     var nuevos = (S.externos || []).filter(function (x) { return x.estado === "Nuevo" && !x.acep; });
     var frescos = nuevos.filter(function (x) { return !vistos[x.id]; });
     if (frescos.length) {
       frescos.forEach(function (x) { vistos[x.id] = Date.now(); });
       var ks = Object.keys(vistos); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete vistos[k]; });
-      try { localStorage.setItem(K.vistos, JSON.stringify(vistos)); } catch (e) {}
+      if (MZ.embebido) MZ.guardar(K.vistos, vistos);
+      else try { localStorage.setItem(K.vistos, JSON.stringify(vistos)); } catch (e) {}
       MZ.toast("🔔 Pedido nuevo #" + frescos[0].n + " · " + (frescos[0].canal === "delivery" ? "Delivery" : "Recojo") + " · " + frescos[0].nombre, "ok");
     }
     if (nuevos.length && (frescos.length || Date.now() - ultimaAlarma > 30000)) { MZ.pitar(3, 1046); ultimaAlarma = Date.now(); }
@@ -1966,6 +1967,7 @@
   }
   var tomando = false;
   function revisarImpresion() {
+    if (MZ.embebido) return;
     var imp = T && T.imp, c = imp && imp.cola || {};
     if (!imp || imp.viva || !imp.auto || !(c.pend > 0) || Date.now() - abierto < 25000 || !respaldoOn()) return;
     tomarCola(false);
@@ -2009,7 +2011,7 @@
         var A = window.PG_APP_CAJERO;
         if (!A || !A.iniciar) { tiendaNodo.appendChild(h("p", "vacio", "No se pudo cargar la tienda.")); return; }
         tiendaApp = A.iniciar({ api: MZ.api, token: S.t, mozo: S.mozo, contenedor: tiendaNodo, h: h, toast: MZ.toast, salir: function () {}, cfg: MZ.C, restringido: true, instalar: MZ.instalar,
-          llamarTienda: llamarTienda });
+          almacen: MZ.embebido ? { leer: MZ.leer, guardar: MZ.guardar } : null, llamarTienda: llamarTienda });
       };
       if (window.PG_APP_CAJERO) arrancar();
       else { var sc = document.createElement("script"); sc.src = "/cajero.js"; sc.onload = arrancar; sc.onerror = function () { tiendaNodo.appendChild(h("p", "vacio", "No se pudo cargar la tienda. Revisa la conexión.")); }; document.head.appendChild(sc); }
@@ -2289,7 +2291,10 @@
     var clave = "pg-local-cierre-aviso-" + diaOp();   // pasada la medianoche (hasta las 10) sigue siendo el cierre de ayer
     if (S.pest === "cierre") return;
     if (!horaDeCierre()) return;
-    try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, "1"); } catch (e) { return; }
+    if (MZ.embebido) {
+      if (MZ.leer(clave, false)) return;
+      MZ.guardar(clave, true);
+    } else try { if (localStorage.getItem(clave)) return; localStorage.setItem(clave, "1"); } catch (e) { return; }
     var cuerpo = h("div"); cuerpo.appendChild(h("p", null, "Ya cerraron las mesas. ¿Vemos el resumen del día y cuadramos la caja?"));
     MZ.abrirModal("🌙 Cierre del día", [cuerpo], [btn("Ahora no", "btn", MZ.cerrarModal), btn("Ver el cierre", "btn prim", function () { MZ.cerrarModal(); irTab("cierre"); })]);
   }

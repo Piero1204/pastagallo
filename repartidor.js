@@ -7,8 +7,8 @@
 (function () {
   "use strict";
   var K_COLA = "pg-rep-cola", K_ESTADO = "pg-rep-estado";
-  function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
-  function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function leerDispositivo(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function guardarDispositivo(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function soles(n) { return "S/ " + Number(n || 0).toFixed(2); }
   function r2(n) { return Math.round(n * 100) / 100; }
   /* ---- funciones puras (se pueden probar solas) ---- */
@@ -38,6 +38,8 @@
     ".rp-vuelto{font-size:22px;font-weight:800;color:var(--verde,#2f7a3a)}.rp-pend{font-size:13px;font-weight:700;color:var(--naranja,#c46a12)}.rp-vacio{text-align:center;color:var(--gris,#6f5f57);padding:28px 8px}";
 
   function iniciar(ctx) {
+    var leer = ctx.almacen ? ctx.almacen.leer : leerDispositivo;
+    var guardar = ctx.almacen ? ctx.almacen.guardar : guardarDispositivo;
     var h = ctx.h, api = ctx.api, app = ctx.contenedor;
     var E = leer(K_ESTADO, null), cola = leer(K_COLA, []), enviando = false, sinRed = false, desfase = 0, abierto = {};   // abierto: tarjetas con el formulario de problema desplegado
     var timerSondeo = null, timerCuenta = null, timerReintento = null, ultimoPitido = "";

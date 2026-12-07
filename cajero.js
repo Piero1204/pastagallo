@@ -207,8 +207,8 @@
     var K = "pg-cajero-carro";
     function h(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
     function btn(txt, cls, fn) { var b = h("button", cls, txt); b.type = "button"; if (fn) b.addEventListener("click", fn); return b; }
-    function leer(k, d) { try { var v = JSON.parse(root.localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
-    function guardar(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function leer(k, d) { if (ctx.almacen) return ctx.almacen.leer(k, d); try { var v = JSON.parse(root.localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+    function guardar(k, v) { if (ctx.almacen) return ctx.almacen.guardar(k, v); try { root.localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
     var tT;
     function toast(t, tipo) {
       var x = doc.querySelector(".toast") || doc.body.appendChild(h("div", "toast"));

@@ -10,6 +10,14 @@
    La carta (productos, precios, fotos, disponibilidad) sale de menu-data.js, la misma de la web. */
 (function () {
   "use strict";
+  var embed = window.PG_EQUIPO_EMBED || null;
+  var tokenEmbed = embed ? embed.token : "", mozoEmbed = embed ? embed.mozo : null;
+  var memoria = Object.create(null), errorEmbed = "";
+  if (embed) {
+    delete window.PG_EQUIPO_EMBED;
+    delete embed.token;
+    delete embed.mozo;
+  }
   var C = window.CARTA || {}, API = (C.pedidos || {}).api || "", GRUPOS = C.opciones || {};
   var app = document.getElementById("app");
   var K = { t: "pg-mozo-t", mozo: "pg-mozo", carros: "pg-mozo-carros", fotos: "pg-mozo-fotos", ultimo: "pg-mozo-ultimo", alertas: "pg-mozo-alertas", vistaM: "pg-mozo-vistam", filtro: "pg-mozo-filtro", mapa: "pg-mozo-mapa", div: "pg-mozo-div",
@@ -20,8 +28,13 @@
   function btn(txt, cls, fn) { var b = h("button", cls, txt); b.type = "button"; if (fn) b.addEventListener("click", fn); return b; }
   function soles(n) { return "S/ " + Number(n || 0).toFixed(2); }
   function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
-  function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
-  function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function leer(k, d) { try { var v = JSON.parse((embed ? memoria["adm:" + k] : localStorage.getItem(k)) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function escribir(k, v) {
+    if (embed) memoria["adm:" + k] = v;
+    else localStorage.setItem(k, v);
+  }
+  function guardar(k, v) { try { escribir(k, JSON.stringify(v)); } catch (e) {} }
+  function errorSesion(mensaje) { var e = new Error(mensaje); e.ses = true; return e; }
   function r2(n) { return Math.round(n * 100) / 100; }
   function uid() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
   var tT;
@@ -31,11 +44,13 @@
     clearTimeout(tT); tT = setTimeout(function () { x.className = "toast"; }, tipo === "mal" ? 6000 : 2600);
   }
   function api1(o, signal) {
+    if (errorEmbed) return Promise.reject(errorSesion(errorEmbed));
     if (!API) return Promise.reject(new Error("Falta el enlace del sistema (api) en la carta publicada."));
     return fetch(API, { method: "POST", body: JSON.stringify(o), signal: signal }).then(function (r) { return r.json(); }, function (e) { e.red = true; throw e; })
       .catch(function (e) { if (!e.ses) e.red = true; throw e; })   // sin señal o respuesta rota de Google: se puede reintentar
       .then(function (r) {
-        if (r && r.sesion === false) { if (o.t === S.t) salir(); var e = new Error(r.error); e.ses = true; throw e; }
+        if (errorEmbed) throw errorSesion(errorEmbed);
+        if (r && r.sesion === false) { if (o.t === S.t) salir(r.error); throw errorSesion(r.error); }
         return r;
       });
   }
@@ -71,7 +86,7 @@
     if (!o.idem) o.idem = uid();
     var c = leer(K_COLA, {});
     c[o.idem] = { o: o, t: Date.now() };
-    try { localStorage.setItem(K_COLA, JSON.stringify(c)); } catch (e) {
+    try { escribir(K_COLA, JSON.stringify(c)); } catch (e) {
       var error = new Error("No hay espacio para guardar la acción en este equipo."); error.srv = true;
       toast(error.message, "mal"); return Promise.reject(error);
     }
@@ -153,6 +168,7 @@
     tiendaModo = true;
     document.documentElement.classList.add("tienda");
     document.title = "Pasta Gallo · Tienda";
+    if (embed) return;
     ponerLink("manifest", "/tienda.webmanifest"); ponerLink("apple-touch-icon", "/tienda-192.png");
     ponerMeta("theme-color", "#4b5a24"); ponerMeta("apple-mobile-web-app-title", "PG Tienda");
   }
@@ -162,23 +178,27 @@
     localModo = true;
     document.documentElement.classList.add("local");
     document.title = "Pasta Gallo · Local";
+    if (embed) return;
     ponerLink("manifest", "/local.webmanifest"); ponerLink("apple-touch-icon", "/local-192.png");
     ponerMeta("theme-color", "#4a1519"); ponerMeta("apple-mobile-web-app-title", "PG Local");
   }
-  window.addEventListener("beforeinstallprompt", function (e) {
+  if (!embed) window.addEventListener("beforeinstallprompt", function (e) {
     if (!tiendaModo && !localModo) return;            // el mozo conserva el aviso normal del navegador
     e.preventDefault(); instalarEv = e;
     document.dispatchEvent(new Event("pg-instalable"));
   });
-  window.addEventListener("appinstalled", function () { instalarEv = null; document.dispatchEvent(new Event("pg-instalable")); });
-  if (/[?&]app=tienda\b/.test(location.search) || (leer("pg-mozo", null) || {}).rol === "cajero") aplicarMarcaTienda();
-  else if (/[?&]app=local\b/.test(location.search) || (leer("pg-mozo", null) || {}).rol === "local") aplicarMarcaLocal();
+  if (!embed) window.addEventListener("appinstalled", function () { instalarEv = null; document.dispatchEvent(new Event("pg-instalable")); });
+  if (!embed) {
+    if (/[?&]app=tienda\b/.test(location.search) || (leer("pg-mozo", null) || {}).rol === "cajero") aplicarMarcaTienda();
+    else if (/[?&]app=local\b/.test(location.search) || (leer("pg-mozo", null) || {}).rol === "local") aplicarMarcaLocal();
+  }
 
   /* ---------- estado ---------- */
-  var S = { t: leer(K.t, ""), mozo: leer(K.mozo, null), mesas: [], avisos: [], metodos: ["Yape", "Plin", "Efectivo", "Tarjeta"],
+  var S = { t: embed ? tokenEmbed : leer(K.t, ""), mozo: embed ? mozoEmbed : leer(K.mozo, null), mesas: [], avisos: [], metodos: ["Yape", "Plin", "Efectivo", "Tarjeta"],
     horario: null, turno: null, v: "", desfase: 0, recibido: 0, vista: "mesas", mesa: null, cuenta: null, q: "", enviando: false,
     vistaM: leer(K.vistaM, "grid"), filtro: leer(K.filtro, "todas"), mapa: leer(K.mapa, false) === true,
     pest: leer(K.pest, ""), pestElegida: false, externos: [], metodosExt: null, diaIso: "", filtroT: leer(K.filtroT, "todo"), mapaDel: leer(K.mapaDel, false) === true };
+  tokenEmbed = ""; mozoEmbed = null;
   function yo() { return S.mozo ? S.mozo.id : ""; }
   /* computadora del local: ve y opera TODO (como supervisor); nunca "ajena", nunca se queda con una mesa */
   var LOCAL = null;
@@ -552,7 +572,15 @@
       });
     }
   }
-  function salir() {
+  function salir(mensaje) {
+    if (embed) {
+      if (errorEmbed) return;
+      errorEmbed = mensaje || "El acceso al panel operativo venció.";
+      S.t = ""; S.mozo = null; memoria = Object.create(null);
+      detenerSondeo(); cerrarModal();
+      embed.error(errorEmbed);
+      return;
+    }
     S.t = ""; S.mozo = null; guardar(K.t, ""); guardar(K.mozo, null);
     cerrarModal(); pantallaLogin("Este equipo fue desvinculado por el administrador. Pide un enlace nuevo.");
   }
@@ -571,7 +599,7 @@
     api({ mz: "estado", t: S.t, v: S.v }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
       S.desfase = r.ahora - Date.now(); S.recibido = Date.now();
-      S.horario = r.horario; S.mozo = r.mozo || S.mozo; S.turno = r.turno || S.turno;
+      S.horario = r.horario; if (!embed) S.mozo = r.mozo || S.mozo; S.turno = r.turno || S.turno;
       if (r.diaIso) { S.diaIso = r.diaIso; revisarDiaCarros(r.diaIso); }
       if (r.igual) igualesSeguidos++;
       else {
@@ -911,7 +939,7 @@
     c.appendChild(btn("📊 Mi turno de hoy (cobros y propinas)", "", miTurno));
     c.appendChild(btn("🔔 Probar sonido", "", function () { audio(); pitar(2); }));
     c.appendChild(btn("🔄 Actualizar ahora", "", function () { cerrarModal(); S.v = ""; sondear(); }));
-    c.appendChild(h("p", "vacio", "📱 Este equipo: " + (leer("pg-mozo-equipo", "") || "vinculado") + ". Para usarlo con otro mozo, el administrador debe desvincularlo."));
+    if (!embed) c.appendChild(h("p", "vacio", "📱 Este equipo: " + (leer("pg-mozo-equipo", "") || "vinculado") + ". Para usarlo con otro mozo, el administrador debe desvincularlo."));
     abrirModal(S.mozo ? "🤵 " + S.mozo.nombre : "Menú", [c]);
   }
 
@@ -2960,7 +2988,7 @@
     if (capa.classList.contains("on") || S.enviando || (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) { setTimeout(recargarSiLibre, 3000); return; }
     swRecargar = false; location.reload();
   }
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+  if (!embed && "serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
     var habiaControl = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("/mozo-sw.js", { scope: "/" }).then(function (r) { swReg = r; try { r.update(); } catch (e) {} }).catch(function () {});
     navigator.serviceWorker.addEventListener("controllerchange", function () {
@@ -2969,6 +2997,7 @@
       swRecargar = true; recargarSiLibre();
     });
   }
+  if (!SECS.length && embed) { embed.error("No se pudo cargar la carta."); return; }
   if (!SECS.length) { app.appendChild(h("p", "vacio", "No se pudo cargar la carta. Revisa la conexión y vuelve a abrir.")); return; }
   /* Roles distintos de mozo (cajero, repartidor, cocina): su app vive en /<rol>.js y recibe el control.
      Debe definir window.PG_APP_<ROL> = { iniciar(ctx) } con ctx = { api, token, mozo, contenedor, h, toast, salir, cfg }. */
@@ -2979,16 +3008,19 @@
     var sc = document.createElement("script"); sc.src = "/" + rol + ".js";
     sc.onload = function () {
       var a = window["PG_APP_" + rol.toUpperCase()];
-      if (a && a.iniciar) a.iniciar({ api: api, token: S.t, mozo: S.mozo, contenedor: app, h: h, toast: toast, salir: salir, cfg: C, mapaSalon: mapaExterno,
-        instalar: { disponible: function () { return !!instalarEv; }, pedir: function () { var e = instalarEv; if (!e) return Promise.resolve(false); e.prompt(); return e.userChoice.then(function (c) { instalarEv = null; return c && c.outcome === "accepted"; }); }, ios: esIOS, instalada: instalada } });
+      if (a && a.iniciar) {
+        a.iniciar({ api: api, token: S.t, mozo: S.mozo, contenedor: app, h: h, toast: toast, salir: salir, cfg: C, mapaSalon: mapaExterno, almacen: embed ? { leer: leer, guardar: guardar } : null,
+        instalar: { disponible: function () { return !!instalarEv; }, pedir: function () { var e = instalarEv; if (!e) return Promise.resolve(false); e.prompt(); return e.userChoice.then(function (c) { instalarEv = null; return c && c.outcome === "accepted"; }); }, ios: !embed && esIOS, instalada: instalada } });
+        if (embed) embed.listo();
+      } else if (embed) embed.error("El módulo de " + rol + " no está disponible.");
       else app.appendChild(h("p", "vacio", "Este módulo todavía no está disponible. Avisa al administrador."));
     };
-    sc.onerror = function () { app.appendChild(h("p", "vacio", "No se pudo cargar el módulo de " + rol + ". Revisa la conexión y vuelve a abrir el enlace.")); };
+    sc.onerror = function () { if (embed) { embed.error("No se pudo cargar el módulo de " + rol + "."); return; } app.appendChild(h("p", "vacio", "No se pudo cargar el módulo de " + rol + ". Revisa la conexión y vuelve a abrir el enlace.")); };
     document.head.appendChild(sc);
   }
   /* Panel LOCAL (rol local): se carga local.js (layout de escritorio y módulos extra) y recibe el núcleo de esta app; si no carga, queda el panel del mozo. */
   function interno() {
-    return { S: S, C: C, API: API, api: api, h: h, btn: btn, soles: soles, norm: norm, leer: leer, guardar: guardar, r2: r2, uid: uid, toast: toast, abrirModal: abrirModal, cerrarModal: cerrarModal,
+    return { S: S, C: C, embebido: !!embed, API: API, api: api, h: h, btn: btn, soles: soles, norm: norm, leer: leer, guardar: guardar, r2: r2, uid: uid, toast: toast, abrirModal: abrirModal, cerrarModal: cerrarModal,
       capa: capa, pintar: pintar, refrescar: refrescar, sondear: sondear, abrirMesa: abrirMesa, nuevoExterno: nuevoExterno, tocarMesa: tocarMesa, cobrarExt: cobrarExt,
       entregarExtUI: entregarExtUI, detalleExt: detalleExt, tarjetaExt: tarjetaExt, cargarLeaflet: cargarLeaflet, escHtml: escHtml, mapsUrl: mapsUrl, mapaSalon: mapaSalon,
       medirMapa: medirMapa, vistaMesas: vistaMesas, botonMesa: botonMesa, estadoMesa: estadoMesa, mesasSalon: mesasSalon, porServir: porServir, entregar: entregar,
@@ -3004,10 +3036,17 @@
     sc.onload = function () {
       var LM = window.PG_LOCAL;
       if (LM && LM.iniciar) { try { LOCAL = LM.iniciar(interno()); } catch (e) { console.error(e); LOCAL = null; } }
+      if (embed && !LOCAL) { embed.error("No se pudo iniciar el panel local."); return; }
       iniciar();
+      if (embed) embed.listo();
     };
-    sc.onerror = function () { toast("No se pudo cargar el panel local: se abre el panel del salón.", "mal"); iniciar(); };
+    sc.onerror = function () { if (embed) { embed.error("No se pudo cargar el panel local."); return; } toast("No se pudo cargar el panel local: se abre el panel del salón.", "mal"); iniciar(); };
     document.head.appendChild(sc);
   }
-  if (S.t && S.mozo) { if (esAdmin()) pantallaAdmin(); else if (rolExt()) cargarRolExt(rolExt()); else if (esLocalRol()) cargarLocal(); else iniciar(); } else pantallaLogin();
+  if (S.t && S.mozo) {
+    if (esAdmin()) pantallaAdmin();
+    else if (rolExt()) cargarRolExt(rolExt());
+    else if (esLocalRol()) cargarLocal();
+    else { iniciar(); if (embed) embed.listo(); }
+  } else if (!embed) pantallaLogin();
 })();
