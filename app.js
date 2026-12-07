@@ -763,7 +763,7 @@
     if (t("graciasTxt")) i.appendChild(h("p", null, t("graciasTxt")));
     var d = h("div", "datos");
     function dato(t, x) { var b = h("div"); b.appendChild(h("h3", null, t)); b.appendChild(h("p", null, x)); return b; }
-    var dn = dato(t("donde"), N.direccion), loc = C.deliveryTarifas && C.deliveryTarifas.local;
+    var dn = dato(t("donde"), N.direccion), dt = C.deliveryTarifas || (C.pedidos && C.pedidos.deliveryTarifas), loc = dt && dt.local;
     if (loc && isFinite(loc.lat) && isFinite(loc.lng)) {
       var mq = loc.lat + "," + loc.lng, mm = h("a", "minimapa"); mm.href = "https://www.google.com/maps/search/?api=1&query=" + mq; mm.target = "_blank"; mm.rel = "noopener"; mm.setAttribute("aria-label", t("abrirMapa"));
       var fr = h("iframe"); fr.src = "https://maps.google.com/maps?q=" + mq + "&z=16&output=embed"; fr.loading = "lazy"; fr.title = t("donde"); fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true"); fr.referrerPolicy = "no-referrer";
