@@ -1157,3 +1157,72 @@ select.campo.desp{appearance:none;-webkit-appearance:none;padding-right:38px;bac
 .chip{font-size:.9rem}
 .tag,.etq,.hoy-tag,.agotado,.mas{font-size:.75rem}
 body.modo-mesa .linea__info .llevar-chip span,.llevar-chip span{color:inherit}
+/* ---- 6-dic: idioma, redes, minimapa, calificación, programar ---- */
+.idioma--portada,.portada .idioma--portada{color:var(--crema)!important;background:rgba(0,0,0,.18);border:1px solid rgba(201,164,92,.7);border-radius:999px;height:34px;padding:0 14px;font:700 .74rem/1 var(--sans);letter-spacing:.12em}
+.idioma--portada:hover,.idioma--portada:focus-visible{background:rgba(201,164,92,.22)}
+.nav .idioma{border-left:0;height:34px;min-width:0;margin:0 6px 0 8px;padding:0 12px;align-self:center;border:1px solid rgba(169,128,63,.45);border-radius:999px;color:var(--vino);font:700 .74rem/1 var(--sans);letter-spacing:.1em;background:#fff}
+.idioma:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
+.redes a{border-radius:999px;padding:11px 18px;transition:background .2s}
+.redes a:hover{background:rgba(201,164,92,.16)}
+.gracias .btn--oro{border-radius:999px}
+.minimapa{display:block;position:relative;margin:14px auto 0;max-width:420px;height:170px;border-radius:16px;overflow:hidden;border:1px solid rgba(201,164,92,.55)}
+.minimapa iframe{width:100%;height:100%;border:0;pointer-events:none;filter:saturate(.85)}
+.minimapa::after{content:"";position:absolute;inset:0}
+.horario__c{border-radius:16px}
+.califica{display:flex;flex-direction:column;align-items:center;gap:12px;margin:22px auto 0;max-width:360px}
+.califica .btn-resena{display:inline-flex;align-items:center;gap:8px;border-radius:999px;cursor:pointer}
+.califica .btn-resena .ico{width:16px;height:16px}
+.califica__est{display:flex;gap:6px}
+.califica__est button{background:none;border:0;padding:4px;color:rgba(239,230,211,.35);cursor:pointer}
+.califica__est button .ico{width:30px;height:30px}
+.califica__est button.on{color:var(--oro-claro)}
+.califica__com{width:100%;border-radius:12px}
+.califica .btn--oro{border-radius:999px;min-width:140px}
+.califica .btn--oro:disabled{opacity:.45}
+.califica__ok{color:var(--crema);margin:0}
+.califica__msg{color:#f3b3a8;margin:0;font-size:.9rem}
+.califica__msg:empty{display:none}
+.prog__check{margin:10px 0 4px}
+
+/* ---- checkout delivery (Codex 6-dic) ---- */
+.hoja #form-pedido .campo{
+  --campo-fondo:var(--vino);
+  background-color:var(--campo-fondo);
+  color:#fff;
+  -webkit-text-fill-color:#fff;
+  caret-color:#fff;
+  color-scheme:dark;
+}
+.hoja #form-pedido .campo::placeholder{color:var(--crema);-webkit-text-fill-color:var(--crema);opacity:1}
+.hoja #form-pedido .campo:focus{outline-color:var(--oro)}
+.hoja #form-pedido .campo:-webkit-autofill{
+  -webkit-text-fill-color:#fff;
+  box-shadow:inset 0 0 0 100px var(--campo-fondo);
+}
+.carrito .pie-fijo .resumen{
+  padding:8px 12px;
+  border:1px solid var(--m-line2,rgba(169,128,63,.4));
+  border-radius:16px;
+  background:var(--m-card,#fffaf0);
+}
+.carrito .cobro,.carrito .linea{border-radius:16px}
+.ubic__mapa{
+  position:relative;
+  isolation:isolate;
+  height:220px;
+  margin-top:8px;
+  overflow:hidden;
+  border:1px solid var(--oro);
+  border-radius:14px;
+  background:#efe6d3;
+}
+.ubic__marca svg{
+  width:100%;height:100%;
+  fill:var(--vino);stroke:#fff;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));
+}
+/* bordes redondeados en el checkout (6-dic) */
+.hoja .campo{border-radius:12px}
+.hoja .opcion{border-radius:12px}
+.hoja .opcion:has(input:checked){box-shadow:none;border-width:1.5px}
+.hoja .btn-ped--linea{border-radius:999px}
