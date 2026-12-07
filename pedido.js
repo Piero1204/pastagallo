@@ -252,6 +252,10 @@
 
   /* ---------- hoja (ventana inferior) ---------- */
   function boton(texto, cls, fn) { var b = h("button", cls, texto); b.type = "button"; b.addEventListener("click", fn); return b; }
+  /* ícono de línea (iconos.js); si no cargó, no se muestra nada */
+  function ico(n) { return window.PG_ICO ? window.PG_ICO(n) : document.createTextNode(""); }
+  /* botón con ícono + texto; devuelve el botón con .sp = <span> del texto (para cambiar el texto sin perder el ícono) */
+  function botonIco(n, texto, cls, fn) { var b = boton("", (cls || "") + " con-ico", fn), sp = h("span", null, texto); b.appendChild(ico(n)); b.appendChild(sp); b.sp = sp; return b; }
   var capa, hoja, barra, barraTxt, barraTot, ultimoFoco;
   function abrirHoja(contenido, titulo, cls) {
     ultimoFoco = document.activeElement;
@@ -590,8 +594,8 @@
     var l = h("label", "llevar-tg tarj");
     var i = h("input"); i.type = "checkbox"; i.checked = !!on; i.setAttribute("role", "switch");
     i.addEventListener("change", function () { alCambiar(i.checked); });
-    var tx_ = h("span", "llevar-tg__t"); tx_.appendChild(h("b", null, t("paraLlevar"))); tx_.appendChild(h("small", null, t("paraLlevarSub")));
-    l.appendChild(i); l.appendChild(h("span", "llevar-tg__ic", "🛍")); l.appendChild(tx_); l.appendChild(h("span", "llevar-tg__sw"));
+    var tx_ = h("span", "llevar-tg__t"); tx_.appendChild(h("b", null, t("paraLlevar"))); if (t("paraLlevarSub")) tx_.appendChild(h("small", null, t("paraLlevarSub")));
+    l.appendChild(i); var ic_ = h("span", "llevar-tg__ic"); ic_.appendChild(ico("bolsa")); l.appendChild(ic_); l.appendChild(tx_); l.appendChild(h("span", "llevar-tg__sw"));
     return l;
   }
   function quitarUnidad(key) {
@@ -678,8 +682,8 @@
     f.appendChild(document.createTextNode(en ? "Table code " : "Código de la mesa "));
     f.appendChild(h("b", null, QR.codigo || "····"));
     QR.nodo.appendChild(f);
-    QR.nodo.appendChild(h("small", null, QR.anfitrion ? (en ? "Share it with your group so they can order from their phones." : "Compártelo con tu grupo para que pidan desde sus celulares.") : (en ? "You are connected to this table." : "Estás conectado a esta mesa.")));
-    if (!QR.aprobada) QR.nodo.appendChild(h("small", "qr-cod__ap", en ? "Your waiter will confirm the table with your first order." : "Tu mozo confirmará la mesa con tu primer pedido."));
+    QR.nodo.appendChild(h("small", null, QR.anfitrion ? (en ? "Share it with your group." : "Compártelo con tu grupo.") : (en ? "You are connected to this table." : "Estás conectado a esta mesa.")));
+    if (!QR.aprobada) QR.nodo.appendChild(h("small", "qr-cod__ap", en ? "Pending waiter confirmation." : "Pendiente de confirmación del mozo."));
   }
   function qrPintarCerrado() {
     if (!QR.nodo) { QR.nodo = h("div", "qr-cod"); var cab = document.querySelector(".mcab"); if (cab) cab.after(QR.nodo); else document.body.insertBefore(QR.nodo, document.body.firstChild); }
@@ -700,7 +704,7 @@
       ok.disabled = true; err.textContent = "";
       qrPost({ ext: "mesa", op: "unirse", mesa: MESA, codigoQR: CODIGO, dispositivo: QR.disp, codigo: cod }).then(function (x) {
         ok.disabled = false;
-        if (x && x.ok && x.sesion) { QR.sesion = x.sesion; QR.codigo = x.codigo || cod; QR.anfitrion = false; QR.aprobada = x.aprobada !== false; QR.bloqueoHoja = false; cerrarHoja(); qrPintar(); aviso(en ? "Connected to the table ✓" : "Conectado a la mesa ✓"); return; }
+        if (x && x.ok && x.sesion) { QR.sesion = x.sesion; QR.codigo = x.codigo || cod; QR.anfitrion = false; QR.aprobada = x.aprobada !== false; QR.bloqueoHoja = false; cerrarHoja(); qrPintar(); aviso(en ? "Connected to the table" : "Conectado a la mesa"); return; }
         if (x && x.sinSesion) { QR.bloqueoHoja = false; cerrarHoja(); qrEntrar(); return; }
         err.textContent = (x && x.bloqueado) ? (en ? "Too many attempts. Try again in 10 minutes." : "Demasiados intentos. Prueba otra vez en 10 minutos.") : ((x && x.error) || (en ? "Wrong code." : "Código incorrecto.")) + (x && x.intentos != null && !x.bloqueado ? (en ? " Attempts left: " : " Te quedan ") + x.intentos + (en ? "" : " intento(s).") : "");
       }).catch(function () { ok.disabled = false; err.textContent = en ? "No connection. Try again." : "Sin conexión. Intenta de nuevo."; });
@@ -720,8 +724,8 @@
     var en = I.lang === "en", w = h("div", "resena-v"), nota = 0, estrellas = h("div", "resena-v__e"), txt = h("textarea", "campo"), err = h("p", "hoja__err");
     w.appendChild(h("h3", "hoja__sub", en ? "How was everything?" : "¿Qué tal estuvo todo?"));
     for (var i = 1; i <= 5; i++) (function (n) {
-      var b = boton("★", "resena-v__s", function () { nota = n; Array.prototype.forEach.call(estrellas.children, function (x, k) { x.classList.toggle("on", k < n); }); });
-      b.setAttribute("aria-label", n + (en ? " stars" : " estrellas")); estrellas.appendChild(b);
+      var b = boton("", "resena-v__s", function () { nota = n; Array.prototype.forEach.call(estrellas.children, function (x, k) { x.classList.toggle("on", k < n); }); });
+      b.appendChild(ico("estrella")); b.setAttribute("aria-label", n + (en ? " stars" : " estrellas")); estrellas.appendChild(b);
     })(i);
     txt.maxLength = 500; txt.rows = 3; txt.placeholder = en ? "Tell us (optional)" : "Cuéntanos (opcional)";
     var env = boton(en ? "Send" : "Enviar", "btn-ped", function () {
@@ -731,10 +735,10 @@
         .then(function (r) { return r.json(); }).catch(function () { return null; }).then(function () {
           try { localStorage.setItem(clave, "1"); } catch (e) {}
           w.textContent = "";
-          w.appendChild(h("p", null, en ? "Thank you! ♥" : "¡Gracias! ♥"));
+          w.appendChild(h("p", null, en ? "Thank you!" : "¡Gracias!"));
           var url = C.ext && C.ext.comercio && C.ext.comercio.resena;
           if (url && /^https:\/\//i.test(url)) {
-            var a = h("a", "btn-ped btn-ped--linea", en ? "⭐ Also review us on Google" : "⭐ Déjala también en Google"); a.href = url; a.target = "_blank"; a.rel = "noopener"; w.appendChild(a);
+            var a = h("a", "btn-ped btn-ped--linea con-ico"); a.appendChild(ico("estrella")); a.appendChild(h("span", null, en ? "Review us on Google" : "Califícanos en Google")); a.href = url; a.target = "_blank"; a.rel = "noopener"; w.appendChild(a);
             if (txt.value.trim()) w.appendChild(boton(en ? "Copy my comment" : "Copiar mi comentario", "btn-ped btn-ped--linea", function () { try { navigator.clipboard.writeText(txt.value.trim()); aviso(en ? "Copied" : "Copiado"); } catch (e) {} }));
           }
         });
@@ -847,7 +851,7 @@
         (l.opsTxt || []).forEach(function (o) { info.appendChild(h("span", null, o)); });
         if (l.nota) info.appendChild(h("span", null, t("nota") + l.nota));
         if (MODO === "mesa") {
-          var lc = boton("🛍 " + t("paraLlevar"), "llevar-chip" + (l.llevar ? " on" : ""), function () {
+          var lc = botonIco("bolsa", t("paraLlevar"), "llevar-chip" + (l.llevar ? " on" : ""), function () {
             l.llevar = !l.llevar; l.key = l.key.replace(/\|L?$/, "|" + (l.llevar ? "L" : ""));
             var otra = carrito.filter(function (x) { return x !== l && x.key === l.key; })[0];
             if (otra) { otra.cant = Math.min(20, otra.cant + l.cant); carrito.splice(carrito.indexOf(l), 1); }
@@ -877,7 +881,7 @@
     if (sug.length) {
       var sw = h("div", "sugiere");
       sw.appendChild(h("h3", "hoja__sub", MODO === "mesa" ? t("sugiereMesa") : t("sugiereTit")));
-      if (MODO === "mesa") sw.appendChild(h("p", "sugiere__ayuda", t("sugiereMesaSub")));
+      if (MODO === "mesa" && t("sugiereMesaSub")) sw.appendChild(h("p", "sugiere__ayuda", t("sugiereMesaSub")));
       var fila = h("div", "sugiere__fila");
       sug.forEach(function (x) {
         var b = h("button", "sugiere__it"); b.type = "button";
@@ -987,7 +991,7 @@
         zLlevar.textContent = "";
         if (!carrito.some(function (l) { return l.llevar; })) { form.llevarHora = ""; return; }
         var w = h("label", "campo-w llevar-hora");
-        w.appendChild(h("span", "campo-l", "🛍 " + t("llevarCuando")));
+        w.appendChild(h("span", "campo-l", t("llevarCuando")));
         var sl = h("select", "campo"); sl.name = "llevarHora";
         var ops = [{ v: "", x: t("llevarAlIrnos") }];
         var ah = P.ahoraLugar(new Date()), r = (C.horario.dias || {})[ah.dia];
@@ -1143,16 +1147,16 @@
       }
       var ubGps = null;
       if (navigator.geolocation) {
-        ubGps = boton("📍 " + t("ubicBtn"), "btn-ubic btn-ubic--main", function () {
+        ubGps = botonIco("ubicacion", t("ubicBtn"), "btn-ubic btn-ubic--main", function () {
           ubGps.disabled = true; estadoUbic(t("ubicBuscando"));
           navigator.geolocation.getCurrentPosition(function (pos) {   // solo con permiso del cliente
             ubGps.disabled = false; fijar(pos.coords.latitude, pos.coords.longitude, "gps");
-            ubGps.textContent = "📍 " + t("ubicOtra");
+            ubGps.sp.textContent = t("ubicOtra");
           }, function () {
             ubGps.disabled = false; estadoUbic(t("ubicError"), true);
           }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
         });
-        if (form.lat != null) ubGps.textContent = "📍 " + t("ubicOtra");
+        if (form.lat != null) ubGps.sp.textContent = t("ubicOtra");
         ub.appendChild(ubGps);
       }
       zona.appendChild(ub);
@@ -1162,7 +1166,7 @@
       });
       zona.appendChild(wd);
       var mp = h("div", "ubic ubic--mapa");
-      var bMapa = boton("🔎 " + t("buscarMapa"), "btn-ubic", function () {
+      var bMapa = botonIco("buscar", t("buscarMapa"), "btn-ubic", function () {
         var dir = String(form.direccion || "").trim();
         if (dir.length < 5) { estadoUbic(t("mapaCorta"), true); return; }
         bMapa.disabled = true; estadoUbic(t("buscandoMapa"));
@@ -1329,7 +1333,7 @@
     if (!conCaptura) return;
     var lb = h("label", "cobro__subir");
     var inp = h("input"); inp.type = "file"; inp.accept = "image/*";
-    var txt = h("span", null, form.captura ? "✓ " + t("capturaLista") + " · " + t("cambiarCaptura") : "📎 " + t("adjuntaCaptura"));
+    var txt = h("span", null, form.captura ? t("capturaLista") + " · " + t("cambiarCaptura") : t("adjuntaCaptura")); lb.classList.add("con-ico"); lb.appendChild(ico("clip"));
     var prev = h("img", "cobro__prev"); prev.alt = ""; if (form.captura) prev.src = form.captura; else prev.style.display = "none";
     var est = h("span", "hoja__ayuda", "");
     inp.addEventListener("change", function () {
@@ -1337,8 +1341,8 @@
       txt.textContent = t("enviando"); est.textContent = "";
       comprimirImagen(file).then(function (d) {
         form.captura = d; prev.src = d; prev.style.display = "";
-        txt.textContent = "✓ " + t("capturaLista") + " · " + t("cambiarCaptura");
-      }).catch(function () { form.captura = ""; prev.style.display = "none"; txt.textContent = "📎 " + t("adjuntaCaptura"); est.textContent = t("errCaptura"); });
+        txt.textContent = t("capturaLista") + " · " + t("cambiarCaptura");
+      }).catch(function () { form.captura = ""; prev.style.display = "none"; txt.textContent = t("adjuntaCaptura"); est.textContent = t("errCaptura"); });
     });
     lb.appendChild(inp); lb.appendChild(txt);
     w.appendChild(lb); w.appendChild(prev); w.appendChild(est);
@@ -1640,7 +1644,7 @@
     var w = null;
     try { w = window.open(url, "_blank"); if (w) w.opener = null; } catch (e) {}
     var c = h("div", "hoja__cuerpo exito");
-    c.appendChild(h("div", "exito__ic", "✓"));
+    var ex_ = h("div", "exito__ic"); ex_.appendChild(ico("check")); c.appendChild(ex_);
     c.appendChild(h("h3", null, t("abriendoWa")));
     c.appendChild(listaEnviada(carrito));
     c.appendChild(h("p", null, t("soloEnviar", { d: form.canal === "delivery" ? t("conDelivery") : "" })));
@@ -1679,7 +1683,7 @@
     form.capturaSubida = !!r.conCaptura;
     var url = mensajeWhatsapp(r.numero, r.total, null);
     var c = h("div", "hoja__cuerpo exito");
-    c.appendChild(h("div", "exito__ic", "✓"));
+    var ex_ = h("div", "exito__ic"); ex_.appendChild(ico("check")); c.appendChild(ex_);
     c.appendChild(h("h3", null, t("recibidoPago", { n: r.numero })));
     c.appendChild(h("p", null, !form.capturaSubida ? t("capturaWa") : t("recibidoPagoTxt")));
     c.appendChild(listaEnviada(carrito));
@@ -1722,7 +1726,7 @@
     var c = h("div", "hoja__cuerpo exito");
     var nombre = String(form.nombre || "").trim().split(/\s+/)[0];
     var digital = /^(yape|plin|transf)/i.test(String(form.pago || ""));
-    c.appendChild(h("div", "exito__ic", "✓"));
+    var ex_ = h("div", "exito__ic"); ex_.appendChild(ico("check")); c.appendChild(ex_);
     c.appendChild(h("h3", null, t("barraListo", { n: nombre })));
     c.appendChild(h("p", null, t("barraPrep", { num: r && r.numero != null ? r.numero : "" })));
     c.appendChild(h("p", null, t(digital ? "barraCajaDig" : "barraCaja")));
@@ -1749,10 +1753,10 @@
 
   function exito(numero, totalServidor, detalle, soloWhatsapp) {
     var c = h("div", "hoja__cuerpo exito");
-    c.appendChild(h("div", "exito__ic", "✓"));
+    var ex_ = h("div", "exito__ic"); ex_.appendChild(ico("check")); c.appendChild(ex_);
     if (MODO === "mesa") {
       c.appendChild(h("h3", null, t("enviadoMesa", { n: numero })));
-      c.appendChild(h("p", null, QR.porAprobar ? (I.lang === "en" ? "Your waiter will confirm the table in a moment and then it goes to the kitchen." : "Tu mozo confirmará la mesa en un momento y recién ahí pasa a cocina.") : t("mozoConfirma") + soles(totalServidor)));
+      c.appendChild(h("p", null, QR.porAprobar ? (I.lang === "en" ? "It goes to the kitchen once your waiter confirms the table." : "Pasa a cocina cuando el mozo confirme la mesa.") : t("mozoConfirma") + soles(totalServidor)));
       c.appendChild(listaEnviada(carrito));
       c.appendChild(boton(t("verCuenta"), "btn-ped btn-ped--linea", abrirCuenta));
       c.appendChild(boton(t("volver"), "btn-ped", cerrarHoja));
@@ -1808,9 +1812,9 @@
   /* botones grandes de la cuenta: pedir la cuenta (principal) y llamar al mozo */
   function accionesCuenta(conCuenta) {
     var w = h("div", "cuenta__acc");
-    if (conCuenta) w.appendChild(boton("🧾 " + t("pedirCuenta"), "btn-ped", abrirPedirCuenta));
-    var bm = h("button", "btn-ped btn-ped--linea"); bm.type = "button";
-    var sp = h("span", null, "🙋 " + t("llamarMozo")); bm.appendChild(sp);
+    if (conCuenta) w.appendChild(botonIco("recibo", t("pedirCuenta"), "btn-ped", abrirPedirCuenta));
+    var bm = h("button", "btn-ped btn-ped--linea con-ico"); bm.type = "button"; bm.appendChild(ico("campana"));
+    var sp = h("span", null, t("llamarMozo")); bm.appendChild(sp);
     bm.addEventListener("click", function () { llamarMozo(bm, sp); });
     w.appendChild(bm);
     return w;
@@ -1842,7 +1846,7 @@
     enviarAviso("mozo").then(function (r) {
       btn.disabled = false;
       if (!r || !r.ok) { el.textContent = txt; aviso((r && r.error) || t("errCocina")); return; }
-      mozoT = Date.now(); el.textContent = "✓ " + t("mozoEnCamino"); btn.classList.add("ok"); aviso(t("mozoAvisado"));
+      mozoT = Date.now(); el.textContent = t("mozoEnCamino"); btn.classList.add("ok");
       setTimeout(function () { el.textContent = txt; btn.classList.remove("ok"); }, 45000);
     });
   }
@@ -1875,7 +1879,7 @@
         b.disabled = false; b.textContent = t("pedirCuenta");
         if (!r || !r.ok) { err.textContent = (r && r.error) || t("errCocina"); return; }
         var ok = h("div", "hoja__cuerpo exito");
-        ok.appendChild(h("div", "exito__ic", "✓"));
+        var ex2_ = h("div", "exito__ic"); ex2_.appendChild(ico("check")); ok.appendChild(ex2_);
         ok.appendChild(h("h3", null, t("cuentaPedida")));
         ok.appendChild(h("p", null, sel.comp ? t("cuentaPedidaComp") : t("cuentaPedidaTxt")));
         if (div.length > 1) ok.appendChild(h("p", null, t("divNota") + " " + div.map(function (x, i) { return t("persona", { n: i + 1 }) + ": " + soles(x); }).join(" · ")));
@@ -2037,7 +2041,7 @@
       }
       if (MODO === "delivery") {
         repetirEl = h("div", "repetir");
-        var rb = boton("↺ " + t("repetir"), "repetir__b", repetirUltimo);
+        var rb = botonIco("repetir", t("repetir"), "repetir__b", repetirUltimo);
         var rx = boton("×", "repetir__x", function () { try { localStorage.removeItem(CLAVE_ULTIMO); } catch (e) {} pintarRepetir(); });
         rx.setAttribute("aria-label", t("repetirQuitar"));
         repetirFw = h("span", "repetir__fw"); repetirEl.appendChild(repetirFw);

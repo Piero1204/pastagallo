@@ -1143,3 +1143,17 @@ select.campo.desp{appearance:none;-webkit-appearance:none;padding-right:38px;bac
 .v3d__mv{flex:1;width:100%;--poster-color:transparent}
 .v3d__est{margin:0;padding:12px 48px 6px 14px;font:500 .9rem var(--sans, system-ui);color:#4a1519}
 .v3d__x{position:absolute;top:6px;right:6px;z-index:2;width:40px;height:40px;border:0;border-radius:50%;background:#fff;font-size:18px;cursor:pointer}
+/* íconos de línea (iconos.js) y acabado sobrio (6-dic) */
+.ico{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
+.con-ico{display:inline-flex;align-items:center;justify-content:center;gap:.5em}
+.btn-ubic.con-ico,.llevar-chip.con-ico,.repetir__b.con-ico{min-height:44px}
+.llevar-tg__ic{display:inline-flex;font-size:inherit}.llevar-tg__ic .ico{width:24px;height:24px}
+.exito__ic .ico{width:34px;height:34px;stroke-width:2.25}
+.resena-v__s{display:inline-grid;place-items:center;font-size:inherit}.resena-v__s .ico{width:30px;height:30px;fill:none}.resena-v__s.on .ico{fill:currentColor}
+.cobro__subir.con-ico{justify-content:flex-start}
+.btn,.btn-ped,.agregar,.barra-ped,.campo-l,.hoja__sub,.total,.repetir__b,.cobro__fila span,.tag,.mas,.chip,.etq,.hoy-tag,.agotado,.menu-sec a,.horario__etq,.datos h3,.leyenda h3,.promo-otros__dia{text-transform:none;letter-spacing:.01em}
+.btn,.btn-ped,.agregar,.barra-ped{font-size:.95rem}
+.campo-l,.hoja__sub,.horario__etq,.datos h3,.leyenda h3,.promo-otros__dia{font-size:.85rem}
+.chip{font-size:.9rem}
+.tag,.etq,.hoy-tag,.agotado,.mas{font-size:.75rem}
+body.modo-mesa .linea__info .llevar-chip span,.llevar-chip span{color:inherit}

@@ -265,7 +265,8 @@
       texto = av.texto + ". " + (conCarrito && PED.aceptaAhora() ? t("programar") : t("recorre"));
     }
     bienvenida.appendChild(h("h1", null, titulo));
-    bienvenida.appendChild(h("p", null, texto));
+    texto = String(texto || "").replace(/\s*\.\s*$/, ".").replace(/^\.\s*/, "").trim();
+    if (texto && texto !== ".") bienvenida.appendChild(h("p", null, texto));
     var pedir = q("#btn-pedir");
     if (pedir && !conCarrito) pedir.lastChild.textContent = e.abierto ? t("realizarPedido") : t("escribenos");
   }
@@ -313,7 +314,7 @@
     }
     in_.appendChild(ac);
     if (C.historia && C.historia.parrafos && C.historia.parrafos.length) {
-      var lh = h("a", "link-historia", t("nuestraHistoria") + " →"); lh.href = "#historia"; in_.appendChild(lh);
+      var lh = h("a", "link-historia", t("nuestraHistoria")); lh.href = "#historia"; in_.appendChild(lh);
     }
     s.appendChild(in_);
     if (!compacta) {
@@ -758,7 +759,7 @@
     i.appendChild(h("div", "gr", "Grazie"));
     i.appendChild(h("h2", null, t("grazie")));
     i.appendChild(ornamento());
-    i.appendChild(h("p", null, t("graciasTxt")));
+    if (t("graciasTxt")) i.appendChild(h("p", null, t("graciasTxt")));
     var d = h("div", "datos");
     function dato(t, x) { var b = h("div"); b.appendChild(h("h3", null, t)); b.appendChild(h("p", null, x)); return b; }
     d.appendChild(dato(t("donde"), N.direccion));
