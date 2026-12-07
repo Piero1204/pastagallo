@@ -270,12 +270,31 @@
     if (grupos.length) SECS.push({ id: s.id, titulo: SEC_ES[s.id] || s.titulo, grupos: grupos, sec: s });
   });
   // orden para el personal: Productos de Italia y Tienda al final del bloque del restaurante, promociones arriba (solo se ven en llevar/delivery)
+  /* 🥡 Para llevar DENTRO de una mesa (Piero 6-dic): misma cuenta, pero se pide con las reglas de recojo (promos solo para llevar incluidas).
+     El servidor recibe llevar:true por línea; cocina/comanda la marcan «PARA LLEVAR» y el comprobante la cobra al 18 %. */
+  var LLM = {};
+  function llevarEnMesa() { return modoActual() === "mesa" && !!LLM[S.mesa]; }
+  function ponerLlevarMesa(on) { if (on) LLM[S.mesa] = 1; else delete LLM[S.mesa]; if (document.querySelector(".carta")) { pintarChipsSecs(); pintarProductos(); pintarOrden(); } }
+  /* fase de cocina para la MESA: normal · solo_llevar_cocina (23:00–23:15: cocina solo 🥡) · solo_no_cocina (hasta 00:00: solo sin cocina) · cerrado */
+  function faseMesa() { var hz = S.horario; if (!hz) return "normal"; return hz.fase || (hz.cocina ? "normal" : "cerrado"); }
+  function pasaCocina(it) { return !!it && !it._cargo && !sinCocina(it); }
+  /* ¿se puede mandar esta línea ahora? "" = sí; si no, el motivo */
+  function motivoFase(it, llevar, mitad) {
+    if (modoActual() !== "mesa" || !it) return "";
+    var f = faseMesa(), hz = S.horario || {}, coc = pasaCocina(it) || (!!mitad && pasaCocina(PROD[mitad]));
+    if (f === "cerrado") return hz.cocinaEn ? "La cocina todavía no abre (" + hz.abre + ")." : "El local ya no recibe pedidos de mesa.";
+    if (f === "normal" || !coc) return "";
+    if (f === "solo_llevar_cocina") return llevar ? "" : "La cocina para mesas cerró: los platos de cocina solo van 🥡 PARA LLEVAR" + (hz.llevarHasta ? " (hasta las " + hz.llevarHasta + ")" : "") + ".";
+    if (f === "solo_no_cocina") return "La cocina ya cerró: hasta las " + (hz.todoHasta || "00:00") + " solo productos que no pasan por cocina.";
+    return hz.cocinaEn ? "La cocina todavía no abre (" + hz.abre + ")." : "La cocina ya cerró.";
+  }
   function permitido(it) {
     if (!it) return false;
     if (it._cargo) return modoActual() === "mesa";
     var s = it._sec || {}, canal = String(it.canal || "todos").toLowerCase();
     if (it.promo && !promoVigente(it.promo)) return false;   // promos con días definidos: solo el día que tocan (Piero 4-dic)
-    if (modoActual() === "mesa") return (!!s.mesa || s.id === "tienda") && canal !== "delivery";
+    if (modoActual() === "mesa" && !llevarEnMesa()) return (!!s.mesa || s.id === "tienda") && canal !== "delivery";
+    if (modoActual() === "mesa") return !!s.delivery && canal !== "local" && canal !== "interno";   // 🥡 en mesa = reglas de recojo (los cargos siguen siendo de la mesa)
     return !!s.delivery && canal !== "local" && canal !== "interno";
   }
   function promoVigente(pr) {
@@ -357,7 +376,7 @@
   var NOTA_PESO = "Si no hay de ½, se entrega en ¼.";
   function grupoPeso(l) {
     var it = PROD[l.id];
-    return it && (l.tam === "1/2 kg" || l.tam === "1/4 kg") && modoPres(it) === "peso" ? [l.id, l.nota].join("|") : "";
+    return it && (l.tam === "1/2 kg" || l.tam === "1/4 kg") && modoPres(it) === "peso" ? [l.id, l.nota, l.llevar ? "ll" : ""].join("|") : "";
   }
   /* líneas del carro agrupadas: las de un producto por peso (1/2 kg + 1/4 kg) se muestran como una sola */
   function agrupar(c) {
@@ -737,6 +756,7 @@
       else { if (!S.pestElegida) elegirPestInicial(); LOCAL.pintar(main); ultimaFirmaPest = LOCAL.firma(); }
       LOCAL.despues(main);
     }
+    else if (rolExt()) { guardar(K.mozo, S.mozo); location.reload(); return; }   // cocina, caja o reparto: su propio panel, todo el día (sin horario ni turno)
     else if (hz && !hz.panel) main.appendChild(vistaCerrado());
     else if (S.turno && !S.turno.trabaja) main.appendChild(vistaSinTurno());
     else {
@@ -782,8 +802,8 @@
     var firma = firmaMesa(m);
     var escribiendo = document.activeElement && document.activeElement.closest && document.activeElement.closest(".orden");
     if (firma !== ultimaMesaN && !escribiendo) pintarOrden();
-    else if (ultimaCocina !== null && ultimaCocina !== S.horario.cocina && !escribiendo) pintarOrden();
-    ultimaMesaN = firma; ultimaCocina = S.horario.cocina;
+    else if (ultimaCocina !== null && ultimaCocina !== faseMesa() && !escribiendo) pintarOrden();
+    ultimaMesaN = firma; ultimaCocina = faseMesa();
   }
 
   var ultimaFirmaPest = "";
@@ -841,6 +861,8 @@
       var min = minutosACierre(), txt, cls = "top__hora";
       if (hz.cocina) { txt = "Cocina hasta " + hz.cierra; if (min <= 30) { txt = "Cocina cierra en " + Math.max(1, Math.round(min)) + " min"; cls += min <= 15 ? " urge" : " aviso"; } }
       else if (hz.cocinaEn) txt = "Cocina abre " + hz.abre;
+      else if (hz.fase === "solo_llevar_cocina") { txt = "Cocina: solo 🥡 hasta " + (hz.llevarHasta || ""); cls += " urge"; }
+      else if (hz.fase === "solo_no_cocina") { txt = "Sin cocina · hasta " + (hz.todoHasta || "00:00"); cls += " aviso"; }
       else txt = "Cocina cerrada";
       t.appendChild(h("span", cls, txt));
     }
@@ -867,7 +889,8 @@
       w.appendChild(d);
     });
     if (hz && hz.panel && !hz.cocina && !hz.cocinaEn) {
-      w.appendChild(h("div", "av cerrada", "Cocina cerrada. Puedes cobrar mesas hasta las " + (hz.local || "") + "."));
+      w.appendChild(h("div", "av cerrada", hz.fase === "solo_llevar_cocina" ? "🥡 La cocina para mesas cerró. Hasta las " + (hz.llevarHasta || "") + " puedes pedir platos de cocina solo PARA LLEVAR (en la misma cuenta de la mesa); bebidas y productos sin cocina hasta las " + (hz.todoHasta || "00:00") + "."
+        : hz.fase === "solo_no_cocina" ? "Cocina cerrada. Hasta las " + (hz.todoHasta || "00:00") + " solo bebidas y productos que no pasan por cocina." : "Cocina cerrada. Puedes cobrar mesas hasta las " + (hz.local || "") + "."));
     } else if (hz && hz.cocina && minutosACierre() <= 30) {
       var m = Math.max(1, Math.round(minutosACierre()));
       w.appendChild(h("div", "av cocina", "⏰ Cocina cierra en " + m + " min (" + hz.cierra + "): pregunta a tus mesas si desean algo más."));
@@ -1556,8 +1579,8 @@
       var dia = S.turno ? S.turno.dia : undefined;
       try { motorBus = B.crear(C, { modo: "mesa", dia: dia }); } catch (e) { motorBus = null; }
       try {
-        B.iniciar({ carta: C, modo: "mesa", dia: dia, acepta: function () { return !!(S.horario && S.horario.cocina); },
-          puedePedir: function (id) { return !!PROD[id] && permitido(PROD[id]) && !motivoNo(PROD[id]); }, agregar: agregarDeBusqueda });
+        B.iniciar({ carta: C, modo: "mesa", dia: dia, acepta: function () { return faseMesa() !== "cerrado"; },
+          puedePedir: function (id) { var p = PROD[id]; return !!p && permitido(p) && !motivoNo(p) && !motivoFase(p, llevarEnMesa() || faseMesa() === "solo_llevar_cocina"); }, agregar: agregarDeBusqueda });
       } catch (e) { /* sin pedido rápido: queda la búsqueda */ }
       if (document.querySelector(".prods") && S.q) pintarProductos();
     };
@@ -1566,7 +1589,8 @@
   }
   function agregarDeBusqueda(l) {
     var it = PROD[l.id];
-    if (!it || motivoNo(it) || !S.mesa || !permitido(it)) return false;
+    if (it && modoActual() === "mesa" && faseMesa() === "solo_llevar_cocina" && pasaCocina(it) && !llevarEnMesa()) ponerLlevarMesa(true);
+    if (!it || motivoNo(it) || !S.mesa || !permitido(it) || motivoFase(it, llevarEnMesa(), l.mitad)) return false;
     var tam = l.tam || (it.t ? it.t[0][0] : "");
     if (it.t && !it.t.some(function (x) { return x[0] === tam; })) return false;
     agregar(it, { tam: tam, salsa: l.salsa || "", ops: l.ops || {}, nota: l.nota || "", cant: l.cant || 1, mitad: l.mitad || "" });
@@ -1590,6 +1614,16 @@
     setTimeout(function () { pintarProductos(); pintarOrden(); }, 0);
     var barra = h("div", "barra-ped"); barra.id = "barraPed"; w.appendChild(barra);
     return w;
+  }
+  function pintarSwLlevar() {   // va arriba de los productos (la carta es una grilla de 3 columnas)
+    var prods = document.querySelector(".prods"); if (!prods || modoActual() !== "mesa") return;
+    var sw = document.getElementById("swLlevar"); if (!sw) { sw = h("div", "sw-ll"); sw.id = "swLlevar"; }
+    if (prods.firstChild !== sw) prods.insertBefore(sw, prods.firstChild);
+    sw.textContent = ""; var ll = llevarEnMesa();
+    var a = btn("🍽 Para la mesa", ll ? "" : "on", function () { ponerLlevarMesa(false); }), b = btn("🥡 Para llevar", ll ? "on" : "", function () { ponerLlevarMesa(true); });
+    a.setAttribute("aria-pressed", String(!ll)); b.setAttribute("aria-pressed", String(ll));
+    sw.appendChild(a); sw.appendChild(b);
+    if (ll) sw.appendChild(h("small", null, "Se suma a la cuenta de la mesa · incluye promos de recojo"));
   }
   function pintarChipsSecs(secs) {
     secs = secs || document.querySelector(".secs"); if (!secs) return;
@@ -1626,7 +1660,7 @@
   }
   function pintarProductos() {
     var prods = document.querySelector(".prods"); if (!prods) return;
-    prods.textContent = "";
+    prods.textContent = ""; pintarSwLlevar();
     var q = norm(S.q).trim();
     if (q) {
       var res = buscarPlatos(q);
@@ -1661,17 +1695,23 @@
 
   /* ---------- agregar al pedido ---------- */
   function tocarProducto(it, b) {
-    if (S.horario && !S.horario.cocina && modoActual() === "mesa" && !(it._sec && it._sec.id === "tienda")) { toast(S.horario.cocinaEn ? "La cocina todavía no abre (" + S.horario.abre + ")." : "La cocina ya cerró.", "mal"); return; }
+    if (modoActual() === "mesa" && faseMesa() === "solo_llevar_cocina" && pasaCocina(it) && !llevarEnMesa()) {   // 23:00–23:15: pasa solo a 🥡 para llevar
+      ponerLlevarMesa(true);
+      if (!permitido(it)) { toast(nombreEs(it) + " no se vende para llevar. La cocina para mesas ya cerró.", "mal"); return; }
+      toast("🥡 La cocina para mesas cerró: se agrega PARA LLEVAR.", "");
+    }
+    var mf = motivoFase(it, llevarEnMesa() && !it._cargo); if (mf) { toast(mf, "mal"); return; }
     if (!conOpciones(it)) { agregar(it, { tam: "", salsa: "", ops: {}, nota: "", cant: 1 }); return; }
     fichaOpciones(it);
   }
-  function igualLinea(a, b) { return a.id === b.id && a.tam === b.tam && a.salsa === b.salsa && a.nota === b.nota && (a.mitad || "") === (b.mitad || "") && JSON.stringify(a.ops) === JSON.stringify(b.ops); }
+  function igualLinea(a, b) { return !a.llevar === !b.llevar && a.id === b.id && a.tam === b.tam && a.salsa === b.salsa && a.nota === b.nota && (a.mitad || "") === (b.mitad || "") && JSON.stringify(a.ops) === JSON.stringify(b.ops); }
   /* Productos que NO pasan por cocina (tienda, bebidas marcadas «no cocina»…): en una mesa se cargan a la cuenta AL TOQUE,
      sin «Enviar a cocina» (Piero 5-dic). Se juntan los toques de ~1 s en un solo pedido; va por la cola con idem (no se duplica). */
   var NC = {}; (leer("pg-mozo-nc", []) || []).forEach(function (id) { NC[id] = 1; });
   function sinCocina(it) {
     if (!it) return false;   // cargos (taper, caja, corcho…) también van directo a la cuenta si en la hoja dicen cocina = NO
     if (NC[it.id]) return true;
+    if (Object.keys(NC).length) return false;   // con la lista del servidor (cocina = NO) no se adivina por la sección
     return !!(it._sec && it._sec.id === "tienda") || String(it.id).indexOf("tienda-") === 0;
   }
   /* Optimista y LOCAL (Piero 5-dic): el producto sin cocina se ve en la cuenta AL INSTANTE. Lo provisional sale de la cola guardada
@@ -1696,14 +1736,14 @@
   }
   function agregarDirecto(mesa, l, it) {
     var sub = r2((l.unit || 0) * l.cant);
-    var vista = { t: l.cant + "× " + (nombreEs(it) || l.n) + (l.tam ? " " + tamEs(l.tam) : ""), s: sub, h: hhmm(), m: (S.mozo && S.mozo.nombre) || "", ts: Date.now() };
+    var vista = { t: (l.llevar ? "🥡 " : "") + l.cant + "× " + (nombreEs(it) || l.n) + (l.tam ? " " + tamEs(l.tam) : ""), s: sub, h: hhmm(), m: (S.mozo && S.mozo.nombre) || "", ts: Date.now() };
     function devolver(msg) {   // no entró: queda en la orden para enviarla a mano, así no se pierde
       var cc = carros[mesa] = carros[mesa] || []; cc.push(l); guardarCarros(); pintarOrden();
       toast(msg + " Quedó en la orden: envíala.", "mal");
     }
     // va al instante por la cola guardada en el equipo (idem): si se recarga la app, se reintenta sola y no se duplica
     var pr = api({ mz: "pedido", t: S.t, mesa: mesa, notas: "", personas: 0, vista: vista,
-      items: [{ id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: "" }] });
+      items: [{ id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: l.mitad || "", llevar: l.llevar ? true : undefined }] });
     toast("+" + l.cant + " " + nombreEs(it) + " → cuenta de la mesa " + mesa, "ok");
     if (mesa === S.mesa) pintarOrden();
     pr.then(function (r) {
@@ -1715,6 +1755,7 @@
   }
   function agregar(it, sel) {
     var l = { id: it.id, n: it.n, tam: sel.tam || "", salsa: sel.salsa || "", ops: sel.ops || {}, nota: sel.nota || "", cant: sel.cant || 1, mitad: sel.mitad || "", unit: precioDe(it, sel) };
+    if (!it._cargo && (sel.llevar != null ? sel.llevar : llevarEnMesa())) l.llevar = true;
     if (S.mesa && !esPseudo(S.mesa) && !modalPedido && sinCocina(it) && !(sel.mitad && !sinCocina(PROD[sel.mitad]))) { agregarDirecto(S.mesa, l, it); return; }
     var c = carro(), igual = c.filter(function (x) { return igualLinea(x, l); })[0];
     if (igual) igual.cant = Math.min(30, igual.cant + l.cant); else c.push(l);
@@ -1737,7 +1778,7 @@
     return w;
   }
   function fichaOpciones(it, linea, alGuardar) {
-    var sel = linea ? { tam: linea.tam, salsa: linea.salsa, ops: JSON.parse(JSON.stringify(linea.ops || {})), nota: linea.nota, cant: linea.cant, mitad: linea.mitad || "" }
+    var sel = linea ? { tam: linea.tam, salsa: linea.salsa, ops: JSON.parse(JSON.stringify(linea.ops || {})), nota: linea.nota, cant: linea.cant, mitad: linea.mitad || "", llevar: !!linea.llevar }
       : { tam: it.t ? it.t[0][0] : "", salsa: "", ops: {}, nota: "", cant: 1, mitad: "" };
     var pres = linea || alGuardar ? (alGuardar && modoPres(it) === "paq" ? "paq" : "") : modoPres(it);
     if (pres) { sel.tam = "1/2 kg"; sel.cuartos = 2; }
@@ -1781,7 +1822,7 @@
       var puede = it._sec && it._sec.id === "pizze" && it.t && it.t.length > 1 && sel.tam !== it.t[0][0];
       if (!puede) { sel.mitad = ""; return; }
       var otras = Object.keys(PROD).map(function (k) { return PROD[k]; }).filter(function (o) {
-        return o.id !== it.id && o._sec && o._sec.id === "pizze" && !o.agotado && o.t && o.t.some(function (x) { return x[0] === sel.tam; });
+        return o.id !== it.id && o._sec && o._sec.id === "pizze" && !o.agotado && permitido(o) && o.t && o.t.some(function (x) { return x[0] === sel.tam; });
       });
       if (!otras.some(function (o) { return o.id === sel.mitad; })) sel.mitad = "";
       zonaMitad.appendChild(h("div", "lbl", "Mitad y mitad (opcional) · se cobra la más cara"));
@@ -1912,6 +1953,7 @@
       var it = prodDe(l.id), d = h("div", "linea"), tx = h("div", "d");
       tx.appendChild(document.createTextNode((l.mitad && PROD[l.mitad] ? (nombreEs(it) || l.n) + " con " + nombreEs(PROD[l.mitad]) : (nombreEs(it) || l.n)) + sufijoLinea(l, ls, grp)));
       if (grp) tx.appendChild(h("small", null, NOTA_PESO));
+      if (l.llevar) tx.appendChild(h("span", "tag-ll", "🥡 PARA LLEVAR"));
       var det = [];
       if (l.salsa && SALSA[l.salsa]) det.push("Salsa " + SALSA[l.salsa].n);
       Object.keys(l.ops || {}).forEach(function (g) { if ((l.ops[g] || []).length) det.push(l.ops[g].join(", ")); });
@@ -1955,9 +1997,10 @@
       var notas = h("textarea", "notas"); notas.placeholder = "Comentario para cocina (opcional)"; notas.maxLength = 200;
       notas.value = (carros["_n" + S.mesa] || ""); notas.addEventListener("input", function () { carros["_n" + S.mesa] = notas.value; guardar(K.carros, carros); });
       pie.appendChild(notas);
-      var cocina = S.horario && S.horario.cocina;
-      var env = btn(S.enviando ? "Enviando…" : (cocina ? "Enviar a cocina · " + soles(totalCarro()) : "Cocina cerrada"), "btn prim", enviar);
-      env.disabled = S.enviando || !cocina;
+      var bloq = c.map(function (l) { return motivoFase(prodDe(l.id), !!l.llevar, l.mitad); }).filter(Boolean)[0];
+      var env = btn(S.enviando ? "Enviando…" : (!bloq ? "Enviar a cocina · " + soles(totalCarro()) : "No se puede enviar"), "btn prim", enviar);
+      env.disabled = S.enviando || !!bloq;
+      if (bloq) pie.appendChild(h("p", "err", bloq));
       pie.appendChild(env);
     } else if (S.cuenta && S.cuenta.pedidos.length) {
       var yaImp = comandaImpresa(S.mesa), sal = S.cuenta.saldo != null ? S.cuenta.saldo : S.cuenta.total;
@@ -2007,9 +2050,11 @@
       pedirPersonas(mesa, function (n) { if (n) { mm0.personas = n; personasPend[mesa] = n; } else omitidas[mesa] = true; enviar(); }, true);
       return;
     }
+    var malF = c.map(function (l) { return motivoFase(prodDe(l.id), !!l.llevar, l.mitad); }).filter(Boolean)[0];
+    if (malF) { toast(malF + " Quita o marca 🥡 esas líneas.", "mal"); return; }
     S.enviando = true; pintarOrden();
     var cuerpo = { mz: "pedido", t: S.t, mesa: mesa, notas: carros["_n" + mesa] || "", personas: personasPend[mesa] || 0,
-      items: c.map(function (l) { return { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: l.mitad || "" }; }) };
+      items: c.map(function (l) { return { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: l.mitad || "", llevar: l.llevar ? true : undefined }; }) };
     api(cuerpo).then(function (r) {
       S.enviando = false;
       if (!r.ok) { toast(r.error || "No se pudo enviar.", "mal"); pintarOrden(); return; }

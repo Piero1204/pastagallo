@@ -474,3 +474,9 @@ button.lst:disabled::after { content: ""; position: absolute; left: 0; bottom: 0
 .cpl__est.ok{background:rgba(46,125,50,.15);color:#2e7d32}.cpl__est.mal{background:rgba(192,57,43,.15);color:#c0392b}
 .btn.mal{background:#c0392b;color:#fff;border-color:#c0392b}.cpe-prev{margin:4px 0 0;font-size:13px;color:#b8860b;font-weight:600}
 .chk-anular{display:flex;gap:.5rem;align-items:flex-start;margin:.6rem 0;font-weight:600}
+/* 🥡 para llevar dentro de una mesa (6-dic) */
+.sw-ll{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0 4px}
+.sw-ll button{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--borde,#ddd);background:#fff;font-weight:800;font-size:15px;cursor:pointer}
+.sw-ll button.on{border-color:var(--verde,#2e7d32);background:var(--verde,#2e7d32);color:#fff}
+.sw-ll small{flex-basis:100%;color:var(--gris,#666);font-size:12px}
+.tag-ll{display:block;width:fit-content;margin-top:3px;padding:2px 8px;border-radius:10px;background:#fff3e0;color:#a14d00;font-size:11px;font-weight:800;letter-spacing:.02em}
