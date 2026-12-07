@@ -5,6 +5,10 @@
    Parte 3: caja de búsqueda tolerante a errores y sinónimos (se suma a la lupa de la carta). */
 (function (root) {
   "use strict";
+  function rotIco(el, n, txt) {   /* botón con ícono de línea (iconos.js) + texto */
+    el.textContent = ""; if (n && window.PG_ICO) { el.appendChild(window.PG_ICO(n)); el.classList.add("con-ico"); }
+    var sp = document.createElement("span"); sp.textContent = txt; el.appendChild(sp);
+  }
 
   /* =====================================================================
      PARTE 1 · INTÉRPRETE
@@ -1026,18 +1030,18 @@
     /* ----- pantalla 1: escribir o hablar ----- */
     function pantallaEntrada(texto) {
       limpiar(); tituloEl.textContent = "Pedido rápido";
-      cuerpo.appendChild(e("p", "bq-ayuda", "Escribe o di lo que quieres. Ejemplo: \"dos pizzas hawaianas medianas y una inca kola de litro\". Antes de agregar nada, vas a poder revisarlo."));
+      cuerpo.appendChild(e("p", "bq-ayuda", "Ej.: 2 pizzas hawaianas medianas y una Inca Kola de litro."));
       var ta = e("textarea"); ta.setAttribute("aria-label", "Tu pedido"); ta.maxLength = 600; ta.value = texto; ta.placeholder = "Mi pedido…";
       cuerpo.appendChild(ta);
       var estadoV = e("p", "bq-ayuda"); estadoV.setAttribute("role", "status"); cuerpo.appendChild(estadoV);
       var fila = e("div", "bq-fila");
       var mic = null;
       if (SR) {
-        mic = e("button", "bq-b", "🎤 Hablar"); mic.type = "button";
+        mic = e("button", "bq-b"); mic.type = "button"; rotIco(mic, "mic", "Hablar");
         mic.addEventListener("click", function () { if (rec) { try { rec.stop(); } catch (er) { } return; } hablar(ta, mic, estadoV); });
         fila.appendChild(mic);
       }
-      var ok = e("button", "bq-b bq-b--p", "Entender mi pedido"); ok.type = "button";
+      var ok = e("button", "bq-b bq-b--p", "Revisar pedido"); ok.type = "button";
       ok.addEventListener("click", function () { revisar(ta.value); });
       fila.appendChild(ok);
       cuerpo.appendChild(fila);
@@ -1049,7 +1053,7 @@
       rec = r; r.lang = "es-PE"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;   // continuo: no corta en las pausas; se detiene con el botón o a los 25 s
       setTimeout(function () { if (rec === r) { try { r.stop(); } catch (er) { } } }, 25000);
       var base = ta.value ? ta.value.replace(/\s+$/, "") + " " : "", final = "";
-      mic.textContent = "■ Detener"; mic.classList.add("bq-b--rec"); estadoV.textContent = "Escuchando… habla ahora.";
+      rotIco(mic, "", "Detener"); mic.classList.add("bq-b--rec"); estadoV.textContent = "Escuchando…";
       r.onresult = function (ev) {
         var interino = "";
         for (var i = ev.resultIndex; i < ev.results.length; i++) { if (ev.results[i].isFinal) final += ev.results[i][0].transcript + " "; else interino += ev.results[i][0].transcript; }
@@ -1061,10 +1065,10 @@
           c === "no-speech" ? "No te escuchamos. Intenta de nuevo o escribe tu pedido." : "No pudimos escuchar. Puedes escribir tu pedido.";
       };
       r.onend = function () {
-        rec = null; mic.textContent = "🎤 Hablar"; mic.classList.remove("bq-b--rec");
-        if (ta.value.replace(/\s/g, "")) { estadoV.textContent = "Listo. Revisa el texto y toca \"Entender mi pedido\"."; }
+        rec = null; rotIco(mic, "mic", "Hablar"); mic.classList.remove("bq-b--rec");
+        if (ta.value.replace(/\s/g, "")) { estadoV.textContent = "Listo."; }
       };
-      try { r.start(); } catch (er) { rec = null; mic.textContent = "🎤 Hablar"; mic.classList.remove("bq-b--rec"); estadoV.textContent = "No se pudo activar el micrófono. Puedes escribir tu pedido."; }
+      try { r.start(); } catch (er) { rec = null; rotIco(mic, "mic", "Hablar"); mic.classList.remove("bq-b--rec"); estadoV.textContent = "No se pudo activar el micrófono. Puedes escribir tu pedido."; }
     }
 
     /* ----- pantalla 2: revisión editable (nunca agrega sin confirmar) ----- */
@@ -1101,7 +1105,7 @@
       msg.textContent = falta.length ? "Para agregar: " + falta.slice(0, 3).join(" · ") : "";
       cuerpo.appendChild(msg);
       var fila = e("div", "bq-fila");
-      var atras = e("button", "bq-b", "← Editar texto"); atras.type = "button"; atras.addEventListener("click", function () { pantallaEntrada(ESTADO.texto); });
+      var atras = e("button", "bq-b"); atras.type = "button"; rotIco(atras, "izquierda", "Editar texto"); atras.addEventListener("click", function () { pantallaEntrada(ESTADO.texto); });
       var add = e("button", "bq-b bq-b--p", "Agregar al pedido"); add.type = "button";
       add.disabled = falta.length > 0; add.setAttribute("aria-disabled", falta.length ? "true" : "false");
       add.addEventListener("click", confirmar);

@@ -264,7 +264,7 @@
       franjaAviso.appendChild(document.createElement("span")); franjaAviso.appendChild(x);
       document.body.insertBefore(franjaAviso, document.body.firstChild);
     }
-    franjaAviso.firstChild.textContent = "La cocina cierra a las " + cierraA + ". Haz tu pedido pronto.";
+    franjaAviso.firstChild.textContent = "Cocina hasta las " + cierraA;
     franjaAviso.style.display = "";
   }
   function pintarBarra() {
@@ -272,7 +272,7 @@
     var b = document.createElement("div");
     b.setAttribute("role", "note");
     b.style.cssText = "background:#4a1519;color:#efe6d3;text-align:center;font:600 14px/1.4 system-ui,sans-serif;padding:8px 12px";
-    b.textContent = "Pedido en barra: lo recoges en el local";
+    b.textContent = "Recojo en el local";
     document.body.insertBefore(b, document.body.firstChild);
   }
   /* En barra la persona ya está en el local: no hay avisos de cierre ni franja de "pedido en barra" (app.js pinta su propia barra de estado) */
@@ -282,7 +282,7 @@
   /* ---------- reseña ---------- */
   function resena(contenedor, h) {
     if (!X.resena || !/^https:\/\//i.test(X.resena) || !contenedor) return;
-    var a = (h || function (t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt) e.textContent = txt; return e; })("a", "btn-ped btn-ped--linea", "⭐ Déjanos tu reseña");
+    var a = (h || function (t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt) e.textContent = txt; return e; })("a", "btn-ped btn-ped--linea", "Califícanos en Google");
     a.href = X.resena; a.target = "_blank"; a.rel = "noopener";
     contenedor.appendChild(a);
   }
