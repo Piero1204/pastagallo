@@ -280,7 +280,7 @@
   function pasaCocina(it) { return !!it && !it._cargo && !sinCocina(it); }
   /* ¿se puede mandar esta línea ahora? "" = sí; si no, el motivo */
   function motivoFase(it, llevar, mitad) {
-    if (modoActual() !== "mesa" || !it) return "";
+    if (modoActual() !== "mesa" || !it || it._cargo) return "";
     var f = faseMesa(), hz = S.horario || {}, coc = pasaCocina(it) || (!!mitad && pasaCocina(PROD[mitad]));
     if (f === "cerrado") return hz.cocinaEn ? "La cocina todavía no abre (" + hz.abre + ")." : "El local ya no recibe pedidos de mesa.";
     if (f === "normal" || !coc) return "";
@@ -290,7 +290,7 @@
   }
   function permitido(it) {
     if (!it) return false;
-    if (it._cargo) return modoActual() === "mesa";
+    if (it._cargo) return true;   // cargos adicionales: siempre disponibles (mesa, para llevar, recojo y delivery)
     var s = it._sec || {}, canal = String(it.canal || "todos").toLowerCase();
     if (it.promo && !promoVigente(it.promo)) return false;   // promos con días definidos: solo el día que tocan (Piero 4-dic)
     if (modoActual() === "mesa" && !llevarEnMesa()) return (!!s.mesa || s.id === "tienda") && canal !== "delivery";
