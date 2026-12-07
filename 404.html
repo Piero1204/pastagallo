@@ -21,7 +21,7 @@
     if (!srcs.length) { if (fin) fin(); return; }
     var s = document.createElement("script"); s.src = srcs[0];
     s.onload = function () { cadena(srcs.slice(1), fin); };
-    s.onerror = function () { aviso("No se pudo cargar. Revisa tu conexión y vuelve a abrir el enlace."); };
+    s.onerror = function () { if (/iconos\.js$/.test(srcs[0])) cadena(srcs.slice(1), fin); else aviso("No pudimos cargar la página. Abre el enlace de nuevo."); };   // los íconos son opcionales
     document.head.appendChild(s);
   }
   function aviso(t) {
@@ -51,7 +51,7 @@
     css("/mozo.css"); if (local) css("/local.css"); contenedor("div");
     // se descargan en paralelo desde ya; se ejecutan en orden cuando la página está lista
     ["/menu-data.js", "/mozo.js"].forEach(function (u) { var l = document.createElement("link"); l.rel = "preload"; l.as = "script"; l.href = u; document.head.appendChild(l); });
-    document.addEventListener("DOMContentLoaded", function () { cadena(["/menu-data.js", "/mozo.js"]); });
+    document.addEventListener("DOMContentLoaded", function () { cadena(["/menu-data.js", "/iconos.js", "/mozo.js"]); });
     return;
   }
   /* mesa: primero se pregunta al servidor qué mesa es; recién entonces se carga la carta en modo mesa */
@@ -62,18 +62,18 @@
   document.addEventListener("DOMContentLoaded", function () {
     cadena(["/menu-data.js"], function () {
       var api = window.CARTA && CARTA.pedidos && CARTA.pedidos.api;
-      if (!api) { aviso("La carta no está disponible en este momento."); return; }
+      if (!api) { aviso("La carta no está disponible."); return; }
       fetch(api + "?qr=1&cod=" + encodeURIComponent(mesa)).then(function (r) { return r.json(); }).then(function (r) {
         if (!r.ok) { aviso(r.error || "Este QR ya no es válido. Pide ayuda a tu mozo."); return; }
         window.MODO = "mesa"; window.PG_MESA = { m: r.mesa, c: mesa };
-        cadena(["/i18n.js"].concat(CARTA.ext && CARTA.ext.comercio ? ["/comercio.js"] : [], ["/pedido.js", "/app.js"]));
-      }).catch(function () { aviso("Sin conexión. Revisa tu internet y vuelve a escanear el QR."); });
+        cadena(["/i18n.js", "/iconos.js"].concat(CARTA.ext && CARTA.ext.comercio ? ["/comercio.js"] : [], ["/pedido.js", "/app.js"]));
+      }).catch(function () { aviso("Sin conexión. Vuelve a escanear el QR."); });
     });
   });
 })();
 </script>
 </head>
 <body>
-<noscript><p style="padding:40px;text-align:center">Activa JavaScript para ver la carta de Pasta Gallo.</p></noscript>
+<noscript><p style="padding:40px;text-align:center">Activa JavaScript para ver la carta.</p></noscript>
 </body>
 </html>

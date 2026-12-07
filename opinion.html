@@ -13,8 +13,10 @@
   h1{color:#4a1519;font-size:24px;margin:0 0 6px}
   p{margin:6px 0 14px}
   .est{display:flex;justify-content:center;gap:6px;margin:14px 0}
-  .est button{background:none;border:0;font-size:44px;line-height:1;color:#cdbf9c;padding:4px 6px;cursor:pointer}
+  .est button{background:none;border:0;color:#cdbf9c;width:48px;height:48px;padding:5px;cursor:pointer}
+  .est svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
   .est button.on{color:#c9a227}
+  .est button.on svg{fill:currentColor}
   textarea{width:100%;box-sizing:border-box;border:1px solid #d8cdb4;border-radius:10px;padding:10px;font:inherit;min-height:90px}
   .env{margin-top:14px;background:#4a1519;color:#fff;border:0;border-radius:10px;padding:14px 22px;font:inherit;font-weight:700;width:100%;cursor:pointer}
   .env[disabled]{opacity:.5}
@@ -25,9 +27,8 @@
 <body>
 <main>
   <h1>¿Cómo estuvo tu pedido?</h1>
-  <p>Tu opinión nos ayuda a mejorar. Toma menos de un minuto.</p>
   <div class="est" id="est" role="radiogroup" aria-label="Calificación de 1 a 5 estrellas"></div>
-  <textarea id="com" maxlength="500" placeholder="Cuéntanos más (opcional)" aria-label="Comentario"></textarea>
+  <textarea id="com" maxlength="500" placeholder="Comentario (opcional)" aria-label="Comentario"></textarea>
   <input class="hp" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
   <button class="env" id="env" disabled>Enviar opinión</button>
   <p id="msg" role="status" aria-live="polite"></p>
@@ -39,16 +40,16 @@
   var api = window.CARTA && window.CARTA.pedidos && window.CARTA.pedidos.api;
   var cont = document.getElementById("est"), env = document.getElementById("env"), msg = document.getElementById("msg");
   for (var i = 1; i <= 5; i++) (function (v) {
-    var b = document.createElement("button"); b.type = "button"; b.textContent = "★"; b.setAttribute("role", "radio"); b.setAttribute("aria-label", v + (v === 1 ? " estrella" : " estrellas"));
+    var b = document.createElement("button"); b.type = "button"; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01Z"/></svg>'; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false"); b.setAttribute("aria-label", v + (v === 1 ? " estrella" : " estrellas"));
     b.onclick = function () { n = v; env.disabled = false; Array.prototype.forEach.call(cont.children, function (x, j) { x.classList.toggle("on", j < v); x.setAttribute("aria-checked", j === v - 1 ? "true" : "false"); }); };
     cont.appendChild(b);
   })(i);
   if (!api || !p || !k) { env.style.display = "none"; msg.textContent = "Este enlace no es válido."; return; }
   env.onclick = function () {
-    env.disabled = true; msg.textContent = "Enviando...";
+    env.disabled = true; msg.textContent = "Enviando…";
     fetch(api, { method: "POST", body: JSON.stringify({ ext: "clientes", accion: "opinar", p: p, k: k, estrellas: n, comentario: document.getElementById("com").value, web: document.getElementById("web").value }) })
       .then(function (r) { return r.json(); })
-      .then(function (r) { if (r && r.ok) { document.querySelector("main").innerHTML = "<h1>¡Gracias!</h1><p>Recibimos tu opinión.</p>"; } else { msg.textContent = (r && r.error) || "No se pudo enviar. Intenta de nuevo."; env.disabled = false; } })
+      .then(function (r) { if (r && r.ok) { document.querySelector("main").innerHTML = "<h1>¡Gracias por tu opinión!</h1>"; } else { msg.textContent = (r && r.error) || "No se pudo enviar. Intenta de nuevo."; env.disabled = false; } })
       .catch(function () { msg.textContent = "No se pudo enviar. Revisa tu conexión."; env.disabled = false; });
   };
 })();
