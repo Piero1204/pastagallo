@@ -1,9 +1,8 @@
-/* Panel de administración · Pasta Gallo (6-dic-2026)
-   App estática local-first sobre el puente {ext:'admin', k, fn, args:[sesion, …]} (clasp/codigo/Hojas.js).
-   - La llave privada de 45 caracteres llega en el fragmento del enlace; se guarda en este equipo y se borra de la barra de direcciones.
-   - La sesión del panel vive en sessionStorage («pg-sesion»), la misma que usa el panel anterior (/g), así se pasa de uno a otro sin volver a entrar.
-   - Inicio: adminInicio (una sola llamada, con versión). Se pinta al instante con la última copia y se actualiza en segundo plano.
-   - Los módulos que aún no tienen pantalla propia abren su sección del panel anterior (pg-ir). */
+/* Panel de administración · Pasta Gallo (6-dic-2026, unificado 7-dic)
+   Vive en /g#<código> (el enlace de siempre). Todo pasa dentro de este panel:
+   - Vistas nativas (admin-vistas.js) y vistas del panel completo (panel-base, en un iframe persistente que nunca se recarga).
+   - Paneles del equipo (mozo, local, cocina, tienda, repartidor) en iframes con un permiso temporal de administrador.
+   - Lecturas al instante desde la copia local; escrituras idempotentes en una cola que se envía en segundo plano. */
 (function () {
   "use strict";
   var API = ((window.CARTA || {}).pedidos || {}).api || "";
@@ -15,7 +14,7 @@
   var K = "";
   (function () {
     var h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
-    if (h.length === 45) { K = h; pon(LS, "pg-adm-k", K); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+    if (h.length === 45) { K = h; pon(LS, "pg-adm-k", K); }
     else K = lee(LS, "pg-adm-k");
   })();
 
@@ -69,7 +68,11 @@
     mas: '<path d="M12 5v14"/><path d="M5 12h14"/>',
     wa: '<path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/>',
     buscar: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
-    cerrar: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
+    cerrar: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    pantallas: '<rect x="2" y="4" width="14" height="10" rx="2"/><path d="M6 18h6"/><path d="M9 14v4"/><rect x="17" y="8" width="5" height="12" rx="1.5"/>',
+    nube: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z"/>',
+    menu: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+    recargar: '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>'
   };
   function ICO(n) {
     var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -79,50 +82,67 @@
   }
 
   /* ---------- módulos ----------
-     Cada subpanel: [nombre, ícono, destino]. destino.v/a/x = sección del panel anterior (mientras no tenga pantalla propia). */
+     Cada subpanel: [nombre, ícono, destino, grupo]. destino:
+       {nat:"id"}            vista propia (admin-vistas.js)
+       {id:"x", v, a, x}     sección del panel completo, mostrada aquí dentro
+       {panel:"rol"}         panel del equipo (mozo, local, cocina, cajero, repartidor), aquí dentro
+       {url:"/"}             página pública (pestaña nueva) */
   var MODS = [
-    { id: "operaciones", n: "Operaciones y pedidos", ic: "pedidos", subs: [
-      ["Pedidos", "lista", { nat: "pedidos" }], ["Repartidores", "moto", { nat: "repartidores" }],
-      ["Salón", "mesa", { v: "pedidos", a: "salon" }], ["Mapa y zonas", "mapa", { v: "delivery" }],
-      ["Tienda", "tienda", { v: "tienda", x: { tab: "🛒 Vender" } }], ["Cocina", "cocina", { v: "cocina" }]] },
+    { id: "operaciones", n: "Operaciones", ic: "pedidos", subs: [
+      ["Pedidos", "lista", { nat: "pedidos" }], ["Salón", "mesa", { id: "salon", v: "pedidos", a: "salon" }],
+      ["Delivery y zonas", "mapa", { id: "delivery", v: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],
+      ["Cocina", "cocina", { id: "cocinaCfg", v: "cocina" }], ["Venta de tienda", "tienda", { id: "tiendaVenta", v: "tienda", x: { tab: "🛒 Vender" } }]] },
     { id: "caja", n: "Caja y cobros", ic: "caja", subs: [
       ["Caja del día", "caja", { nat: "caja" }], ["Cuentas", "recibo", { nat: "cuentas" }], ["Comprobantes", "recibo", { nat: "comprobantes" }],
-      ["Gastos de caja", "lista", { nat: "gastos" }], ["Propinas", "persona", { nat: "propinas" }], ["Pagos a repartidores", "moto", { nat: "pagosReparto" }], ["Hacer el cierre", "luna", { v: "cierre" }],
-      ["Conciliación", "tabla", { v: "caja", x: { tab: "Conciliación" } }], ["Historial de caja", "reloj", { v: "caja", x: { tab: "Historial" } }]] },
-    { id: "finanzas", n: "Finanzas y estadísticas", ic: "finanzas", subs: [
-      ["Dashboard", "finanzas", { nat: "dashboard" }], ["Resultados, gastos y planilla", "tabla", { v: "finanzas" }]] },
+      ["Gastos de caja", "lista", { nat: "gastos" }], ["Propinas", "persona", { nat: "propinas" }], ["Pagos a repartidores", "moto", { nat: "pagosReparto" }],
+      ["Hacer el cierre", "luna", { id: "cierre", v: "cierre" }], ["Emitir comprobantes", "recibo", { id: "emitir", v: "comp" }],
+      ["Conciliación", "tabla", { id: "conciliacion", v: "caja", x: { tab: "Conciliación" } }], ["Historial de caja", "reloj", { id: "histCaja", v: "caja", x: { tab: "Historial" } }]] },
+    { id: "reportes", n: "Resultados", ic: "finanzas", subs: [
+      ["Resumen de ventas", "finanzas", { nat: "dashboard" }], ["Ganancias del mes", "tabla", { nat: "resultados" }]] },
     { id: "carta", n: "Carta y productos", ic: "carta", subs: [
       ["Catálogo", "carta", { nat: "catalogo" }], ["Armar promoción", "etiqueta", { nat: "promo" }],
-      ["Opciones y adicionales", "lista", { v: "opciones" }],
-      ["Catálogo de tienda", "tienda", { v: "tienda", x: { tab: "Catálogo" } }], ["Ver la carta", "web", { url: "/" }]] },
-    { id: "almacen", n: "Almacén e inventario", ic: "almacen", subs: [
-      ["Insumos", "almacen", { v: "inventario", x: { tab: "Insumos" } }], ["Kardex", "tabla", { v: "inventario", x: { tab: "Movimientos" } }],
-      ["Recetas", "lista", { v: "inventario", x: { tab: "Recetas" } }], ["Compras", "recibo", { v: "inventario", x: { tab: "Compras" } }]] },
-    { id: "marketing", n: "Marketing y clientes", ic: "marketing", subs: [
-      ["Calendario", "calendario", { nat: "calendario" }], ["Cupones", "etiqueta", { nat: "cupones" }], ["Clientes", "persona", { nat: "clientes" }],
-      ["Editar promociones", "etiqueta", { v: "promos" }], ["Opiniones", "estrella", { v: "clientes", x: { tab: "Opiniones" } }], ["Fidelidad", "regalo", { v: "clientes", x: { tab: "Fidelidad" } }]] },
+      ["Opciones y adicionales", "lista", { id: "opciones", v: "opciones" }], ["Promociones y horarios", "calendario", { id: "promos", v: "promos" }],
+      ["Catálogo de tienda", "tienda", { id: "tiendaCat", v: "tienda", x: { tab: "Catálogo" } }], ["Ver la carta", "web", { url: "/" }]] },
+    { id: "almacen", n: "Almacén", ic: "almacen", subs: [
+      ["Insumos", "almacen", { id: "insumos", v: "inventario", x: { tab: "Insumos" } }], ["Kardex", "tabla", { id: "kardex", v: "inventario", x: { tab: "Movimientos" } }],
+      ["Recetas", "lista", { id: "recetas", v: "inventario", x: { tab: "Recetas" } }], ["Compras", "recibo", { id: "compras", v: "inventario", x: { tab: "Compras" } }]] },
+    { id: "marketing", n: "Clientes y marketing", ic: "marketing", subs: [
+      ["Clientes", "persona", { nat: "clientes" }], ["Calendario", "calendario", { nat: "calendario" }], ["Cupones", "etiqueta", { nat: "cupones" }],
+      ["Opiniones", "estrella", { id: "opiniones", v: "clientes", x: { tab: "Opiniones" } }], ["Fidelidad", "regalo", { id: "fidelidad", v: "clientes", x: { tab: "Fidelidad" } }]] },
     { id: "equipo", n: "Equipo", ic: "equipo", subs: [
-      ["Personal", "equipo", { v: "personal", x: { sel: "#persVolverBtn" } }], ["Turnos", "calendario", { v: "personal", x: { sel: '[data-s="turnos"]' } }],
-      ["Rendimiento y propinas", "finanzas", { v: "personal", x: { sel: '[data-s="rend"]' } }], ["Historial de cambios", "reloj", { v: "personal", x: { sel: '[data-s="hist"]' } }]] },
+      ["Personal", "equipo", { id: "personal", v: "personal", x: { sel: "#persVolverBtn" } }], ["Turnos", "calendario", { id: "turnos", v: "personal", x: { sel: '[data-s="turnos"]' } }],
+      ["Rendimiento", "finanzas", { id: "rend", v: "personal", x: { sel: '[data-s="rend"]' } }], ["Historial de cambios", "reloj", { id: "histPers", v: "personal", x: { sel: '[data-s="hist"]' } }]] },
+    { id: "paneles", n: "Paneles del equipo", ic: "pantallas", subs: [
+      ["Panel del local", "pantallas", { panel: "local" }], ["Mozo", "mesa", { panel: "mozo" }], ["Cocina", "cocina", { panel: "cocina" }],
+      ["Tienda", "tienda", { panel: "cajero" }], ["Repartidor", "moto", { panel: "repartidor" }]] },
     { id: "config", n: "Configuración", ic: "config", grupos: true, subs: [
-      ["Local y horarios", "reloj", { v: "comercio" }, "Operación"], ["Pedido web y delivery", "web", { v: "comercio" }, "Operación"], ["Mesas y QR", "mesa", { v: "mesas" }, "Operación"],
-      ["Reglas del salón", "lista", { v: "personal", x: { sel: '[data-s="reglas"]' } }, "Operación"],
-      ["Computadora e impresora", "impresora", { v: "personal", x: { sel: '[data-s="local"]' } }, "Equipos"],
-      ["Ajustes generales", "config", { v: "ajustes" }, "Sistema"], ["Datos (hojas)", "tabla", { v: "hojas" }, "Sistema"]] }
+      ["Local y horarios", "reloj", { id: "comercio", v: "comercio" }, "Operación"], ["Mesas y QR", "mesa", { id: "mesas", v: "mesas" }, "Operación"],
+      ["Reglas del salón", "lista", { id: "reglas", v: "personal", x: { sel: '[data-s="reglas"]' } }, "Operación"],
+      ["Computadora e impresora", "impresora", { id: "impresora", v: "personal", x: { sel: '[data-s="local"]' } }, "Equipos"],
+      ["Ajustes generales", "config", { id: "ajustes", v: "ajustes" }, "Sistema"], ["Datos (hojas)", "tabla", { id: "hojas", v: "hojas" }, "Sistema"]] }
   ];
   function modPorId(id) { return MODS.filter(function (m) { return m.id === id; })[0]; }
-  function subNat(M, id) { return M && M.subs.filter(function (x) { return x[2].nat === id; })[0]; }
+  function subId(x) { var d = x[2]; return d.nat || d.id || (d.panel ? "p-" + d.panel : ""); }
+  function subPorId(M, id) { return M && id ? M.subs.filter(function (x) { return subId(x) === id; })[0] : null; }
+  function subNat(M, id) { var x = subPorId(M, id); return x && x[2].nat ? x : null; }
+  /* destino {v,a,x} del panel completo → [módulo, sub] para que los atajos de las vistas abran su lugar en el menú */
+  function ubicarLegado(d) {
+    var r = null;
+    MODS.forEach(function (M) { M.subs.forEach(function (x) { var t = x[2]; if (!r && t.v === d.v && (t.a || "") === (d.a || "") && JSON.stringify(t.x || null) === JSON.stringify(d.x || null)) r = [M.id, subId(x)]; }); });
+    if (!r) MODS.forEach(function (M) { M.subs.forEach(function (x) { if (!r && x[2].v === d.v) r = [M.id, subId(x)]; }); });
+    return r;
+  }
 
   /* ---------- servidor ---------- */
   function llamar(fn, args) {
     if (!API || !K) return Promise.reject(new Error("Enlace no válido."));
-    var a = (args || []).slice(); if (fn !== "iniciarSesion") a.unshift(S.sesion);
+    var a = (args || []).slice(), ses = S.sesion; if (fn !== "iniciarSesion") a.unshift(ses);
     return fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", k: K, fn: fn, args: a }) })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return r.json(); }, function (e) { var x = new Error("Sin conexión."); x.red = true; throw x; })
       .then(function (r) {
         if (r && r.ok) return r.r;
         var m = (r && r.error) || "No se pudo completar.";
-        if (/SESION_VENCIDA/.test(m)) { salir(true); throw new Error("Tu sesión terminó."); }
+        if (/SESION_VENCIDA/.test(m)) { if (ses && ses === S.sesion) salir(true); throw new Error("Tu sesión terminó."); }
         throw new Error(m);
       });
   }
@@ -158,108 +178,338 @@
   function salir(vencida) {
     if (!vencida && S.sesion) llamar("cerrarSesion", []).catch(function () {});
     S.sesion = ""; pon(SS, "pg-sesion", ""); pon(LS, "pga:inicio", ""); S.ini = null; S.ver = ""; S.gen++;
+    cerrarEmbebidos(); COLA = []; colaCb = {}; colaFallos = 0; colaEnVuelo = false; clearTimeout(colaT); guardarCola();
+    document.body.classList.remove("modo-emb", "lat-abierta");
+    document.querySelectorAll(".pal,.vent__fondo,.menu,.toast").forEach(function (n) { n.remove(); });
+    try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pgc:") === 0) SS.removeItem(k); }); } catch (e) {}
     try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:") === 0) SS.removeItem(k); }); } catch (e) {}   // datos de caja, clientes y filtros de esta sesión
     pantallaAcceso(vencida ? "Tu sesión terminó. Vuelve a entrar." : "");
   }
 
-  /* ---------- estructura ---------- */
-  var cont = null, lat = null, barraM = null;
+  /* ---------- estructura ----------
+     marco = barra lateral + columna derecha (barra superior, contenido nativo y zona embebida).
+     La zona embebida nunca se quita del DOM: así sus iframes no se recargan al cambiar de sección. */
+  var cont = null, lat = null, barraM = null, sup = null, emb = null, sinc = null;
   function marco() {
     app.textContent = "";
     var m = h("div", "marco");
     lat = h("nav", "lat"); lat.setAttribute("aria-label", "Módulos");
-    var mc = h("div", "lat__marca"); mc.appendChild(h("i", null, "PG")); mc.appendChild(h("span", null, "Pasta Gallo")); lat.appendChild(mc);
+    var der = h("div", "der");
+    sup = h("header", "sup");
+    var bmenu = h("button", "sup__menu"); bmenu.type = "button"; bmenu.setAttribute("aria-label", "Menú"); bmenu.appendChild(ico("menu"));
+    bmenu.addEventListener("click", function () { abrirLat(!document.body.classList.contains("lat-abierta")); });
+    var bus = h("button", "sup__bus"); bus.type = "button"; bus.appendChild(ico("buscar")); bus.appendChild(h("span", null, "Buscar en el panel")); bus.appendChild(h("kbd", null, /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K"));
+    bus.addEventListener("click", paleta);
+    sinc = h("span", "sinc"); sinc.setAttribute("role", "status");
+    sup.appendChild(bmenu); sup.appendChild(bus); sup.appendChild(sinc);
     cont = h("main", "cont");
+    emb = h("div", "emb"); emb.hidden = true;
+    der.appendChild(sup); der.appendChild(cont); der.appendChild(emb);
     barraM = h("nav", "barra-m"); barraM.setAttribute("aria-label", "Navegación");
-    m.appendChild(lat); m.appendChild(cont); app.appendChild(m); app.appendChild(barraM);
-    pintarNav();
+    var velo = h("div", "velo"); velo.addEventListener("click", function () { abrirLat(false); });
+    m.appendChild(lat); m.appendChild(der); app.appendChild(m); app.appendChild(velo); app.appendChild(barraM);
+    pintarNav(); pintarSinc(); abrirLat(false);
   }
+  var movil = window.matchMedia("(max-width:820px)");
+  function abrirLat(si) {
+    document.body.classList.toggle("lat-abierta", !!si);
+    if (lat) { lat.inert = movil.matches && !si; if (si) { var f = lat.querySelector(".lat__it.on") || lat.querySelector("button"); if (f) f.focus(); } }
+  }
+  if (movil.addEventListener) movil.addEventListener("change", function () { abrirLat(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && document.body.classList.contains("lat-abierta")) abrirLat(false); });
   function pintarNav() {
     if (!lat || !barraM) return;
-    lat.querySelectorAll(".lat__it").forEach(function (x) { x.remove(); });
-    [{ id: "inicio", n: "Inicio", ic: "inicio" }].concat(MODS).forEach(function (M) {
-      var b = h("button", "lat__it" + (S.vista === M.id ? " on" : "")); b.type = "button";
+    lat.textContent = "";
+    var mc = h("div", "lat__marca"); mc.appendChild(h("i", null, "PG")); var mt = h("div"); mt.appendChild(h("b", null, "Pasta Gallo")); mt.appendChild(h("small", null, "Administración")); mc.appendChild(mt); lat.appendChild(mc);
+    [{ id: "inicio", n: "Inicio", ic: "inicio", subs: [] }].concat(MODS).forEach(function (M) {
+      var on = S.vista === M.id;
+      var b = h("button", "lat__it" + (on ? " on" : "")); b.type = "button";
       b.appendChild(ico(M.ic)); b.appendChild(h("span", null, M.n));
       if (M.id === "operaciones" && S.ini && S.ini.activos && S.ini.activos.porAceptar > 0) b.appendChild(h("i", "pto"));
+      if (on) b.setAttribute("aria-current", "page");
       b.addEventListener("click", function () { ir(M.id); });
       lat.appendChild(b);
+      if (on && M.subs.length) {
+        var ul = h("div", "lat__subs");
+        M.subs.forEach(function (x) {
+          var id = subId(x), sb = h("button", "lat__sub" + (S.sub === id ? " on" : ""), x[0]); sb.type = "button";
+          sb.addEventListener("click", function () { abrirSub(M, x); });
+          ul.appendChild(sb);
+        });
+        lat.appendChild(ul);
+      }
     });
-    var bs = h("button", "lat__it"); bs.type = "button"; bs.style.marginTop = "auto"; bs.appendChild(ico("salir")); bs.appendChild(h("span", null, "Cerrar sesión"));
-    bs.addEventListener("click", function () { salir(false); }); lat.appendChild(bs);
+    var pie = h("div", "lat__pie");
+    var who = h("div", "lat__yo"); who.appendChild(h("span", "av", String(S.nombre || "A").charAt(0).toUpperCase())); who.appendChild(h("span", null, String(S.nombre || "Administración").split(" ")[0]));
+    var bs = h("button", "lat__salir"); bs.type = "button"; bs.setAttribute("aria-label", "Cerrar sesión"); bs.title = "Cerrar sesión"; bs.appendChild(ico("salir"));
+    bs.addEventListener("click", function () { salir(false); }); who.appendChild(bs); pie.appendChild(who); lat.appendChild(pie);
     barraM.textContent = "";
-    [{ id: "inicio", n: "Inicio", ic: "inicio" }, modPorId("operaciones"), modPorId("caja"), modPorId("finanzas"), { id: "mas", n: "Más", ic: "lista" }].forEach(function (M) {
-      var on = S.vista === M.id || (M.id === "mas" && S.vista === "mas");
-      var b = h("button", on ? "on" : ""); b.type = "button"; b.appendChild(ico(M.ic)); b.appendChild(h("span", null, M.id === "operaciones" ? "Pedidos" : M.id === "finanzas" ? "Finanzas" : M.id === "caja" ? "Caja" : M.n));
-      b.addEventListener("click", function () { ir(M.id); }); barraM.appendChild(b);
+    [{ id: "inicio", n: "Inicio", ic: "inicio" }, { id: "operaciones", n: "Pedidos", ic: "pedidos" }, { id: "caja", n: "Caja", ic: "caja" }, { id: "paneles", n: "Paneles", ic: "pantallas" }, { id: "mas", n: "Más", ic: "menu" }].forEach(function (M) {
+      var on = S.vista === M.id || (M.id === "mas" && ["inicio", "operaciones", "caja", "paneles"].indexOf(S.vista) < 0);
+      var b = h("button", on ? "on" : ""); b.type = "button"; b.appendChild(ico(M.ic)); b.appendChild(h("span", null, M.n));
+      b.addEventListener("click", function () { if (M.id === "mas") abrirLat(true); else ir(M.id); }); barraM.appendChild(b);
     });
   }
+  function urlDe(v, sub) { return location.pathname + (v === "inicio" ? "" : "?m=" + v + (sub ? "&s=" + encodeURIComponent(sub) : "")) + location.hash; }
   function ir(v, sinHistorial, sub) {
     if (!cont) return;
+    abrirLat(false);
     S.vista = v; S.sub = sub || ""; pintarNav();
-    if (!sinHistorial) try { history.pushState({ v: v, s: S.sub }, "", v === "inicio" ? location.pathname : location.pathname + "?m=" + v + (S.sub ? "&s=" + S.sub : "")); } catch (e) {}
-    pintar(); window.scrollTo(0, 0);
+    if (!sinHistorial) try { history.pushState({ v: v, s: S.sub }, "", urlDe(v, S.sub)); } catch (e) {}
+    pintar(); window.scrollTo(0, 0); cont.scrollTop = 0;
   }
   window.addEventListener("popstate", function (e) { var v = (e.state && e.state.v) || "inicio"; ir(v, true, e.state && e.state.s); });
+  function abrirSub(M, x) {
+    var d = x[2];
+    if (d.url) { window.open(d.url, "_blank", "noopener"); return; }
+    ir(M.id, false, subId(x));
+  }
 
   function pintar() {
     if (!cont) return;
-    cont.textContent = "";
-    if (S.vista === "inicio") pintarInicio();
-    else if (S.vista === "mas") pintarMas();
-    else pintarModulo(modPorId(S.vista));
+    cont.textContent = ""; S.gen++;
+    var M = modPorId(S.vista), x = M && subPorId(M, S.sub);
+    if (M && S.sub === "detalle" && S.legExtra) x = ["Detalle", "lista", S.legExtra];
+    var embebido = !!(x && (x[2].v || x[2].panel));
+    document.body.classList.toggle("modo-emb", embebido);
+    if (!embebido) mostrarEmb(null);
+    if (S.vista === "inicio" || !M) { pintarInicio(); return; }
+    pintarModulo(M, x);
   }
 
-  /* ---------- abrir una sección del panel anterior ---------- */
+  /* ---------- zona embebida: panel completo y paneles del equipo ---------- */
+  var EMB = { base: null, baseListo: false, baseCola: null, paneles: {} };
+  function iframe(src, titulo) {
+    var f = h("iframe", "emb__f"); f.title = titulo; f.src = src; f.setAttribute("allow", "clipboard-write; geolocation"); f.hidden = true; emb.appendChild(f); return f;
+  }
+  function cargando(f, txt) { var c = h("div", "emb__carga"); c.appendChild(h("span", "rueda")); c.appendChild(h("span", null, txt)); emb.appendChild(c); f._carga = c; }
+  function listo(f) { if (f && f._carga) { f._carga.remove(); f._carga = null; } }
+  function mostrarEmb(f) {
+    emb.hidden = !f;
+    Array.prototype.forEach.call(emb.children, function (n) { if (n.tagName === "IFRAME") n.hidden = n !== f; else n.hidden = !f || !f._carga || n !== f._carga; });
+  }
+  /* abre una sección del panel completo dentro de este panel */
+  function abrirLegado(d) {
+    var dest = { v: d.v, a: d.a || "", x: d.x || null };
+    if (!EMB.base) {
+      pon(SS, "pg-ir", JSON.stringify(dest));
+      EMB.base = iframe("/panel-base?embed=1#" + encodeURIComponent(K), "Panel completo");
+      cargando(EMB.base, "Abriendo…");
+      var esta = EMB.base;
+      setTimeout(function () {
+        if (EMB.base !== esta || EMB.baseListo || !esta._carga) return;
+        esta._carga.textContent = ""; esta._carga.appendChild(h("p", "vacio", "Está tardando más de lo normal."));
+        var b = h("button", "btn", "Reintentar"); b.type = "button"; esta._carga.appendChild(b);
+        b.addEventListener("click", function () { var dest = EMB.baseCola || dest0; if (esta._carga) esta._carga.remove(); esta.remove(); EMB.base = null; EMB.baseListo = false; EMB.baseCola = null; abrirLegado(dest); });
+      }, 25000);
+      var dest0 = dest;
+    } else if (EMB.baseListo) enviarA(EMB.base, { tipo: "pg-ir", v: dest.v, a: dest.a, x: dest.x });
+    else EMB.baseCola = dest;
+    mostrarEmb(EMB.base);
+  }
+  /* precarga silenciosa del panel completo, así la primera sección abre al instante */
+  function precargarBase() {
+    if (EMB.base || !S.sesion) return;
+    pon(SS, "pg-ir", "");
+    EMB.base = iframe("/panel-base?embed=1#" + encodeURIComponent(K), "Panel completo");
+    cargando(EMB.base, "Abriendo…");
+  }
+  function enviarA(f, msg) { try { f.contentWindow.postMessage(msg, location.origin); } catch (e) {} }
+  function abrirPanel(rol, nombre) {
+    var P = EMB.paneles[rol];
+    if (!P) {
+      P = EMB.paneles[rol] = { f: iframe("/panel-equipo?embed=1&rol=" + encodeURIComponent(rol), nombre), cred: null, listo: false };
+      cargando(P.f, "Abriendo " + nombre.toLowerCase() + "…");
+      P.f.addEventListener("load", function () { entregar(P, rol); });
+      llamar("adminPanelToken", [rol]).then(function (r) { P.cred = r; entregar(P, rol); })
+        .catch(function (e) { errorPanel(P, String(e.message || e)); });
+    }
+    mostrarEmb(P.f);
+  }
+  function entregar(P, rol) { if (P.cred && P.f.contentWindow) enviarA(P.f, { tipo: "pg-equipo", rol: rol, token: P.cred.token, mozo: P.cred.mozo }); }
+  function errorPanel(P, m) {
+    if (!P.f._carga) { var c = h("div", "emb__carga"); emb.appendChild(c); P.f._carga = c; if (!P.f.hidden) mostrarEmb(P.f); }
+    if (P.f._carga) { P.f._carga.textContent = ""; P.f._carga.appendChild(h("p", "vacio", m)); var b = h("button", "btn", "Reintentar"); b.type = "button"; P.f._carga.appendChild(b);
+      b.addEventListener("click", function () { var rol = Object.keys(EMB.paneles).filter(function (k) { return EMB.paneles[k] === P; })[0]; P.f.remove(); if (P.f._carga) P.f._carga.remove(); delete EMB.paneles[rol]; pintar(); }); }
+  }
+  function cerrarEmbebidos() {
+    if (emb) emb.textContent = "";
+    EMB = { base: null, baseListo: false, baseCola: null, paneles: {} };
+  }
+  window.addEventListener("message", function (e) {
+    if (e.origin !== location.origin || !e.data || typeof e.data !== "object") return;
+    var d = e.data, deBase = EMB.base && e.source === EMB.base.contentWindow;
+    var P = null; Object.keys(EMB.paneles).forEach(function (k) { if (EMB.paneles[k].f.contentWindow === e.source) P = EMB.paneles[k]; });
+    if (!deBase && !P) return;
+    if (d.tipo === "pg-listo" && deBase) {
+      EMB.baseListo = true; listo(EMB.base);
+      if (EMB.baseCola) { var c = EMB.baseCola; EMB.baseCola = null; enviarA(EMB.base, { tipo: "pg-ir", v: c.v, a: c.a, x: c.x }); }
+      if (!emb.hidden && !EMB.base.hidden) mostrarEmb(EMB.base);
+    } else if (d.tipo === "pg-sesion-vencida") salir(true);
+    else if (d.tipo === "pg-escritura") { olvidarTodo(); sincronizar(true); }
+    else if (d.tipo === "pg-equipo-listo" && P) { P.listo = true; listo(P.f); if (!emb.hidden && !P.f.hidden) mostrarEmb(P.f); }
+    else if (d.tipo === "pg-equipo-error" && P) errorPanel(P, d.mensaje || "No se pudo abrir el panel.");
+  });
+  /* los atajos de las vistas («Hacer el cierre», «Emitir»…) llevan a su sección dentro de este panel */
   function abrirAnterior(d) {
     if (d.url) { window.open(d.url, "_blank", "noopener"); return; }
-    pon(SS, "pg-ir", JSON.stringify({ v: d.v, a: d.a || "", x: d.x || null }));
-    location.href = "/g#" + encodeURIComponent(K);
+    var u = ubicarLegado(d);
+    S.legExtra = d;
+    if (u) { ir(u[0], false, u[1]); return; }
+    ir(S.vista === "inicio" ? "caja" : S.vista, false, "detalle");
   }
 
   /* ---------- módulos ---------- */
-  function pintarModulo(M) {
-    if (!M) { ir("inicio"); return; }
-    var sn = S.sub && subNat(M, S.sub), V = sn && (window.PGA_V || {})[S.sub];
-    var vb = h("button", "volver"); vb.type = "button"; vb.appendChild(ico("izquierda")); vb.appendChild(h("span", null, sn ? M.n : "Inicio"));
-    vb.addEventListener("click", function () { sn ? ir(M.id) : ir("inicio"); }); cont.appendChild(vb);
-    S.gen++;
-    if (sn && V) {
-      var nat = M.subs.filter(function (x) { return x[2].nat; });
-      if (nat.length > 1) {
-        var tabs = h("nav", "pest"); tabs.setAttribute("aria-label", M.n);
-        nat.forEach(function (x) { var b = h("button", x[2].nat === S.sub ? "on" : "", x[0]); b.type = "button"; if (x[2].nat === S.sub) b.setAttribute("aria-current", "page"); b.addEventListener("click", function () { if (x[2].nat !== S.sub) ir(M.id, false, x[2].nat); }); tabs.appendChild(b); });
-        cont.appendChild(tabs);
-      }
-      var cab0 = h("header", "cab"); cab0.appendChild(h("h1", null, sn[0])); cont.appendChild(cab0);
-      var zona = h("div", "vista"); cont.appendChild(zona);
-      try { V(zona, cab0, CTX); } catch (e) { console.error(e); zona.appendChild(h("p", "vacio", "No se pudo mostrar esta sección.")); }
+  function pintarModulo(M, x) {
+    var cab = h("header", "cab");
+    var t = h("div"); t.appendChild(h("p", "cab__mod", M.n)); t.appendChild(h("h1", null, x ? x[0] : M.n)); cab.appendChild(t);
+    t.after = function (n) { t.appendChild(n); };   // las vistas ponen «Actualizado…» junto al título
+    if (x) {
+      var tabs = h("nav", "pest"); tabs.setAttribute("aria-label", M.n);
+      M.subs.filter(function (y) { return !y[2].url; }).forEach(function (y) {
+        var id = subId(y), b = h("button", id === S.sub ? "on" : "", y[0]); b.type = "button";
+        if (id === S.sub) b.setAttribute("aria-current", "page");
+        b.addEventListener("click", function () { if (id !== S.sub) abrirSub(M, y); }); tabs.appendChild(b);
+      });
+      cont.appendChild(cab); cont.appendChild(tabs);
+    } else cont.appendChild(cab);
+    if (x && x[2].nat) {
+      var V = (window.PGA_V || {})[x[2].nat], zona = h("div", "vista"); cont.appendChild(zona);
+      try { V(zona, cab, CTX); } catch (e) { console.error(e); zona.appendChild(h("p", "vacio", "No se pudo mostrar esta sección.")); }
       return;
     }
-    var cab = h("header", "cab"); cab.appendChild(h("h1", null, M.n)); cont.appendChild(cab);
+    if (x && x[2].v) { var d = S.legExtra && S.legExtra.v === x[2].v ? S.legExtra : x[2]; S.legExtra = null; abrirLegado(d); return; }
+    if (x && x[2].panel) { abrirPanel(x[2].panel, x[0]); return; }
     var grupoAct = null, g = null;
     M.subs.forEach(function (s) {
       if (!g || (M.grupos && s[3] !== grupoAct)) { if (M.grupos) { grupoAct = s[3]; cont.appendChild(h("h2", "sec-t", s[3])); } g = h("div", "subs"); cont.appendChild(g); }
-      var b = h("button", "sub" + (s[2].nat ? " sub--nat" : "")); b.type = "button"; b.appendChild(ico(s[1])); b.appendChild(h("span", "sub__n", s[0]));
-      var ir_ = ico(s[2].nat ? "derecha" : "externo"); ir_.classList.add("ir"); b.appendChild(ir_);
-      if (!s[2].nat) b.title = "Abre la sección del panel completo";
-      b.addEventListener("click", function () { if (s[2].nat) ir(M.id, false, s[2].nat); else abrirAnterior(s[2]); });
+      var b = h("button", "sub"); b.type = "button";
+      var ic = h("span", "sub__i"); ic.appendChild(ico(s[1])); b.appendChild(ic); b.appendChild(h("span", "sub__n", s[0]));
+      var ir_ = ico(s[2].url ? "externo" : "derecha"); ir_.classList.add("ir"); b.appendChild(ir_);
+      b.addEventListener("click", function () { abrirSub(M, s); });
       g.appendChild(b);
     });
-  }
-  function pintarMas() {
-    var cab = h("header", "cab"); cab.appendChild(h("h1", null, "Módulos")); cont.appendChild(cab);
-    cont.appendChild(rejillaModulos());
-    var bs = h("button", "btn"); bs.type = "button"; bs.style.marginTop = "24px"; bs.appendChild(ico("salir")); bs.appendChild(h("span", null, "Cerrar sesión"));
-    bs.addEventListener("click", function () { salir(false); }); cont.appendChild(bs);
   }
   function rejillaModulos() {
     var g = h("div", "mods");
     MODS.forEach(function (M) {
       var b = h("button", "mod"); b.type = "button";
-      var i = h("span", "mod__i"); i.appendChild(ico(M.ic)); b.appendChild(i); b.appendChild(h("span", "mod__n", M.n));
+      var i = h("span", "mod__i"); i.appendChild(ico(M.ic)); b.appendChild(i);
+      var tx = h("span", "mod__t"); tx.appendChild(h("span", "mod__n", M.n)); tx.appendChild(h("span", "mod__d", M.subs.slice(0, 3).map(function (x) { return x[0]; }).join(" · "))); b.appendChild(tx);
       b.addEventListener("click", function () { ir(M.id); }); g.appendChild(b);
     });
     return g;
+  }
+
+  /* ---------- buscador (⌘K): todo el panel a un toque ---------- */
+  function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+  function paleta() {
+    if (document.querySelector(".pal")) return;
+    var todos = [{ n: "Inicio", d: "", ic: "inicio", f: function () { ir("inicio"); } }];
+    MODS.forEach(function (M) {
+      todos.push({ n: M.n, d: "Módulo", ic: M.ic, f: function () { ir(M.id); } });
+      M.subs.forEach(function (x) { todos.push({ n: x[0], d: M.n, ic: x[1], f: function () { abrirSub(M, x); } }); });
+    });
+    var fondo = h("div", "pal"), caja = h("div", "pal__c"); caja.setAttribute("role", "dialog"); caja.setAttribute("aria-modal", "true"); caja.setAttribute("aria-label", "Buscar en el panel");
+    var fila = h("div", "pal__in"); fila.appendChild(ico("buscar")); var inp = h("input"); inp.type = "search"; inp.placeholder = "Ir a… (caja, cierre, insumos, mozo)"; inp.setAttribute("aria-label", "Buscar"); fila.appendChild(inp); caja.appendChild(fila);
+    var ul = h("div", "pal__l"); ul.setAttribute("role", "listbox"); caja.appendChild(ul); fondo.appendChild(caja); document.body.appendChild(fondo);
+    var sel = 0, vis = [];
+    function cerrar() { fondo.remove(); document.removeEventListener("keydown", tecla, true); }
+    function pintarL() {
+      var q = norm(inp.value).trim(); ul.textContent = "";
+      vis = todos.filter(function (o) { return !q || norm(o.n + " " + o.d).indexOf(q) >= 0; }).slice(0, 12);
+      if (sel >= vis.length) sel = 0;
+      vis.forEach(function (o, i) {
+        var b = h("button", "pal__it" + (i === sel ? " on" : "")); b.type = "button"; b.setAttribute("role", "option");
+        b.appendChild(ico(o.ic)); b.appendChild(h("span", null, o.n)); if (o.d) b.appendChild(h("small", null, o.d));
+        b.addEventListener("click", function () { cerrar(); o.f(); }); ul.appendChild(b);
+      });
+      if (!vis.length) ul.appendChild(h("p", "vacio", "Sin resultados"));
+    }
+    function tecla(e) {
+      if (e.key === "Escape") { e.preventDefault(); cerrar(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(vis.length - 1, sel + 1); pintarL(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel - 1); pintarL(); }
+      else if (e.key === "Enter" && vis[sel]) { e.preventDefault(); var o = vis[sel]; cerrar(); o.f(); }
+    }
+    fondo.addEventListener("click", function (e) { if (e.target === fondo) cerrar(); });
+    inp.addEventListener("input", function () { sel = 0; pintarL(); });
+    document.addEventListener("keydown", tecla, true);
+    pintarL(); setTimeout(function () { inp.focus(); }, 0);
+  }
+  document.addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K") && S.sesion && cont) { e.preventDefault(); paleta(); } });
+
+  /* ---------- cola de escrituras en segundo plano ----------
+     Solo para operaciones idempotentes (llevan solicitudId o id propio): se guardan en este equipo, se envían al momento
+     y se reintentan si no hay conexión. La vista se actualiza sin esperar. */
+  var COLA_K = "pga:cola", COLA = [];
+  try { COLA = JSON.parse(lee(LS, COLA_K) || "[]") || []; } catch (e) { COLA = []; }
+  var colaCb = {}, colaT = null, colaEnVuelo = false, colaFallos = 0;
+  function quitarDeCola(id) { COLA = COLA.filter(function (x) { return x.id !== id; }); guardarCola(); }
+  function guardarCola() { pon(LS, COLA_K, COLA.length ? JSON.stringify(COLA) : ""); pintarSinc(); }
+  function enviar(fn, args, opts) {
+    opts = opts || {};
+    var it = { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), fn: fn, args: args, t: Date.now(), ses: S.sesion, inv: opts.invalidar || [] };
+    COLA.push(it); colaCb[it.id] = opts; guardarCola(); procesarCola();
+    return it.id;
+  }
+  function procesarCola() {
+    if (colaEnVuelo || !COLA.length || !S.sesion) return;
+    var it = COLA[0];
+    if (it.ses !== S.sesion || Date.now() - it.t > 20 * 60000) {
+      quitarDeCola(it.id); var cb0 = colaCb[it.id]; delete colaCb[it.id];
+      if (it.ses === S.sesion) { toast("No se pudo enviar un cambio. Revísalo y vuelve a intentarlo."); if (cb0 && cb0.alFallar) try { cb0.alFallar(new Error("vencido")); } catch (e) {} }
+      procesarCola(); return;
+    }
+    colaEnVuelo = true; pintarSinc();
+    var ses = S.sesion;
+    llamar(it.fn, it.args).then(function (r) {
+      if (ses !== S.sesion) return;
+      colaEnVuelo = false; colaFallos = 0; quitarDeCola(it.id);
+      (it.inv || []).forEach(function (f) { olvidar(f); });
+      var cb = colaCb[it.id]; delete colaCb[it.id];
+      if (cb && cb.alListo) try { cb.alListo(r); } catch (e) {}
+      document.dispatchEvent(new CustomEvent("pga:guardado", { detail: { fn: it.fn } }));
+      sincronizar(true); procesarCola();
+    }).catch(function (e) {
+      if (ses !== S.sesion) return;
+      colaEnVuelo = false;
+      if (e && e.red) { colaFallos++; pintarSinc(); clearTimeout(colaT); colaT = setTimeout(procesarCola, Math.min(60000, 2000 * Math.pow(2, colaFallos - 1)) + Math.random() * 800); return; }
+      quitarDeCola(it.id);
+      (it.inv || []).forEach(function (f) { olvidar(f); });
+      var cb = colaCb[it.id]; delete colaCb[it.id];
+      toast(String(e.message || e));
+      if (cb && cb.alFallar) try { cb.alFallar(e); } catch (x) {}
+      document.dispatchEvent(new CustomEvent("pga:guardado", { detail: { fn: it.fn, error: true } }));
+      procesarCola();
+    });
+  }
+  window.addEventListener("online", function () { colaFallos = 0; procesarCola(); });
+  function pintarSinc() {
+    if (!sinc) return;
+    sinc.className = "sinc" + (COLA.length ? (colaFallos ? " sinc--mal" : " sinc--env") : "");
+    sinc.textContent = ""; sinc.appendChild(ico("nube"));
+    sinc.appendChild(h("span", null, COLA.length ? (colaFallos ? "Sin conexión · " + COLA.length + " por enviar" : "Guardando…") : "Al día"));
+  }
+  function olvidar(fn) { try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:" + fn + ":") === 0) SS.removeItem(k); }); } catch (e) {} }
+  function olvidarTodo() { try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:") === 0 && k.indexOf("pga:f:") !== 0) SS.removeItem(k); }); } catch (e) {} }
+
+  /* ---------- precarga: cada vista propia se calcula en segundo plano tras entrar ---------- */
+  function precargar() {
+    var ids = ["pedidos", "caja", "cuentas", "comprobantes", "gastos", "propinas", "pagosReparto", "dashboard", "resultados", "catalogo", "repartidores", "clientes", "calendario", "cupones"];
+    var V = window.PGA_V || {}, i = 0, gen = S.gen, ses = S.sesion, fin = false;
+    setTimeout(function () { fin = true; }, 60000);
+    var Cp = Object.assign({}, CTX, { toast: function () {}, ir: function () {}, abrirAnterior: function () {}, vigente: function () { return !fin && S.sesion === ses; }, token: function () { return {}; }, precarga: true });
+    function sig() {
+      if (i >= ids.length || S.sesion !== ses) return;
+      var id = ids[i++]; if (!V[id]) { sig(); return; }
+      var z = h("div"), c = h("header"); c.appendChild(h("h1"));
+      try { V[id](z, c, Cp); } catch (e) {}
+      setTimeout(sig, 700);
+    }
+    var arranque = function () { sig(); };
+    if (window.requestIdleCallback) requestIdleCallback(arranque, { timeout: 2500 }); else setTimeout(arranque, 1200);
+    void gen;
   }
 
   /* ---------- inicio ---------- */
@@ -444,18 +694,18 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden && S.sesion) sincronizar(false); });
 
   /* contexto para las vistas nativas (admin-vistas.js) */
-  var CTX = { h: h, ico: ico, soles: soles, entero: entero, hhmm: hhmm, llamar: llamar, toast: toast, abrirAnterior: abrirAnterior,
+  var CTX = { h: h, ico: ico, soles: soles, entero: entero, hhmm: hhmm, llamar: llamar, toast: toast, abrirAnterior: abrirAnterior, enviar: enviar, olvidar: olvidar,
     ir: ir, sesion: function () { return S.sesion; }, vigente: function (tok) { return S.sesion === tok.ses && S.gen === tok.gen && cont && cont.isConnected && S.sub === tok.sub; },
     token: function () { return { ses: S.sesion, sub: S.sub, gen: S.gen }; }, inicio: function () { return S.ini; } };
   function iniciar() {
     marco();
     var m = new URLSearchParams(location.search).get("m");
-    S.vista = m && (modPorId(m) || m === "mas") ? m : "inicio";
+    S.vista = m && modPorId(m) ? m : "inicio";
     var s0 = new URLSearchParams(location.search).get("s") || "";
-    S.sub = s0 && subNat(modPorId(S.vista), s0) ? s0 : "";
-    try { history.replaceState({ v: S.vista, s: S.sub }, "", location.pathname + location.search); } catch (e) {}
+    S.sub = s0 && subPorId(modPorId(S.vista), s0) ? s0 : "";
+    try { history.replaceState({ v: S.vista, s: S.sub }, "", urlDe(S.vista, S.sub)); } catch (e) {}
     pintarNav(); pintar();
-    sincronizar(!S.ini); programar();
+    sincronizar(!S.ini); programar(); precargar(); procesarCola();
   }
 
   if (!API || !K) { app.textContent = ""; var c = h("main", "acceso"); c.appendChild(h("p", "vacio", "Página no encontrada.")); app.appendChild(c); return; }
