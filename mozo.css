@@ -480,3 +480,7 @@ button.lst:disabled::after { content: ""; position: absolute; left: 0; bottom: 0
 .sw-ll button.on{border-color:var(--verde,#2e7d32);background:var(--verde,#2e7d32);color:#fff}
 .sw-ll small{flex-basis:100%;color:var(--gris,#666);font-size:12px}
 .tag-ll{display:block;width:fit-content;margin-top:3px;padding:2px 8px;border-radius:10px;background:#fff3e0;color:#a14d00;font-size:11px;font-weight:800;letter-spacing:.02em}
+
+.srv__fila{display:flex;gap:6px;align-items:stretch}.srv__fila .srv__l{flex:1;min-width:0}
+.srv__modo{flex:none;min-width:72px;min-height:46px;padding:0 10px;border-radius:9px;border:2px solid var(--linea);background:#fff;font-weight:800;font-size:14px;color:var(--gris)}
+.srv__modo.llevar{border-color:var(--oro,#a9803f);color:var(--oro,#a9803f)}.srv__modo:disabled{opacity:.6}

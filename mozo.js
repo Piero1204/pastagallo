@@ -1228,6 +1228,24 @@
     w.appendChild(b1); w.appendChild(b2);
     return w;
   }
+  /* Mesa ↔ para llevar de un plato que cocina aún no terminó ni se entregó (si ya salió: taper como cargo aparte) */
+  function modoCambiable(p, l, hecho) {
+    return !!p.id && !hecho && !l.lk && !l.fx && !/^(Listo|En camino|Entregado|Cancelado)$/.test(p.estado || "");
+  }
+  function botonModo(p, l, i) {
+    var b = btn(l.llevar ? "Llevar" : "Mesa", "srv__modo" + (l.llevar ? " llevar" : ""), function () {
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = "…";
+      api({ mz: "modolinea", t: S.t, id: p.id, i: i, n: l.nb, llevar: !l.llevar }).then(function (x) {
+        if (!x.ok) { toast(x.error || "No se pudo cambiar.", "mal"); b.disabled = false; b.textContent = l.llevar ? "Llevar" : "Mesa"; return; }
+        toast((x.llevar ? "Para llevar" : "En mesa") + (x.impreso === false ? " · avisa a cocina: no se pudo imprimir" : ""), x.impreso === false ? "mal" : "ok");
+        if (x.cuenta && String(x.cuenta.mesa) === String(S.mesa)) { S.cuenta = x.cuenta; aplicarPendientes(S.cuenta.pedidos); pintarOrden(); }
+        S.v = ""; sondear();
+      }).catch(function () { toast("Sin conexión: no se cambió.", "mal"); b.disabled = false; b.textContent = l.llevar ? "Llevar" : "Mesa"; });
+    });
+    b.title = "Cambiar entre en mesa y para llevar";
+    return b;
+  }
   /* un pedido con sus líneas: tocar una línea = entregada (o deshacer) */
   function tarjetaServir(m, p, conMesa) {
     var ajena = conMesa && variosMozos() && !esMia(m);
@@ -1245,7 +1263,8 @@
       b.appendChild(h("i", null, hecho ? "✓" : ""));
       var tx = h("span"); tx.appendChild(document.createTextNode(l.e || l.t)); if (l.d) tx.appendChild(h("small", null, l.d));
       b.appendChild(tx);
-      d.appendChild(b);
+      if (modoCambiable(p, l, hecho)) { var fila = h("div", "srv__fila"); fila.appendChild(b); fila.appendChild(botonModo(p, l, i)); d.appendChild(fila); }
+      else d.appendChild(b);
     });
     if (p.falta > 1) d.appendChild(btn("✓ Todo entregado", "btn peq ok", function () { entregar(p, "todo", true); }));
     if (!conMesa && p.id) {   // dentro de la cuenta de una mesa: cambiar de mesa y editar lo enviado

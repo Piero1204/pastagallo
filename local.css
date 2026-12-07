@@ -476,3 +476,7 @@ details.lc-cu--elim{margin-top:12px;padding:10px 14px}details.lc-cu--elim summar
 .lc-gfila__t small{color:var(--gris)}
 .lc-gfila__m{font-variant-numeric:tabular-nums}
 .lc-gfila.anulado{opacity:.5}.lc-gfila.anulado b{text-decoration:line-through}
+
+.lc-det__fila{display:flex;gap:6px;align-items:stretch}.lc-det__fila .lc-det__l{flex:1;min-width:0}
+.lc-det__modo{flex:none;min-width:68px;padding:0 10px;border-radius:8px;border:2px solid var(--crema-2,#e6dac0);background:#fff;font-weight:800;font-size:13px;color:#6b5f55;cursor:pointer}
+.lc-det__modo.llevar{border-color:#a9803f;color:#a9803f}.lc-det__modo:disabled{opacity:.6}
