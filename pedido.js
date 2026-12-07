@@ -135,6 +135,27 @@
   function costoDelivery() { var e = entregaActual(); return e && e.ok ? e.costo : 0; }
   function sumaPagar() { return total() + costoDelivery(); }
 
+  var cargaLeaflet;
+  function cargarLeaflet() {
+    if (cargaLeaflet) return cargaLeaflet;
+    var base = "https://unpkg.com/leaflet@1.9.4/dist/";
+    var css = document.createElement("link"), js = document.createElement("script");
+    css.rel = "stylesheet"; css.href = base + "leaflet.css";
+    css.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+    js.src = base + "leaflet.js";
+    js.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+    cargaLeaflet = Promise.all([css, js].map(function (el) {
+      return new Promise(function (ok, mal) {
+        el.crossOrigin = "anonymous";
+        el.onload = ok; el.onerror = mal;
+        document.head.appendChild(el);
+      });
+    })).then(function () { return window.L; }, function () {
+      css.remove(); js.remove(); cargaLeaflet = null;
+    });
+    return cargaLeaflet;
+  }
+
   /* ---------- reglas ---------- */
   function enExtra() { // cocina extra tras el cierre: solo llevar y delivery (misma regla que el servidor)
     var x = CFG.extraLlevarMin | 0; if (!x || MODO === "mesa") return false;
@@ -256,9 +277,13 @@
   function ico(n) { return window.PG_ICO ? window.PG_ICO(n) : document.createTextNode(""); }
   /* botón con ícono + texto; devuelve el botón con .sp = <span> del texto (para cambiar el texto sin perder el ícono) */
   function botonIco(n, texto, cls, fn) { var b = boton("", (cls || "") + " con-ico", fn), sp = h("span", null, texto); b.appendChild(ico(n)); b.appendChild(sp); b.sp = sp; return b; }
-  var capa, hoja, barra, barraTxt, barraTot, ultimoFoco;
+  var capa, hoja, barra, barraTxt, barraTot, ultimoFoco, mapaDelivery;
+  function quitarMapaDelivery() {
+    if (mapaDelivery) { mapaDelivery.remove(); mapaDelivery = null; }
+  }
   function abrirHoja(contenido, titulo, cls) {
     ultimoFoco = document.activeElement;
+    quitarMapaDelivery();
     hoja.textContent = "";
     hoja.className = "hoja" + (cls ? " " + cls : "");
     var cab = h("div", "hoja__cab");
@@ -308,6 +333,7 @@
   }
   function cerrarHoja() {
     if (QR.bloqueoHoja) return;   // pantalla del código de la mesa: no se cierra hasta unirse
+    quitarMapaDelivery();
     capa.classList.remove("on");
     document.body.classList.remove("sin-scroll");
     if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
@@ -732,13 +758,14 @@
       if (!nota) { err.textContent = en ? "Choose from 1 to 5 stars." : "Elige de 1 a 5 estrellas."; return; }
       env.disabled = true; err.textContent = "";
       fetch(CFG.api, { method: "POST", body: JSON.stringify({ ext: "resena", mesa: MESA || "", sesion: QR.sesion || "", estrellas: nota, comentario: txt.value.trim() }) })
-        .then(function (r) { return r.json(); }).catch(function () { return null; }).then(function () {
+        .then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (r) {
+          if (!r || !r.ok) { env.disabled = false; err.textContent = (r && r.error) || (en ? "Could not send. Try again." : "No se pudo enviar. Intenta de nuevo."); return; }
           try { localStorage.setItem(clave, "1"); } catch (e) {}
           w.textContent = "";
           w.appendChild(h("p", null, en ? "Thank you!" : "¡Gracias!"));
           var url = C.ext && C.ext.comercio && C.ext.comercio.resena;
           if (url && /^https:\/\//i.test(url)) {
-            var a = h("a", "btn-ped btn-ped--linea con-ico"); a.appendChild(ico("estrella")); a.appendChild(h("span", null, en ? "Review us on Google" : "Califícanos en Google")); a.href = url; a.target = "_blank"; a.rel = "noopener"; w.appendChild(a);
+            var a = h("a", "btn-ped btn-ped--linea con-ico"); a.appendChild(ico("estrella")); a.appendChild(h("span", null, en ? "Share on Google" : "Compartir en Google")); a.href = url; a.target = "_blank"; a.rel = "noopener"; w.appendChild(a);
             if (txt.value.trim()) w.appendChild(boton(en ? "Copy my comment" : "Copiar mi comentario", "btn-ped btn-ped--linea", function () { try { navigator.clipboard.writeText(txt.value.trim()); aviso(en ? "Copied" : "Copiado"); } catch (e) {} }));
           }
         });
@@ -1074,20 +1101,16 @@
         wh.appendChild(sh);
         if (abiertoYa) {
           if (form.cuando !== "prog") form.cuando = "ya";
-          f.appendChild(h("h3", "hoja__sub", t("cuandoTit")));
           var wProg = h("div", "prog__cuerpo");
-          var espTxt = function () { var c = window.PG_CARGA, m = c && c.espera ? Math.round(Number(c.espera[form.canal === "recojo" ? "recojo" : "delivery"])) : 0; return m > 0 ? " (~" + m + " min)" : ""; };
-          var opsCuando = opcionesUI("cuando", [
-            { valor: "ya", texto: t("loAntes") + espTxt(), marcado: form.cuando !== "prog" },
-            { valor: "prog", texto: t("programarTit"), marcado: form.cuando === "prog" }
-          ], false, function (v) {
-            form.cuando = v[0];
-            wProg.hidden = form.cuando !== "prog";
-            if (form.cuando !== "prog") { sh.value = ""; form.programado = ""; form.programadoFecha = ""; form.programadoTxt = ""; }
+          var lbP = h("label", "check prog__check"), ckP = h("input"); ckP.type = "checkbox"; ckP.checked = form.cuando === "prog";
+          ckP.addEventListener("change", function () {
+            form.cuando = ckP.checked ? "prog" : "ya";
+            wProg.hidden = !ckP.checked;
+            if (!ckP.checked) { sh.value = ""; form.programado = ""; form.programadoFecha = ""; form.programadoTxt = ""; }
             else if (!form.programado) { try { sh.focus({ preventScroll: true }); } catch (x) {} }
           });
-          opsCuando.className += " cuando";
-          f.appendChild(opsCuando);
+          lbP.appendChild(ckP); lbP.appendChild(h("span", null, t("programarCheck")));
+          f.appendChild(lbP);
           wProg.appendChild(wh); wProg.hidden = form.cuando !== "prog";
           f.appendChild(wProg);
         } else { form.cuando = "prog"; f.appendChild(wh); }
@@ -1126,6 +1149,7 @@
       return w;
     }
     function pintarZona() {
+      quitarMapaDelivery();
       zona.textContent = "";
       if (MODO === "mesa" || form.canal !== "delivery") {
         if (form.canal === "recojo" && !esBarra()) zona.appendChild(h("p", "hoja__ayuda", t("recogeEn") + C.negocio.direccion + "."));
@@ -1134,26 +1158,58 @@
       /* Entrega automática: el cliente da su ubicación (GPS o dirección buscada en el mapa) y el costo se calcula solo. */
       var ub = h("div", "ubic");
       var ubEst = h("p", "ubic__estado"); ubEst.setAttribute("aria-live", "polite");
+      var visor = h("div", "ubic__mapa"), mapa, marca, icono, turnoUbic = 0;
+      visor.hidden = true; visor.setAttribute("aria-label", t("ubicAyuda"));
+      var local = (CFG.deliveryTarifas || {}).local || DEL_DEF.local;
+      function vigente(turno) { return turno === turnoUbic && visor.isConnected && capa.classList.contains("on"); }
+      function pintarPunto(centrar) {
+        if (!mapa) return;
+        if (form.lat == null || form.lng == null) {
+          if (marca) { marca.remove(); marca = null; }
+          return;
+        }
+        var punto = [form.lat, form.lng];
+        if (marca) marca.setLatLng(punto);
+        else {
+          marca = window.L.marker(punto, { draggable: true, icon: icono, title: t("ubicEncontrada") }).addTo(mapa);
+          marca.on("dragend", function () { desdeMapa(marca.getLatLng()); });
+        }
+        if (centrar) mapa.setView(punto, Math.max(16, mapa.getZoom()));
+      }
+      function desdeMapa(punto) {
+        punto = punto.wrap();
+        fijar(punto.lat, punto.lng, "mapa");
+      }
       function estadoUbic(msg, mal) {
         if (msg) { ubEst.textContent = msg; ubEst.className = "ubic__estado" + (mal ? " ubic__estado--mal" : ""); return; }
         if (form.lat != null) { ubEst.textContent = t("ubicEncontrada"); ubEst.className = "ubic__estado ubic__estado--ok"; }
         else { ubEst.textContent = ""; ubEst.className = "ubic__estado"; }
       }
       function fijar(lat, lng, origen) {
+        turnoUbic++;
         form.lat = Math.round(lat * 1e6) / 1e6; form.lng = Math.round(lng * 1e6) / 1e6;
         form.ubicacion = "https://maps.google.com/?q=" + form.lat.toFixed(6) + "," + form.lng.toFixed(6);
         form.ubicOrigen = origen; form.zona = "";
+        if (ubGps) ubGps.sp.textContent = t("ubicOtra");
+        pintarPunto(origen !== "mapa");
         estadoUbic(); pintarResumen(); if (typeof err !== "undefined" && err) err.textContent = "";
+      }
+      function borrarPunto(msg) {
+        form.lat = null; form.lng = null; form.ubicacion = ""; form.ubicOrigen = "";
+        if (ubGps) ubGps.sp.textContent = t("ubicBtn");
+        pintarPunto(false); estadoUbic(msg, !!msg); pintarResumen();
       }
       var ubGps = null;
       if (navigator.geolocation) {
         ubGps = botonIco("ubicacion", t("ubicBtn"), "btn-ubic btn-ubic--main", function () {
+          var turno = ++turnoUbic;
           ubGps.disabled = true; estadoUbic(t("ubicBuscando"));
           navigator.geolocation.getCurrentPosition(function (pos) {   // solo con permiso del cliente
-            ubGps.disabled = false; fijar(pos.coords.latitude, pos.coords.longitude, "gps");
-            ubGps.sp.textContent = t("ubicOtra");
+            ubGps.disabled = false;
+            if (vigente(turno)) fijar(pos.coords.latitude, pos.coords.longitude, "gps");
           }, function () {
-            ubGps.disabled = false; estadoUbic(t("ubicError"), true);
+            ubGps.disabled = false;
+            if (vigente(turno)) estadoUbic(t("ubicError"), true);
           }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
         });
         if (form.lat != null) ubGps.sp.textContent = t("ubicOtra");
@@ -1162,13 +1218,15 @@
       zona.appendChild(ub);
       var wd = campo("direccion", t("direccion") + " *", "text", { max: 200, auto: "street-address" });
       wd.querySelector("input").addEventListener("input", function () {
-        if (form.ubicOrigen === "osm") { form.lat = null; form.lng = null; form.ubicacion = ""; form.ubicOrigen = ""; estadoUbic(); pintarResumen(); }   // la dirección cambió: hay que volver a buscarla
+        if (bMapa.disabled) { turnoUbic++; estadoUbic(); }
+        if (form.ubicOrigen === "osm") borrarPunto();
       });
       zona.appendChild(wd);
       var mp = h("div", "ubic ubic--mapa");
       var bMapa = botonIco("buscar", t("buscarMapa"), "btn-ubic", function () {
         var dir = String(form.direccion || "").trim();
         if (dir.length < 5) { estadoUbic(t("mapaCorta"), true); return; }
+        var turno = ++turnoUbic;
         bMapa.disabled = true; estadoUbic(t("buscandoMapa"));
         /* Nominatim/OpenStreetMap: viewbox de Trujillo (Perú). Si el número exacto no está en el mapa, se reintenta solo con la calle. */
         var sufijo = /trujillo/i.test(dir) ? "" : ", Trujillo, Perú", sinNum = dir.replace(/\b(n[°ºo.]*\s*)?\d+[a-zA-Z]?\b/gi, " ").replace(/\s{2,}/g, " ").trim();
@@ -1183,22 +1241,49 @@
         };
         buscar(0).then(function (r) {
           bMapa.disabled = false;
-          if (!r) { form.lat = null; form.lng = null; form.ubicacion = ""; form.ubicOrigen = ""; estadoUbic(t("mapaNo"), true); pintarResumen(); return; }
+          if (!vigente(turno)) return;
+          if (!r) { estadoUbic(t("mapaNo"), true); return; }
           fijar(r.la, r.lo, "osm");
-        }).catch(function () { bMapa.disabled = false; estadoUbic(t("mapaRed"), true); });
+        }).catch(function () {
+          bMapa.disabled = false;
+          if (vigente(turno)) estadoUbic(t("mapaRed"), true);
+        });
       });
       mp.appendChild(bMapa);
       zona.appendChild(mp);
+      zona.appendChild(visor);
       zona.appendChild(ubEst);
       estadoUbic();
       zona.appendChild(campo("referencia", t("referencia") + " *", "text", { max: 200, ph: t("referenciaPh") }));
+      cargarLeaflet().then(function (L) {
+        if (!L || !visor.isConnected || !capa.classList.contains("on")) return;
+        visor.hidden = false;
+        mapa = mapaDelivery = L.map(visor, { scrollWheelZoom: false });
+        mapa.setView([local.lat, local.lng], 14);
+        var teselas = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        });
+        var mapaVisible = false;
+        teselas.once("tileload", function () { mapaVisible = true; });
+        teselas.once("load", function () {
+          if (mapaVisible || mapa !== mapaDelivery) return;
+          quitarMapaDelivery(); mapa = null; visor.hidden = true;
+        });
+        teselas.addTo(mapa);
+        icono = L.divIcon({ className: "ubic__marca", html: ico("ubicacion"), iconSize: [32, 36], iconAnchor: [16, 34] });
+        mapa.on("click", function (ev) { desdeMapa(ev.latlng); });
+        pintarPunto(true);
+      }).catch(function () {
+        if (mapa && mapa === mapaDelivery) quitarMapaDelivery();
+        mapa = null; visor.hidden = true;
+      });
     }
     /* Resumen fijo abajo: subtotal, delivery y total (el delivery se calcula solo con la ubicación) */
     function pintarResumen() {
       resumen.textContent = "";
-      var cobro = cajaCobro;
-      if (cobro) pintarCobro(cajaCobro, form.pago, true);
       var e = entregaActual();
+      var monto = cajaCobro && cajaCobro.querySelector(".cobro__monto");
+      if (monto) pintarMontoCobro(monto);
       var fila = function (a, b, cls) { var d = h("div", cls); d.appendChild(h("span", null, a)); d.appendChild(h("span", null, b)); resumen.appendChild(d); };
       if (!e) { fila(t("total"), soles(total()), "resumen__t"); return; }
       fila(t("subtotal"), soles(total()));
@@ -1236,13 +1321,14 @@
     }
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
+      if (cajaCobro && cajaCobro.getAttribute("aria-busy") === "true") return;
       var e = validar();
       if (e) {
         err.textContent = e;
         if (avisoFuera && !esBarra()) {
           var bp = h("button", "btn-ped btn-ped--linea hr-prog", t("hrProgramar")); bp.type = "button";
           bp.addEventListener("click", function () {
-            var rp = f.querySelector('input[name=cuando][value=prog]'); if (rp && !rp.checked) rp.click();
+            var rp = f.querySelector('.prog__check input'); if (rp && !rp.checked) rp.click();
             var s0 = f.querySelector("select[name=programado]");
             if (s0) { if (s0.scrollIntoView) s0.scrollIntoView({ block: "center", behavior: "smooth" }); try { s0.focus({ preventScroll: true }); } catch (x) {} }
           });
@@ -1305,17 +1391,14 @@
   /* Cobro: solo lo esencial. Yape/Plin: QR + número (copiar). Transferencia: banco, titular, cuenta y CCI (copiar); en Perú no hay un QR
      estándar de transferencia, así que no se muestra ninguno. Con captura: "Adjunta tu captura". conCaptura = false en la mesa. */
   function pintarCobro(w, metodo, conCaptura) {
-    w.textContent = ""; w.className = "";
+    w.textContent = ""; w.className = ""; w.removeAttribute("aria-busy");
     var c = cobroDe(metodo);
     if (!c) { if (conCaptura) form.captura = ""; return; }
     var transf = /^transf/i.test(metodo) || !!c.transf;
     w.className = "cobro" + (transf ? " cobro--transf" : "");
     if (conCaptura) {   // en mesa el monto es el de la cuenta (se muestra arriba), no el del carrito
       var monto = h("p", "cobro__monto");
-      monto.appendChild(h("span", null, t("montoPagar") + " "));
-      monto.appendChild(h("b", null, soles(sumaPagar())));   // productos + delivery
-      var ent = entregaActual();
-      if (ent && !ent.ok) monto.appendChild(h("span", "cobro__nota", " " + t("deliveryAparte")));
+      pintarMontoCobro(monto);
       w.appendChild(monto);
     }
     if (!transf && c.qr) { var q = h("img", "cobro__qr"); q.src = c.qr; q.alt = "QR " + metodo; q.onerror = function () { q.remove(); }; w.appendChild(q); }
@@ -1338,14 +1421,29 @@
     var est = h("span", "hoja__ayuda", "");
     inp.addEventListener("change", function () {
       var file = inp.files && inp.files[0]; if (!file) return;
+      w.setAttribute("aria-busy", "true");
       txt.textContent = t("enviando"); est.textContent = "";
       comprimirImagen(file).then(function (d) {
+        if (!inp.isConnected || inp.files[0] !== file) return;
+        w.removeAttribute("aria-busy");
         form.captura = d; prev.src = d; prev.style.display = "";
         txt.textContent = t("capturaLista") + " · " + t("cambiarCaptura");
-      }).catch(function () { form.captura = ""; prev.style.display = "none"; txt.textContent = t("adjuntaCaptura"); est.textContent = t("errCaptura"); });
+      }).catch(function () {
+        if (!inp.isConnected || inp.files[0] !== file) return;
+        w.removeAttribute("aria-busy");
+        inp.value = ""; form.captura = ""; prev.style.display = "none";
+        txt.textContent = t("adjuntaCaptura"); est.textContent = t("errCaptura");
+      });
     });
     lb.appendChild(inp); lb.appendChild(txt);
     w.appendChild(lb); w.appendChild(prev); w.appendChild(est);
+  }
+  function pintarMontoCobro(monto) {
+    monto.textContent = "";
+    monto.appendChild(h("span", null, t("montoPagar") + " "));
+    monto.appendChild(h("b", null, soles(sumaPagar())));
+    var ent = entregaActual();
+    if (ent && !ent.ok) monto.appendChild(h("span", "cobro__nota", " " + t("deliveryAparte")));
   }
   function filaDato(etq, valor) {
     var d = h("div", "cobro__fila cobro__fila--dato");

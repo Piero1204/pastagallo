@@ -49,7 +49,7 @@
     env.disabled = true; msg.textContent = "Enviando…";
     fetch(api, { method: "POST", body: JSON.stringify({ ext: "clientes", accion: "opinar", p: p, k: k, estrellas: n, comentario: document.getElementById("com").value, web: document.getElementById("web").value }) })
       .then(function (r) { return r.json(); })
-      .then(function (r) { if (r && r.ok) { document.querySelector("main").innerHTML = "<h1>¡Gracias por tu opinión!</h1>"; } else { msg.textContent = (r && r.error) || "No se pudo enviar. Intenta de nuevo."; env.disabled = false; } })
+      .then(function (r) { if (r && r.ok) { var m = document.querySelector("main"); m.innerHTML = "<h1>¡Gracias por tu opinión!</h1>"; var g = window.CARTA && CARTA.ext && CARTA.ext.comercio && CARTA.ext.comercio.resena; if (g && /^https:\/\//i.test(g)) { var a = document.createElement("a"); a.className = "g"; a.href = g; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Compartir en Google"; m.appendChild(a); } } else { msg.textContent = (r && r.error) || "No se pudo enviar. Intenta de nuevo."; env.disabled = false; } })
       .catch(function () { msg.textContent = "No se pudo enviar. Revisa tu conexión."; env.disabled = false; });
   };
 })();

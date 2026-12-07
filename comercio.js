@@ -282,7 +282,7 @@
   /* ---------- reseña ---------- */
   function resena(contenedor, h) {
     if (!X.resena || !/^https:\/\//i.test(X.resena) || !contenedor) return;
-    var a = (h || function (t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt) e.textContent = txt; return e; })("a", "btn-ped btn-ped--linea", "Califícanos en Google");
+    var a = (h || function (t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt) e.textContent = txt; return e; })("a", "btn-ped btn-ped--linea", "Compartir en Google");
     a.href = X.resena; a.target = "_blank"; a.rel = "noopener";
     contenedor.appendChild(a);
   }
