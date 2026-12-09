@@ -482,3 +482,8 @@ details.lc-cu--elim{margin-top:12px;padding:10px 14px}details.lc-cu--elim summar
 .lc-det__modo.llevar{border-color:#a9803f;color:#a9803f}.lc-det__modo:disabled{opacity:.6}
 /* íconos de línea en botones de solo ícono (7-dic) */
 .lc-a.ic .ico{width:18px;height:18px;display:block;margin:auto}
+
+.lc-t__cuerpo .lc-t__l { min-width:0; }
+.lc-t__cuerpo { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.lc-captura-mini { flex:none; width:64px; height:64px; padding:0; overflow:hidden; border:1px solid var(--linea); border-radius:8px; background:#fff; font-size:11px; cursor:pointer; }
+.lc-captura-mini img { display:block; width:100%; height:100%; object-fit:contain; }

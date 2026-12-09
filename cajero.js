@@ -545,7 +545,7 @@
     }
     function esqueletos() {
       var w = h("div", "cj-carga"); w.setAttribute("role", "status"); w.setAttribute("aria-live", "polite");
-      var t = h("p", "cj-carga__t"); t.appendChild(h("span", "cj-spin")); t.appendChild(doc.createTextNode("Cargando productos…")); w.appendChild(t);
+      var t = h("p", "cj-carga__t"); PG_SPINNER(t); w.appendChild(t);
       var g = h("div", "grid");
       for (var i = 0; i < 8; i++) { var c = h("div", "cj-esq"); c.appendChild(h("i", "f")); c.appendChild(h("i", "l")); c.appendChild(h("i", "l c")); g.appendChild(c); }
       w.appendChild(g); return w;
@@ -960,7 +960,7 @@
       var bCalc = btn("Calcular envío", "", function () {
         var d = fDir.value.trim(); if (d.length < 5) { err.textContent = "Escribe la dirección completa."; return; }
         if (!B.geocodificar) { err.textContent = "No se pudo buscar en el mapa."; return; }
-        bCalc.disabled = true; bCalc.textContent = "Buscando…"; err.textContent = "";
+        bCalc.disabled = true; PG_SPINNER(bCalc); err.textContent = "";
         B.geocodificar(d).then(function (r) {
           bCalc.disabled = false; bCalc.textContent = "Calcular envío";
           if (!r) { err.textContent = "No encontré esa dirección en el mapa. Revisa calle y urbanización, o escribe el costo a mano."; return; }
@@ -1089,7 +1089,7 @@
     /* ---------- hoy: historial y cierre ---------- */
     function kpi(etq, val) { var k = h("div", "cj-kpi"); k.appendChild(h("span", "", etq)); k.appendChild(h("b", "", val)); return k; }
     function pintarHoy() {
-      if (!S.hist) { cuerpo.appendChild(h("p", "cj-vacio", "Cargando…")); return; }
+      if (!S.hist) { cuerpo.appendChild(PG_SPINNER(h("p", "cj-vacio"))); return; }
       var t = S.hist.totales, k = h("div", "cj-kpis");
       k.appendChild(kpi("Ventas", String(t.ventas))); k.appendChild(kpi("Total", L.soles(t.total)));
       k.appendChild(kpi("Efectivo", L.soles(t.efectivo))); k.appendChild(kpi("Yape", L.soles(t.yape)));
@@ -1186,7 +1186,7 @@
     }
     function pintarClientes() {
       cuerpo.appendChild(h("p", "cj-hint", "Kilos salidos por cliente en los últimos 30 días (ventas con cliente registrado)."));
-      if (!S.clientes) { cuerpo.appendChild(h("p", "cj-vacio", "Cargando…")); return; }
+      if (!S.clientes) { cuerpo.appendChild(PG_SPINNER(h("p", "cj-vacio"))); return; }
       if (!S.clientes.length) cuerpo.appendChild(h("p", "cj-vacio", "Todavía no hay ventas con cliente."));
       S.clientes.forEach(function (c) {
         var d = h("div", "cj-sec");
@@ -1199,7 +1199,7 @@
 
     /* ---------- mapa del salón: ver una mesa ---------- */
     function verMesa(m, estado) {
-      var caja = h("div"); caja.appendChild(h("p", "cj-vacio", "Cargando…"));
+      var caja = h("div"); caja.appendChild(PG_SPINNER(h("p", "cj-vacio")));
       abrirHoja("Mesa " + m.mesa, [caja], [btn("Cerrar", "", cerrarHoja)]);
       api({ mz: "cuenta", t: TOKEN, mesa: m.mesa }).then(function (r) {
         caja.innerHTML = "";
