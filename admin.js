@@ -279,7 +279,7 @@
   function iframe(src, titulo) {
     var f = h("iframe", "emb__f"); f.title = titulo; f.src = src; f.setAttribute("allow", "clipboard-write; geolocation"); f.hidden = true; emb.appendChild(f); return f;
   }
-  function cargando(f, txt) { var c = h("div", "emb__carga"); c.appendChild(h("span", "rueda")); c.appendChild(h("span", null, txt)); emb.appendChild(c); f._carga = c; }
+  function cargando(f) { f._carga = emb.appendChild(PG_SPINNER(h("div", "emb__carga"))); }
   function listo(f) { if (f && f._carga) { f._carga.remove(); f._carga = null; } }
   function mostrarEmb(f) {
     emb.hidden = !f;
@@ -291,7 +291,7 @@
     if (!EMB.base) {
       pon(SS, "pg-ir", JSON.stringify(dest));
       EMB.base = iframe("/panel-base?embed=1#" + encodeURIComponent(K), "Panel completo");
-      cargando(EMB.base, "Abriendo…");
+      cargando(EMB.base);
       var esta = EMB.base;
       setTimeout(function () {
         if (EMB.base !== esta || EMB.baseListo || !esta._carga) return;
@@ -309,7 +309,7 @@
     if (EMB.base || !S.sesion) return;
     pon(SS, "pg-ir", "");
     EMB.base = iframe("/panel-base?embed=1#" + encodeURIComponent(K), "Panel completo");
-    cargando(EMB.base, "Abriendo…");
+    cargando(EMB.base);
   }
   function enviarA(f, msg) { try { f.contentWindow.postMessage(msg, location.origin); } catch (e) {} }
   function abrirPanel(rol, nombre, tab) {
@@ -317,7 +317,7 @@
     if (P && tab) { P.tab = tab; if (P.listo) enviarA(P.f, { tipo: "pg-tab", tab: tab }); }
     if (!P) {
       P = EMB.paneles[rol] = { f: iframe("/panel-equipo?embed=1&rol=" + encodeURIComponent(rol) + (tab ? "&tab=" + encodeURIComponent(tab) : ""), nombre), cred: null, listo: false, tab: tab || "" };
-      cargando(P.f, "Abriendo " + nombre.toLowerCase() + "…");
+      cargando(P.f);
       P.f.addEventListener("load", function () { entregar(P, rol); });
       llamar("adminPanelToken", [rol]).then(function (r) { P.cred = r; entregar(P, rol); })
         .catch(function (e) { errorPanel(P, String(e.message || e)); });
@@ -560,7 +560,7 @@
   function canalNombre(c) { return { mesa: "Salón", recojo: "Recojo", delivery: "Delivery", tienda: "Tienda", llevar: "Para llevar" }[c] || c || ""; }
   function actTxt(el) {
     if (S.error && !S.ini) { el.textContent = S.error; return; }
-    if (!S.act) { el.textContent = S.ini ? "Actualizando…" : "Cargando…"; return; }
+    if (!S.act) { PG_SPINNER(el); return; }
     el.textContent = "Actualizado " + hhmm(S.act);
   }
   function kpi(e, v, d) {

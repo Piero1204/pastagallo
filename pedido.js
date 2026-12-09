@@ -180,10 +180,20 @@
   }
   function aceptaAhora() {
     if (!activo()) return false;
+    var horario = window.PG_CARGA;
+    if (MODO === "mesa" && horario && horario.fase) return !!horario.apertura || horario.fase !== "cerrado" || abiertoAhora();
     if (esBarra() || abiertoAhora()) return true;
     return MODO === "delivery" && !!CFG.fueraHorario;
   }
+  function motivoCocinaQR(id) {
+    var horario = window.PG_CARGA;
+    if (MODO !== "mesa" && !esBarra() || !horario || !Array.isArray(horario.sinCocina)) return "";
+    if (MODO !== "mesa" && !horario.apertura && horario.fase === "solo_llevar_cocina") return "";
+    return id && horario.sinCocina.indexOf(id) < 0
+      ? (horario.apertura ? "Cocina abre a las " + horario.apertura.abre : "Cocina cerrada.") : "";
+  }
   function motivoNoPedible(it, sec) {
+    var horario = motivoCocinaQR(it.id); if (horario) return horario;
     if (it.agotado) return t("agotado");
     if (window.PG_COMERCIO) { var mc = PG_COMERCIO.motivo(it, sec); if (mc) return mc; }   // módulo comercio: fuera de su horario
     if (it.promo && !it._hoy) return t("promoOtroDia", { c: it._cuando });
@@ -645,6 +655,8 @@
   }
 
   function agregar(it, sel, unit) {
+    var horario = motivoCocinaQR(it.id) || motivoCocinaQR(sel.mitad);
+    if (horario) { aviso(horario); return; }
     if (MODO === "mesa" && sel.llevar == null && seccionDe[it.id] && seccionDe[it.id].id === "tienda") sel.llevar = true;
     var s = salsaPorId[sel.salsa];
     var ops = {};
@@ -1519,6 +1531,10 @@
   }
   function validar() {
     if (!carrito.length) return t("vacio");
+    if (MODO === "mesa" || esBarra()) {
+      var cocina = carrito.map(function (l) { return motivoCocinaQR(l.id) || motivoCocinaQR(l.mitad); }).filter(Boolean)[0];
+      if (cocina) return cocina;
+    }
     if (MODO === "mesa") return "";
     if (esBarra()) {
       if (!form.nombre || form.nombre.trim().length < 2) return t("errNombre");

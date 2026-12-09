@@ -10,14 +10,13 @@
   html.pg-embed body{background:#fff}
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f3f1;color:#4a1519;font:500 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
   .c{text-align:center;padding:24px}
-  .rueda{width:32px;height:32px;border:3px solid #ded8cf;border-top-color:#a9803f;border-radius:50%;animation:giro .8s linear infinite}
-  @keyframes giro{to{transform:rotate(360deg)}}
   .err{color:#8b1c1c}button{margin-top:12px;padding:10px 16px;border-radius:10px;border:1px solid #a9803f;background:#fff;color:#4a1519;font:600 15px system-ui}
 </style>
+<link rel="stylesheet" href="/panel-spinner.css">
 <script src="menu-data.js"></script>
 </head>
 <body>
-<div class="c" id="carga"><div class="rueda" role="status" aria-label="Abriendo el panel"></div></div>
+<div class="c" id="carga"><span class="pg-spinner" role="status" aria-label="Abriendo el panel"></span></div>
 <script>
 /* El código privado llega en el fragmento del enlace. Solo su huella identifica las cachés. */
 (function panelWeb(API, K, clave, montado, revalidar) {
