@@ -442,3 +442,12 @@ body.modo-emb .cab{margin-bottom:0}
 @media (prefers-reduced-motion:reduce){.lat,.sub,.mod,.pal{transition:none;animation:none}.sinc--env .ico{animation:none}}
 .filtros .selmes{align-self:flex-start;width:max-content}
 .filtros > .seg{align-self:flex-start}
+
+/* Sin marco interior para las secciones operativas. */
+.modo-equipo .cont { min-width: 0; }
+.modo-equipo .emb__f { border: 0; border-radius: 0; box-shadow: none; background: var(--bg); min-height: 0; }
+.modo-equipo .emb__carga { border: 0; background: var(--bg); }
+@media (max-width: 600px) {
+  body.modo-emb .emb__carga.pg-espera-inicial { position: fixed; inset: 0; z-index: 60; border-radius: 0; }
+}
+.acceso__cambiar { margin-top: 8px; }

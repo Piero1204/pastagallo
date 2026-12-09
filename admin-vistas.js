@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var V = window.PGA_V = {};
-  var SS = window.sessionStorage;
+  var SS = window.sessionStorage, LS = window.localStorage;
   var LIMA = 5 * 3600000, CORTE = 10 * 3600000;   // Lima UTC-5 sin horario de verano; día operativo de 10:00 a 10:00
 
   /* ---------- fechas ---------- */
@@ -21,21 +21,31 @@
   /* ---------- carga local-first ---------- */
   function clave(fn, args) { return "pga:" + fn + ":" + JSON.stringify(args || []); }
   function leerCache(k) { try { return JSON.parse(SS.getItem(k) || "null"); } catch (e) { return null; } }
-  function ponerCache(k, v) {
-    try { SS.setItem(k, JSON.stringify(v)); }
-    catch (e) { try { Object.keys(SS).forEach(function (x) { if (x.indexOf("pga:") === 0 && x.indexOf("pga:f:") !== 0) SS.removeItem(x); }); SS.setItem(k, JSON.stringify(v)); } catch (x) {} }   // nunca borra la sesión
+  function ponerCache(k, v) { try { SS.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function leerConsulta(k, persistente) {
+    var v = leerCache(k);
+    if (!v && persistente) try { v = JSON.parse(LS.getItem(k) || "null"); } catch (e) {}
+    if (v && !v.formato) return { datos: v, ts: 0 };
+    return v && v.formato === 1 ? v : null;
   }
   /* pinta en «caja» lo guardado y luego lo fresco. pintarFn(datos, deCache). Devuelve una promesa. */
   function cargar(C, caja, fn, args, pintarFn, opts) {
     opts = opts || {};
-    var k = clave(fn, args), c = leerCache(k), tok = C.token(), sec = caja._sec = (caja._sec || 0) + 1;
+    var k = clave(fn, args), persistente = fn === "adminCatalogo";
+    var entrada = leerConsulta(k, persistente), c = entrada && entrada.datos;
+    var tok = C.token(), sec = caja._sec = (caja._sec || 0) + 1;
     function vigente() { return C.vigente(tok) && caja._sec === sec; }
     if (c) pintarFn(c, true); else if (!opts.sinEsqueleto) esqueleto(C, caja, opts.filas || 5);
     var nota = opts.nota;
-    if (nota) PG_SPINNER(nota);
+    if (nota) {
+      if (entrada && entrada.ts) nota.textContent = "Actualizado " + C.hhmm(entrada.ts);
+      else PG_SPINNER(nota);
+    }
     return C.llamar(fn, args || []).then(function (r) {
       if (!vigente()) return;
-      ponerCache(k, r);
+      var copia = { formato: 1, ts: Date.now(), datos: r };
+      ponerCache(k, copia);
+      if (persistente) try { LS.setItem(k, JSON.stringify(copia)); } catch (e) {}
       if (nota) nota.textContent = "Actualizado " + C.hhmm(Date.now());
       if (!c || JSON.stringify(c) !== JSON.stringify(r)) pintarFn(r, false);
     }).catch(function (e) {
@@ -45,12 +55,13 @@
       if (!c) { caja.textContent = ""; var p = C.h("div", "aviso-err"); p.appendChild(C.h("p", null, m)); var b = boton(C, "Reintentar", "btn", function () { cargar(C, caja, fn, args, pintarFn, opts); }); p.appendChild(b); caja.appendChild(p); }
     });
   }
-  function olvidar(fn) { try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:" + fn + ":") === 0) SS.removeItem(k); }); } catch (e) {} }
-  function esqueleto(C, caja, n) {
-    caja.textContent = "";
-    var k = C.h("div", "kpis"); for (var i = 0; i < 4; i++) { var x = C.h("div", "kpi"); x.appendChild(C.h("span", "sk sk--l")); x.appendChild(C.h("span", "sk sk--v")); k.appendChild(x); }
-    caja.appendChild(k);
-    var t = C.h("div", "tarj"); for (var j = 0; j < n; j++) { var s = C.h("span", "sk sk--l"); s.style.width = (92 - j * 9) + "%"; t.appendChild(s); } caja.appendChild(t);
+  function olvidar(fn) {
+    [SS, LS].forEach(function (st) {
+      try { Object.keys(st).forEach(function (k) { if (k.indexOf("pga:" + fn + ":") === 0) st.removeItem(k); }); } catch (e) {}
+    });
+  }
+  function esqueleto(C, caja) {
+    caja.replaceChildren(PG_SPINNER(C.h("div", "vacio pg-espera-inicial")));
   }
 
   /* ---------- piezas ---------- */
@@ -657,10 +668,13 @@
   /* =========================================================================================
      CATÁLOGO — adminCatalogo (un solo catálogo: restaurante y tienda)
      ========================================================================================= */
-  var CAT = { d: null };
+  var CAT = {};
   /* margen en % calculado aquí: el servidor manda margen en soles */
   function margenPct(x) { var p = (x.tamanos || []).length ? x.tamanos[0].precio : x.precio; return x.costo != null && p > 0 ? (p - x.costo) / p * 100 : null; }
-  function catalogo(C) { if (CAT.d) return Promise.resolve(CAT.d); var c = leerCache(clave("adminCatalogo", [])); if (c) { CAT.d = c; return Promise.resolve(c); } return C.llamar("adminCatalogo", []).then(function (r) { CAT.d = r; ponerCache(clave("adminCatalogo", []), r); return r; }); }
+  function catalogo(C) {
+    var c = leerConsulta(clave("adminCatalogo", []), true);
+    return c ? Promise.resolve(c.datos) : C.llamar("adminCatalogo", []);
+  }
   V.catalogo = function (zona, cab, C) {
     var F = estado("cat", { sec: "", q: "", tipo: "todo" });
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
@@ -684,7 +698,7 @@
       }
       filtros.appendChild(f);
     }
-    function pedir() { cargar(C, cuerpo, "adminCatalogo", [], function (d) { datos = d; CAT.d = d; pintarFiltros(); pintarK(d); }, { nota: nota, filas: 8 }); }
+    function pedir() { cargar(C, cuerpo, "adminCatalogo", [], function (d) { datos = d; pintarFiltros(); pintarK(d); }, { nota: nota, filas: 8 }); }
     function pintarK(d) {
       cuerpo.textContent = "";
       var q = (F.q || "").toLowerCase(), secs = {}; (d.secciones || []).forEach(function (s) { secs[s.id] = s.titulo; });
@@ -751,7 +765,7 @@
   /* ---------- editor de producto (nombre comercial, interno, descripción, categoría, precio o tamaños, disponibilidad, canales, opciones) ---------- */
   var ETQ_TAM = { personale: "Personal", personal: "Personal", media: "Mediana", mediana: "Mediana", famiglia: "Familiar", familiar: "Familiar" };
   var INTENTOS = new Map();
-  function hayPublicar(C) { CAT.revision = (CAT.revision || 0) + 1; CAT.pendiente = true; olvidar("adminCatalogo"); CAT.d = null; var b = document.getElementById("pga-publicar"); if (b) b.hidden = false; }
+  function hayPublicar(C) { CAT.revision = (CAT.revision || 0) + 1; CAT.pendiente = true; olvidar("adminCatalogo"); var b = document.getElementById("pga-publicar"); if (b) b.hidden = false; }
   function editorProducto(C, id) {
     var cu = C.h("div", "editor"); esqueleto(C, cu, 6);
     var guardar = boton(C, "Guardar", "btn btn--p", function () {}); guardar.disabled = true;

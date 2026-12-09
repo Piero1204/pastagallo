@@ -9,21 +9,21 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pasta Gallo">
 <title>Pasta Gallo · Administración</title>
-<link rel="icon" href="favicon.png" type="image/png">
-<link rel="apple-touch-icon" href="local-192.png">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/local-192.png">
 <link rel="manifest" href="/admin.webmanifest">
-<link rel="preload" href="fuentes/dm-sans-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="admin.css">
+<link rel="preload" href="/fuentes/dm-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/panel-spinner.css">
 <script src="/panel-spinner.js"></script>
 </head>
 <body>
 <noscript><p style="padding:40px 20px;text-align:center">Activa JavaScript para usar el panel.</p></noscript>
-<div id="app" aria-live="polite"></div>
-<script src="menu-data.js"></script>
-<script src="iconos.js"></script>
-<script src="admin-vistas.js"></script>
-<script src="admin.js"></script>
+<div id="app" aria-live="polite"><div class="vacio pg-espera-inicial"><span class="pg-spinner" role="status" aria-label="Abriendo Administración"></span></div></div>
+<script src="/menu-data.js"></script>
+<script src="/iconos.js"></script>
+<script src="/admin-vistas.js"></script>
+<script src="/admin.js"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/g-sw.js", { scope: "/g" }).catch(function () {});</script>
 </body>
 </html>
