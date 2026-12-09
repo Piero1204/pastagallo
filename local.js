@@ -25,7 +25,7 @@
     ["gastos", "Gastos", "M3 6h18v13H3zM3 10h18M7 15h4"]
   ];
   var NOMBRE_TAB = {}; TABS.forEach(function (t) { NOMBRE_TAB[t[0]] = t[1]; });
-  var K = { abiertos: "pg-local-abiertos", respaldo: "pg-local-respaldo", vistos: "pg-local-vistos", tiendaSub: "pg-local-tiendasub" };
+  var K = { abiertos: "pg-local-abiertos", respaldo: "pg-local-respaldo", vistos: "pg-local-vistos", tiendaSub: "pg-local-tiendasub", tablero: "pg-local-tablero" };
   var T = null, pidiendoT = false, tPedido = 0, abierto = Date.now(), CARGA = null, cargaTs = 0;
   var COMP = null, pidiendoC = false;
   var CLI = { q: "", res: null, ficha: null, ts: 0, buscando: false, todos: null, orden: "recientes", filtro: "todos" };
@@ -75,6 +75,10 @@
     llamar({ mz: "l_tablero" }).then(function (r) {
       if (!r || !r.ok) return;
       T = r; T.recibido = Date.now();
+      // Solo indicadores. Historial y reparto pueden contener datos del cliente.
+      if (!MZ.embebido) MZ.guardar(K.tablero, {
+        formato: 1, ts: T.recibido, v: T.v, dia: diaOp(), comp: T.comp
+      });
       revisarImpresion();
       MZ.refrescar();
     }).catch(function () {}).then(function () { pidiendoT = false; });
@@ -117,13 +121,14 @@
 
   /* =========================== ESTRUCTURA =========================== */
   function tabValida(t) { return !!NOMBRE_TAB[t]; }
-  function irTab(t) {
+  function irTab(t, desdeAdmin) {
     if (t === "cuentas" || t === "comp") t = "cobros";   // secciones unidas (5-dic)
     S.pest = t; MZ.guardar(MZ.K.pest, t); S.vista = "mesas"; S.mesa = null;
     if (t === "cobros") { pedirCobros(!CB.d || Date.now() - CB.ts > 10000); pedirComp(); pedirCuentas(!CU.datos || Date.now() - CU.ts > 10000); }
     if (t === "todos") pedirTVentas(false);
     if (t === "gastos") pedirGastos(true);
     MZ.pintar(); window.scrollTo(0, 0);
+    if (MZ.embebido && !desdeAdmin) parent.postMessage({ tipo: "pg-tab-local", tab: t }, location.origin);
   }
   function cuentaTab(t) {
     if (t === "todos") return activos().filter(function (x) { return x.col === "nuevo"; }).length;
@@ -146,7 +151,7 @@
   }
   function despues(main) {
     var v = document.querySelector(".lc-riel"); if (v) v.remove();
-    document.body.appendChild(riel());
+    if (!MZ.embebido) document.body.appendChild(riel());
     document.body.classList.toggle("lc-en-carta", S.vista === "carta" && !!S.mesa);
     document.body.classList.toggle("lc-tab-tienda", S.vista !== "carta" && S.pest === "tienda");
   }
@@ -178,12 +183,21 @@
     if (S.pest === "cuentas" || S.pest === "comp") S.pest = "cobros";   // pestaña guardada de antes de unirlas
     var tab = tabValida(S.pest) ? S.pest : "todos";
     var w = h("div", "lc-vista lc-v-" + tab);
-    var cab = h("header", "lc-cab"); cab.appendChild(h("h1", null, NOMBRE_TAB[tab]));
-    var sub = subtitulo(tab); if (sub) cab.appendChild(h("p", null, sub));
+    var cab = h("header", "lc-cab");
+    if (!MZ.embebido) {
+      cab.appendChild(h("h1", null, NOMBRE_TAB[tab]));
+      var sub = subtitulo(tab); if (sub) cab.appendChild(h("p", null, sub));
+    }
     cab.appendChild(h("span", "esp"));
     accionesCab(tab, cab);
     w.appendChild(cab);
-    if (!S.recibido) { w.appendChild(PG_SPINNER(h("p", "vacio"))); main.appendChild(w); return; }
+    if (!S.recibido && tab !== "tienda") {
+      if (S.sinEstado) {
+        w.appendChild(h("p", "vacio", "Sin conexión."));
+        w.appendChild(btn("Reintentar", "btn peq", MZ.sondear));
+      } else w.appendChild(PG_SPINNER(h("p", "vacio pg-espera-inicial")));
+      main.appendChild(w); return;
+    }
     if (tab === "todos") vistaTodos(w);
     else if (tab === "llevar") vistaLlevar(w);
     else if (tab === "salon") vistaSalon(w);
@@ -206,6 +220,10 @@
     return "Busca por nombre o celular";
   }
   function accionesCab(tab, cab) {
+    if (MZ.embebido && tab === "todos") {
+      cab.appendChild(btn("Impresora", "btn peq lc-b", ventanaImpresora));
+      cab.appendChild(btn("Opciones", "btn peq lc-b", MZ.menuYo));
+    }
     if (tab === "todos" || tab === "llevar") {
       cab.appendChild(btn("Recojo", "btn peq lc-b", function () { MZ.nuevoExterno(MZ.LL); }));
       cab.appendChild(btn("Delivery", "btn peq lc-b vino", function () { MZ.nuevoExterno(MZ.DL); }));
@@ -223,7 +241,7 @@
   /* la pestaña se repinta SOLO si cambió lo que muestra (así escribir o vender no se interrumpe) */
   function firma() {
     var tab = S.pest, min = Math.floor(Date.now() / 60000), imp = T && T.imp, c = imp && imp.cola || {};
-    var base = [tab, S.vista, T ? [T.comp, imp ? imp.viva : "", c.pend, c.fall].join("/") : 0, (S.avisos || []).length, S.horario && S.horario.cocina];
+    var base = [tab, S.vista, !!S.recibido, !!S.sinEstado, T ? [T.comp, imp ? imp.viva : "", c.pend, c.fall].join("/") : 0, (S.avisos || []).length, S.horario && S.horario.cocina];
     if (tab === "todos") return base.concat([T ? T.recibido : 0, S.v, JSON.stringify(AB), min, CARGA ? CARGA.min : "", firmaAgotados(), TV.ts]).join("|");
     if (tab === "llevar") return base.concat([T ? T.recibido : 0, S.v, AB.mapaLl, min]).join("|");
     if (tab === "salon") return base.concat([S.v, S.vistaM, min, DM.mesa, DM.ts, DM.cerradas, DM.enCurso, DM.imprimiendo, DM.cerradas ? CU.ts : 0]).join("|");
@@ -2624,13 +2642,17 @@
 
   window.PG_LOCAL = {
     /* Administración abre el local embebido en una pestaña concreta (Salón, Tienda…) */
-    ir: function (t) { if (MZ && tabValida(t)) { MZ.cerrarModal(); irTab(t); } },
+    ir: function (t) { if (MZ && tabValida(t)) { MZ.cerrarModal(); irTab(t, true); } },
     iniciar: function (nucleo) {
       MZ = nucleo; S = MZ.S; h = MZ.h; btn = MZ.btn; soles = MZ.soles;
       vistos = MZ_leerVistos();
       // un botón con 4.º argumento = texto de ayuda (accesible)
       var btn0 = btn; btn = function (t, c, fn, tip) { var b = btn0(t, c, fn); if (tip) btnIc(b, tip); return b; };
       AB = MZ.leer(K.abiertos, {}) || {};
+      var copia = MZ.embebido ? null : MZ.leer(K.tablero, null);
+      if (copia && copia.formato === 1 && copia.dia === diaOp()) {
+        T = { v: copia.v, recibido: copia.ts, comp: copia.comp };
+      }
       S.filtro = "todas";
       document.documentElement.classList.add("local");
       pedirTablero(true);

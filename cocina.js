@@ -371,7 +371,7 @@
     function nombreArea(id) { var t = (S.d && S.d.todas || []).filter(function (a) { return a.id === id; })[0]; return t ? t.nombre : id; }
     function pintarTop() {
       top.innerHTML = "";
-      top.appendChild(h("b", "", "Cocina"));
+      if (!ctx.almacen) top.appendChild(h("b", "", "Cocina"));
       var as = areasVisibles();
       if (as.length > 1) {
         [{ id: "todas", nombre: "Todas" }].concat(as).forEach(function (a) {
@@ -389,7 +389,7 @@
         pintarTop();
       }));
       top.appendChild(btn(S.oscuro ? "Claro" : "Oscuro", "ck-ic", function () { S.oscuro = !S.oscuro; guardar(K.tema, S.oscuro ? "oscuro" : "claro"); raiz.classList.toggle("oscuro", S.oscuro); pintarTop(); }));
-      top.appendChild(btn("Salir", "ck-ic", function () { if (root.confirm("¿Salir de la pantalla de cocina en este equipo?")) { salido = true; clearTimeout(tPoll); clearTimeout(tTick); ctx.salir(); } }));
+      if (!ctx.almacen) top.appendChild(btn("Salir", "ck-ic", function () { if (root.confirm("¿Salir de la pantalla de cocina en este equipo?")) { salido = true; clearTimeout(tPoll); clearTimeout(tTick); ctx.salir(); } }));
     }
     function tarjeta(c, e) {
       var p = c.p, x = c.x, a = c.area, listo = e === "Listo", n = ahora();

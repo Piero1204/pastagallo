@@ -38,6 +38,9 @@
       document.head.appendChild(s);
     });
   }
+  document.documentElement.classList.add("equipo-admin");
+  var tema = document.createElement("link");
+  tema.rel = "stylesheet"; tema.href = "/equipo-admin.css"; document.head.appendChild(tema);
   if (rol === "local") {
     document.documentElement.classList.add("local");
     var css = document.createElement("link");
