@@ -12,14 +12,36 @@
 
   /* ---------- llave privada ---------- */
   var K = "";
-  (function () {
-    var h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
-    if (h.length === 45) { K = h; pon(LS, "pg-adm-k", K); }
-    else K = lee(LS, "pg-adm-k");
-  })();
+  function codigoAcceso(valor) {
+    var codigo = valor.trim();
+    if (/^[A-Za-z0-9_-]{45}$/.test(codigo)) return codigo;
+    try {
+      var url = new URL(codigo);
+      if (!/^https?:$/.test(url.protocol) || !/^\/g(?:\.html|\/)?$/.test(url.pathname)) return "";
+      codigo = decodeURIComponent(url.hash.slice(1));
+      return /^[A-Za-z0-9_-]{45}$/.test(codigo) ? codigo : "";
+    } catch (e) { return ""; }
+  }
+  function guardarAcceso(codigo) {
+    K = codigo;
+    pon(LS, "pg-adm-k", K);
+    if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+  }
+  var enlace = codigoAcceso(location.href);
+  if (enlace) guardarAcceso(enlace);
+  else K = codigoAcceso(lee(LS, "pg-adm-k"));
 
   var S = { gen: 0, sesion: lee(SS, "pg-sesion"), nombre: lee(LS, "pg-nombre"), vista: "inicio", ini: null, ver: "", act: 0, cargando: false, error: "" };
-  try { S.ini = JSON.parse(lee(SS, "pga:inicio") || "null"); S.ver = S.ini && S.ini.version || ""; } catch (e) { S.ini = null; }
+  function recuperarIni() {
+    try {
+      var enSesion = lee(SS, "pga:inicio");
+      var copia = JSON.parse(enSesion || lee(LS, "pga:inicio") || "null");
+      if (copia && copia.formato === 1) { S.ini = copia.datos; S.act = copia.ts; }
+      else S.ini = copia;
+      // La copia persistente trae solo indicadores. Pedir siempre el inicio completo.
+      if (enSesion && S.ini) S.ver = S.ini.version || "";
+    } catch (e) { S.ini = null; }
+  }
 
   /* ---------- utilidades ---------- */
   function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -89,13 +111,17 @@
        {url:"/"}             página pública (pestaña nueva) */
   var MODS = [
     { id: "operaciones", n: "Operaciones", ic: "pedidos", subs: [
-      ["Pedidos", "lista", { nat: "pedidos" }], ["Salón", "mesa", { panel: "local", tab: "salon" }],
+      ["Todos", "lista", { panel: "local", tab: "todos" }], ["Recojo y delivery", "moto", { panel: "local", tab: "llevar" }],
+      ["Salón", "mesa", { panel: "local", tab: "salon" }], ["Cobros", "recibo", { panel: "local", tab: "cobros" }],
+      ["Tienda", "tienda", { panel: "local", tab: "tienda" }], ["Clientes", "persona", { panel: "local", tab: "clientes" }],
+      ["Cierre", "luna", { panel: "local", tab: "cierre" }], ["Gastos", "lista", { panel: "local", tab: "gastos" }],
+      ["Pantalla de cocina", "pantallas", { panel: "cocina" }], ["Historial de pedidos", "lista", { nat: "pedidos" }],
       ["Delivery y zonas", "mapa", { id: "delivery", v: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],
-      ["Cocina", "cocina", { id: "cocinaCfg", v: "cocina" }], ["Tienda", "tienda", { panel: "local", tab: "tienda" }], ["Pantalla de cocina", "pantallas", { panel: "cocina" }]] },
+      ["Ajustes de cocina", "cocina", { id: "cocinaCfg", v: "cocina" }]] },
     { id: "caja", n: "Caja y cobros", ic: "caja", subs: [
-      ["Caja del día", "caja", { nat: "caja" }], ["Cuentas", "recibo", { nat: "cuentas" }], ["Comprobantes", "recibo", { nat: "comprobantes" }],
-      ["Gastos de caja", "lista", { nat: "gastos" }], ["Propinas", "persona", { nat: "propinas" }], ["Pagos a repartidores", "moto", { nat: "pagosReparto" }],
-      ["Hacer el cierre", "luna", { id: "cierre", v: "cierre" }], ["Emitir comprobantes", "recibo", { id: "emitir", v: "comp" }],
+      ["Caja del día", "caja", { nat: "caja" }], ["Historial de cuentas", "recibo", { nat: "cuentas" }], ["Comprobantes", "recibo", { nat: "comprobantes" }],
+      ["Historial de gastos", "lista", { nat: "gastos" }], ["Propinas", "persona", { nat: "propinas" }], ["Pagos a repartidores", "moto", { nat: "pagosReparto" }],
+      ["Hacer el cierre", "luna", { id: "cierre", v: "cierre", oculto: true }], ["Emitir comprobantes", "recibo", { id: "emitir", v: "comp", oculto: true }],
       ["Conciliación", "tabla", { id: "conciliacion", v: "caja", x: { tab: "Conciliación" } }], ["Historial de caja", "reloj", { id: "histCaja", v: "caja", x: { tab: "Historial" } }]] },
     { id: "reportes", n: "Resultados", ic: "finanzas", subs: [
       ["Resumen de ventas", "finanzas", { nat: "dashboard" }], ["Ganancias del mes", "tabla", { nat: "resultados" }]] },
@@ -107,7 +133,7 @@
       ["Insumos", "almacen", { id: "insumos", v: "inventario", x: { tab: "Insumos" } }], ["Kardex", "tabla", { id: "kardex", v: "inventario", x: { tab: "Movimientos" } }],
       ["Recetas", "lista", { id: "recetas", v: "inventario", x: { tab: "Recetas" } }], ["Compras", "recibo", { id: "compras", v: "inventario", x: { tab: "Compras" } }]] },
     { id: "marketing", n: "Clientes y marketing", ic: "marketing", subs: [
-      ["Clientes", "persona", { nat: "clientes" }], ["Calendario", "calendario", { nat: "calendario" }], ["Cupones", "etiqueta", { nat: "cupones" }],
+      ["Directorio de clientes", "persona", { nat: "clientes" }], ["Calendario", "calendario", { nat: "calendario" }], ["Cupones", "etiqueta", { nat: "cupones" }],
       ["Opiniones", "estrella", { id: "opiniones", v: "clientes", x: { tab: "Opiniones" } }], ["Fidelidad", "regalo", { id: "fidelidad", v: "clientes", x: { tab: "Fidelidad" } }]] },
     { id: "equipo", n: "Equipo", ic: "equipo", subs: [
       ["Personal", "equipo", { id: "personal", v: "personal", x: { sel: "#persVolverBtn" } }], ["Turnos", "calendario", { id: "turnos", v: "personal", x: { sel: '[data-s="turnos"]' } }],
@@ -118,6 +144,7 @@
       ["Computadora e impresora", "impresora", { id: "impresora", v: "personal", x: { sel: '[data-s="local"]' } }, "Equipos"],
       ["Ajustes generales", "config", { id: "ajustes", v: "ajustes" }, "Sistema"], ["Datos (hojas)", "tabla", { id: "hojas", v: "hojas" }, "Sistema"]] }
   ];
+  function visible(x) { return !x[2].oculto; }
   function modPorId(id) { return MODS.filter(function (m) { return m.id === id; })[0]; }
   function subId(x) { var d = x[2]; return d.nat || d.id || (d.panel ? "p-" + d.panel + (d.tab ? "-" + d.tab : "") : ""); }
   function subPorId(M, id) { return M && id ? M.subs.filter(function (x) { return subId(x) === id; })[0] : null; }
@@ -149,36 +176,55 @@
     app.textContent = "";
     var w = h("main", "acceso"), c = h("div", "acceso__c");
     c.appendChild(h("div", "acceso__logo", "PG"));
-    c.appendChild(h("h1", null, "Administración"));
+    c.appendChild(h("h1", null, "Pasta Gallo"));
     var f = h("form"); f.noValidate = true;
     var disp = lee(LS, "pg-disp");
     var lN = null;
-    if (!disp) { lN = campo("Tu nombre", "text", "name"); f.appendChild(lN.w); }
-    var lC = campo("Contraseña", "password", "current-password"); f.appendChild(lC.w);
+    if (K && !disp) { lN = campo("Tu nombre", "text", "name"); f.appendChild(lN.w); }
+    var lC = campo(K ? "Contraseña" : "Enlace o código de acceso", "password", K ? "current-password" : "off");
+    lC.i.spellcheck = false; lC.i.autocapitalize = "none"; f.appendChild(lC.w);
     var b = h("button", "btn btn--p btn--ancho", "Entrar"); b.type = "submit"; f.appendChild(b);
     var err = h("p", "err", msg || ""); f.appendChild(err);
+    err.setAttribute("role", "alert");
     f.addEventListener("submit", function (e) {
-      e.preventDefault(); if (!lC.i.value) { lC.i.focus(); return; }
-      b.disabled = true; err.textContent = "";
+      e.preventDefault();
+      if (!K) {
+        var codigo = codigoAcceso(lC.i.value);
+        if (!codigo) { err.textContent = "Enlace o código inválido."; lC.i.focus(); return; }
+        guardarAcceso(codigo);
+        S.sesion = ""; pon(SS, "pg-sesion", "");
+        pantallaAcceso("");
+        return;
+      }
+      if (!lC.i.value) { lC.i.focus(); return; }
+      b.disabled = true; PG_SPINNER(b, "Ingresando"); err.textContent = "";
       llamar("iniciarSesion", [lC.i.value, lN ? lN.i.value : "", disp, (navigator.platform || "") + " · admin"]).then(function (r) {
         S.sesion = r.sesion; pon(SS, "pg-sesion", r.sesion); if (r.nombre) { S.nombre = r.nombre; pon(LS, "pg-nombre", r.nombre); } if (r.disp) pon(LS, "pg-disp", r.disp);
         iniciar();
       }).catch(function (x) {
-        b.disabled = false; err.textContent = String(x && x.message || x);
+        b.disabled = false; b.textContent = "Entrar"; err.textContent = String(x && x.message || x);
         if (/Escribe tu nombre/.test(err.textContent)) { pon(LS, "pg-disp", ""); pantallaAcceso(err.textContent); }
       });
     });
+    if (K) {
+      var cambiar = h("button", "btn btn--ancho acceso__cambiar", "Cambiar acceso"); cambiar.type = "button";
+      cambiar.onclick = function () { K = ""; pon(LS, "pg-adm-k", ""); pantallaAcceso(""); };
+      f.appendChild(cambiar);
+    }
     c.appendChild(f); w.appendChild(c); app.appendChild(w);
     setTimeout(function () { (lN ? lN.i : lC.i).focus(); }, 30);
   }
   function campo(t, tipo, auto) { var w = h("label", "campo"); w.appendChild(h("span", null, t)); var i = h("input"); i.type = tipo; i.autocomplete = auto; w.appendChild(i); return { w: w, i: i }; }
   function salir(vencida) {
     if (!vencida && S.sesion) llamar("cerrarSesion", []).catch(function () {});
-    S.sesion = ""; pon(SS, "pg-sesion", ""); pon(LS, "pga:inicio", ""); S.ini = null; S.ver = ""; S.gen++;
+    S.sesion = ""; pon(SS, "pg-sesion", ""); pon(LS, "pga:inicio", ""); S.ini = null; S.ver = ""; S.act = 0; S.error = ""; S.cargando = false; S.gen++;
+    pon(LS, "pga:adminCatalogo:[]", "");
     cerrarEmbebidos(); COLA = []; colaCb = {}; colaFallos = 0; colaEnVuelo = false; clearTimeout(colaT); guardarCola();
-    document.body.classList.remove("modo-emb", "lat-abierta");
+    document.body.classList.remove("modo-emb", "modo-equipo", "lat-abierta");
     document.querySelectorAll(".pal,.vent__fondo,.menu,.toast").forEach(function (n) { n.remove(); });
-    try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pgc:") === 0) SS.removeItem(k); }); } catch (e) {}
+    [SS, LS].forEach(function (st) {
+      try { Object.keys(st).forEach(function (k) { if (k.indexOf("pgc:") === 0) st.removeItem(k); }); } catch (e) {}
+    });
     try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:") === 0) SS.removeItem(k); }); } catch (e) {}   // datos de caja, clientes y filtros de esta sesión
     pantallaAcceso(vencida ? "Tu sesión terminó. Vuelve a entrar." : "");
   }
@@ -228,7 +274,7 @@
       lat.appendChild(b);
       if (on && M.subs.length) {
         var ul = h("div", "lat__subs");
-        M.subs.forEach(function (x) {
+        M.subs.filter(visible).forEach(function (x) {
           var id = subId(x), sb = h("button", "lat__sub" + (S.sub === id ? " on" : ""), x[0]); sb.type = "button";
           sb.addEventListener("click", function () { abrirSub(M, x); });
           ul.appendChild(sb);
@@ -241,8 +287,9 @@
     var bs = h("button", "lat__salir"); bs.type = "button"; bs.setAttribute("aria-label", "Cerrar sesión"); bs.title = "Cerrar sesión"; bs.appendChild(ico("salir"));
     bs.addEventListener("click", function () { salir(false); }); who.appendChild(bs); pie.appendChild(who); lat.appendChild(pie);
     barraM.textContent = "";
-    [{ id: "inicio", n: "Inicio", ic: "inicio" }, { id: "operaciones", n: "Pedidos", ic: "pedidos" }, { id: "caja", n: "Caja", ic: "caja" }, { id: "operaciones", s: "p-local-salon", n: "Salón", ic: "mesa" }, { id: "mas", n: "Más", ic: "menu" }].forEach(function (M) {
-      var on = (S.vista === M.id && (M.id !== "operaciones" || (S.sub === "p-local-salon") === !!M.s)) || (M.id === "mas" && ["inicio", "operaciones", "caja"].indexOf(S.vista) < 0);
+    [{ id: "inicio", n: "Inicio", ic: "inicio" }, { id: "operaciones", n: "Todos", s: "p-local-todos", ic: "pedidos" }, { id: "caja", n: "Caja", ic: "caja" }, { id: "operaciones", s: "p-local-salon", n: "Salón", ic: "mesa" }, { id: "mas", n: "Más", ic: "menu" }].forEach(function (M) {
+      var on = (S.vista === M.id && (!M.s || S.sub === M.s)) ||
+        (M.id === "mas" && !["inicio", "caja"].includes(S.vista) && !(S.vista === "operaciones" && ["p-local-todos", "p-local-salon"].includes(S.sub)));
       var b = h("button", on ? "on" : ""); b.type = "button"; b.appendChild(ico(M.ic)); b.appendChild(h("span", null, M.n));
       b.addEventListener("click", function () { if (M.id === "mas") abrirLat(true); else ir(M.id, false, M.s); }); barraM.appendChild(b);
     });
@@ -251,7 +298,7 @@
   function ir(v, sinHistorial, sub) {
     if (!cont) return;
     abrirLat(false);
-    S.vista = v; S.sub = sub || ""; pintarNav();
+    S.vista = v; S.sub = sub || (v === "operaciones" ? "p-local-todos" : ""); pintarNav();
     if (!sinHistorial) try { history.pushState({ v: v, s: S.sub }, "", urlDe(v, S.sub)); } catch (e) {}
     pintar(); window.scrollTo(0, 0); cont.scrollTop = 0;
   }
@@ -269,6 +316,7 @@
     if (M && S.sub === "detalle" && S.legExtra) x = ["Detalle", "lista", S.legExtra];
     var embebido = !!(x && (x[2].v || x[2].panel));
     document.body.classList.toggle("modo-emb", embebido);
+    document.body.classList.toggle("modo-equipo", !!(x && x[2].panel));
     if (!embebido) mostrarEmb(null);
     if (S.vista === "inicio" || !M) { pintarInicio(); return; }
     pintarModulo(M, x);
@@ -279,7 +327,7 @@
   function iframe(src, titulo) {
     var f = h("iframe", "emb__f"); f.title = titulo; f.src = src; f.setAttribute("allow", "clipboard-write; geolocation"); f.hidden = true; emb.appendChild(f); return f;
   }
-  function cargando(f) { f._carga = emb.appendChild(PG_SPINNER(h("div", "emb__carga"))); }
+  function cargando(f) { f._carga = emb.appendChild(PG_SPINNER(h("div", "emb__carga pg-espera-inicial"))); }
   function listo(f) { if (f && f._carga) { f._carga.remove(); f._carga = null; } }
   function mostrarEmb(f) {
     emb.hidden = !f;
@@ -295,7 +343,7 @@
       var esta = EMB.base;
       setTimeout(function () {
         if (EMB.base !== esta || EMB.baseListo || !esta._carga) return;
-        esta._carga.textContent = ""; esta._carga.appendChild(h("p", "vacio", "Está tardando más de lo normal."));
+        esta._carga.classList.remove("pg-espera-inicial"); esta._carga.textContent = ""; esta._carga.appendChild(h("p", "vacio", "Está tardando más de lo normal."));
         var b = h("button", "btn", "Reintentar"); b.type = "button"; esta._carga.appendChild(b);
         b.addEventListener("click", function () { var dest = EMB.baseCola || dest0; if (esta._carga) esta._carga.remove(); esta.remove(); EMB.base = null; EMB.baseListo = false; EMB.baseCola = null; abrirLegado(dest); });
       }, 25000);
@@ -314,11 +362,16 @@
   function enviarA(f, msg) { try { f.contentWindow.postMessage(msg, location.origin); } catch (e) {} }
   function abrirPanel(rol, nombre, tab) {
     var P = EMB.paneles[rol];
-    if (P && tab) { P.tab = tab; if (P.listo) enviarA(P.f, { tipo: "pg-tab", tab: tab }); }
+    if (P && tab && P.tab !== tab) { P.tab = tab; if (P.listo) enviarA(P.f, { tipo: "pg-tab", tab: tab }); }
     if (!P) {
       P = EMB.paneles[rol] = { f: iframe("/panel-equipo?embed=1&rol=" + encodeURIComponent(rol) + (tab ? "&tab=" + encodeURIComponent(tab) : ""), nombre), cred: null, listo: false, tab: tab || "" };
       cargando(P.f);
       P.f.addEventListener("load", function () { entregar(P, rol); });
+      setTimeout(function () {
+        if (EMB.paneles[rol] === P && !P.listo && P.f._carga && P.f._carga.classList.contains("pg-espera-inicial")) {
+          errorPanel(P, "No se pudo abrir el panel.");
+        }
+      }, 25000);
       llamar("adminPanelToken", [rol]).then(function (r) { P.cred = r; entregar(P, rol); })
         .catch(function (e) { errorPanel(P, String(e.message || e)); });
     }
@@ -327,7 +380,7 @@
   function entregar(P, rol) { if (P.cred && P.f.contentWindow) enviarA(P.f, { tipo: "pg-equipo", rol: rol, token: P.cred.token, mozo: P.cred.mozo }); }
   function errorPanel(P, m) {
     if (!P.f._carga) { var c = h("div", "emb__carga"); emb.appendChild(c); P.f._carga = c; if (!P.f.hidden) mostrarEmb(P.f); }
-    if (P.f._carga) { P.f._carga.textContent = ""; P.f._carga.appendChild(h("p", "vacio", m)); var b = h("button", "btn", "Reintentar"); b.type = "button"; P.f._carga.appendChild(b);
+    if (P.f._carga) { P.f._carga.classList.remove("pg-espera-inicial"); P.f._carga.textContent = ""; P.f._carga.appendChild(h("p", "vacio", m)); var b = h("button", "btn", "Reintentar"); b.type = "button"; P.f._carga.appendChild(b);
       b.addEventListener("click", function () { var rol = Object.keys(EMB.paneles).filter(function (k) { return EMB.paneles[k] === P; })[0]; P.f.remove(); if (P.f._carga) P.f._carga.remove(); delete EMB.paneles[rol]; pintar(); }); }
   }
   function cerrarEmbebidos() {
@@ -346,12 +399,22 @@
     } else if (d.tipo === "pg-sesion-vencida") salir(true);
     else if (d.tipo === "pg-escritura") { olvidarTodo(); sincronizar(true); }
     else if (d.tipo === "pg-equipo-listo" && P) { P.listo = true; listo(P.f); if (P.tab) enviarA(P.f, { tipo: "pg-tab", tab: P.tab }); if (!emb.hidden && !P.f.hidden) mostrarEmb(P.f); }
+    else if (d.tipo === "pg-tab-local" && P && P === EMB.paneles.local && !P.f.hidden) {
+      var id = "p-local-" + d.tab;
+      if (id !== S.sub && subPorId(modPorId("operaciones"), id)) {
+        P.tab = d.tab;
+        ir("operaciones", false, id);
+      }
+    }
     else if (d.tipo === "pg-equipo-error" && P) errorPanel(P, d.mensaje || "No se pudo abrir el panel.");
   });
   /* los atajos de las vistas («Hacer el cierre», «Emitir»…) llevan a su sección dentro de este panel */
   function abrirAnterior(d) {
     if (d.url) { window.open(d.url, "_blank", "noopener"); return; }
     if (d.v === "pedidos" && d.a === "salon") { ir("operaciones", false, "p-local-salon"); return; }
+    if (d.v === "cierre" || d.v === "comp") {
+      ir("operaciones", false, d.v === "cierre" ? "p-local-cierre" : "p-local-cobros"); return;
+    }
     var u = ubicarLegado(d);
     S.legExtra = d;
     if (u) { ir(u[0], false, u[1]); return; }
@@ -365,12 +428,14 @@
     t.after = function (n) { t.appendChild(n); };   // las vistas ponen «Actualizado…» junto al título
     if (x) {
       var tabs = h("nav", "pest"); tabs.setAttribute("aria-label", M.n);
-      M.subs.filter(function (y) { return !y[2].url; }).forEach(function (y) {
+      M.subs.filter(function (y) { return visible(y) && !y[2].url; }).forEach(function (y) {
         var id = subId(y), b = h("button", id === S.sub ? "on" : "", y[0]); b.type = "button";
         if (id === S.sub) b.setAttribute("aria-current", "page");
         b.addEventListener("click", function () { if (id !== S.sub) abrirSub(M, y); }); tabs.appendChild(b);
       });
       cont.appendChild(cab); cont.appendChild(tabs);
+      var actual = tabs.querySelector(".on");
+      if (actual) tabs.scrollLeft = actual.offsetLeft - tabs.offsetLeft;
     } else cont.appendChild(cab);
     if (x && x[2].nat) {
       var V = (window.PGA_V || {})[x[2].nat], zona = h("div", "vista"); cont.appendChild(zona);
@@ -380,7 +445,7 @@
     if (x && x[2].v) { var d = S.legExtra && S.legExtra.v === x[2].v ? S.legExtra : x[2]; S.legExtra = null; abrirLegado(d); return; }
     if (x && x[2].panel) { abrirPanel(x[2].panel, x[2].panel === "local" ? "Panel del local" : x[0], x[2].tab); return; }
     var grupoAct = null, g = null;
-    M.subs.forEach(function (s) {
+    M.subs.filter(visible).forEach(function (s) {
       if (!g || (M.grupos && s[3] !== grupoAct)) { if (M.grupos) { grupoAct = s[3]; cont.appendChild(h("h2", "sec-t", s[3])); } g = h("div", "subs"); cont.appendChild(g); }
       var b = h("button", "sub"); b.type = "button";
       var ic = h("span", "sub__i"); ic.appendChild(ico(s[1])); b.appendChild(ic); b.appendChild(h("span", "sub__n", s[0]));
@@ -407,7 +472,7 @@
     var todos = [{ n: "Inicio", d: "", ic: "inicio", f: function () { ir("inicio"); } }];
     MODS.forEach(function (M) {
       todos.push({ n: M.n, d: "Módulo", ic: M.ic, f: function () { ir(M.id); } });
-      M.subs.forEach(function (x) { todos.push({ n: x[0], d: M.n, ic: x[1], f: function () { abrirSub(M, x); } }); });
+      M.subs.filter(visible).forEach(function (x) { todos.push({ n: x[0], d: M.n, ic: x[1], f: function () { abrirSub(M, x); } }); });
     });
     var fondo = h("div", "pal"), caja = h("div", "pal__c"); caja.setAttribute("role", "dialog"); caja.setAttribute("aria-modal", "true"); caja.setAttribute("aria-label", "Buscar en el panel");
     var fila = h("div", "pal__in"); fila.appendChild(ico("buscar")); var inp = h("input"); inp.type = "search"; inp.placeholder = "Ir a… (caja, cierre, insumos, mozo)"; inp.setAttribute("aria-label", "Buscar"); fila.appendChild(inp); caja.appendChild(fila);
@@ -490,8 +555,17 @@
     sinc.textContent = ""; sinc.appendChild(ico("nube"));
     sinc.appendChild(h("span", null, COLA.length ? (colaFallos ? "Sin conexión · " + COLA.length + " por enviar" : "Guardando…") : "Al día"));
   }
-  function olvidar(fn) { try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:" + fn + ":") === 0) SS.removeItem(k); }); } catch (e) {} }
-  function olvidarTodo() { try { Object.keys(SS).forEach(function (k) { if (k.indexOf("pga:") === 0 && k.indexOf("pga:f:") !== 0) SS.removeItem(k); }); } catch (e) {} }
+  function olvidar(fn) {
+    [SS, LS].forEach(function (st) {
+      try { Object.keys(st).forEach(function (k) { if (k.indexOf("pga:" + fn + ":") === 0) st.removeItem(k); }); } catch (e) {}
+    });
+  }
+  function olvidarTodo() {
+    try { Object.keys(SS).forEach(function (k) {
+      if (k.indexOf("pga:") === 0 && k.indexOf("pga:f:") !== 0 && k !== COLA_K) SS.removeItem(k);
+    }); } catch (e) {}
+    pon(LS, "pga:inicio", ""); olvidar("adminCatalogo");
+  }
 
   /* ---------- precarga: cada vista propia se calcula en segundo plano tras entrar ---------- */
   function precargar() {
@@ -522,6 +596,12 @@
     t.appendChild(h("h1", null, saludo() + (nom ? ", " + nom : "")));
     var sub = h("p", "cab__sub act"); sub.id = "actTxt"; t.appendChild(sub); actTxt(sub);
     cab.appendChild(t); cab.appendChild(botonEstado(I)); cont.appendChild(cab);
+    if (!I && !S.error) { sub.classList.add("pg-espera-inicial"); return; }
+    if (!I) {
+      var retry = h("button", "btn", "Reintentar"); retry.type = "button";
+      retry.onclick = function () { S.error = ""; pintar(); sincronizar(true); };
+      cont.appendChild(retry);
+    }
 
     if (I && finDelDia(I)) cont.appendChild(tarjetaCierre(I));
 
@@ -594,7 +674,7 @@
   }
   function tarjetaActivos(I) {
     var a = I && I.activos;
-    var c = tarjeta("Pedidos en curso", a ? a.total : null, function () { ir("operaciones", false, "pedidos"); });
+    var c = tarjeta("Pedidos en curso", a ? a.total : null, function () { ir("operaciones", false, "p-local-todos"); });
     if (!a) { esqueleto(c, 2); return c; }
     if (a.porAceptar > 0) c.classList.add("tarj--alerta");
     var ch = h("div", "chips");
@@ -670,19 +750,33 @@
   }
 
   /* ---------- sincronización ---------- */
-  function guardarIni() { try { SS.setItem("pga:inicio", JSON.stringify(S.ini)); } catch (e) {} }
+  function guardarIni() {
+    var copia = { formato: 1, ts: S.act, datos: S.ini };
+    pon(SS, "pga:inicio", JSON.stringify(copia));
+    copia.datos = {
+      version: S.ver, ventas: S.ini.ventas, caja: S.ini.caja,
+      activos: S.ini.activos, comprobantesPendientes: S.ini.comprobantesPendientes,
+      cierre: S.ini.cierre && {
+        propinasPorEntregar: S.ini.cierre.propinasPorEntregar, repartoPorPagar: S.ini.cierre.repartoPorPagar,
+        cobrosPendientes: S.ini.cierre.cobrosPendientes
+      }
+    };
+    pon(LS, "pga:inicio", JSON.stringify(copia));
+  }
   var sincT = null;
   function sincronizar(forzar) {
     if (S.cargando || !S.sesion) return;
     S.cargando = true;
     var ses = S.sesion;
     llamar("adminInicio", [{ version: forzar ? "" : S.ver }]).then(function (r) {
-      S.cargando = false; if (ses !== S.sesion) return;   // se cerró la sesión mientras llegaba
+      if (ses !== S.sesion) return; S.cargando = false;   // se cerró la sesión mientras llegaba
       S.error = ""; S.act = Date.now();
       if (r && !r.sinCambios) { S.ini = r; S.ver = r.version || ""; guardarIni(); if (S.vista === "inicio") pintar(); pintarNav(); }
       else { var e = document.getElementById("actTxt"); if (e) actTxt(e); }
     }).catch(function (x) {
+      if (ses !== S.sesion) return;
       S.cargando = false; S.error = String(x && x.message || x);
+      if (!S.ini && S.vista === "inicio") pintar();
       var e = document.getElementById("actTxt"); if (e) e.textContent = S.ini ? "Sin conexión · mostrando lo último" : S.error;
     });
   }
@@ -697,17 +791,17 @@
     ir: ir, sesion: function () { return S.sesion; }, vigente: function (tok) { return S.sesion === tok.ses && S.gen === tok.gen && cont && cont.isConnected && S.sub === tok.sub; },
     token: function () { return { ses: S.sesion, sub: S.sub, gen: S.gen }; }, inicio: function () { return S.ini; } };
   function iniciar() {
+    if (!S.ini) recuperarIni();
     marco();
     var m = new URLSearchParams(location.search).get("m");
     var s0 = new URLSearchParams(location.search).get("s") || "";
     if (m === "paneles") { m = "operaciones"; s0 = { "p-local": "p-local-salon", "p-mozo": "p-local-salon", "p-cajero": "p-local-tienda", "p-cocina": "p-cocina" }[s0] || ""; }   // enlaces guardados antes del 7-dic
     S.vista = m && modPorId(m) ? m : "inicio";
-    S.sub = s0 && subPorId(modPorId(S.vista), s0) ? s0 : "";
+    S.sub = s0 && subPorId(modPorId(S.vista), s0) ? s0 : S.vista === "operaciones" ? "p-local-todos" : "";
     try { history.replaceState({ v: S.vista, s: S.sub }, "", urlDe(S.vista, S.sub)); } catch (e) {}
     pintarNav(); pintar();
-    sincronizar(!S.ini); programar(); precargar(); procesarCola();
+    sincronizar(!S.ver); programar(); precargar(); procesarCola();
   }
 
-  if (!API || !K) { app.textContent = ""; var c = h("main", "acceso"); c.appendChild(h("p", "vacio", "Página no encontrada.")); app.appendChild(c); return; }
-  if (S.sesion) iniciar(); else pantallaAcceso("");
+  if (K && S.sesion) iniciar(); else pantallaAcceso(API ? "" : "Servicio no disponible.");
 })();

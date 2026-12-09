@@ -16,7 +16,7 @@
 <script src="menu-data.js"></script>
 </head>
 <body>
-<div class="c" id="carga"><span class="pg-spinner" role="status" aria-label="Abriendo el panel"></span></div>
+<div class="c pg-espera-inicial" id="carga"><span class="pg-spinner" role="status" aria-label="Abriendo el panel"></span></div>
 <script>
 /* El código privado llega en el fragmento del enlace. Solo su huella identifica las cachés. */
 (function panelWeb(API, K, clave, montado, revalidar) {
@@ -269,6 +269,7 @@
 
   function fallo(msg, reintentar) {
     var c = document.getElementById('carga');
+    c.classList.remove('pg-espera-inicial');
     c.innerHTML = '<div class="err"></div>' + (reintentar ? '<button type="button">Reintentar</button>' : '');
     c.querySelector('.err').textContent = msg;
     if (reintentar) c.querySelector('button').onclick = function () { location.reload(); };

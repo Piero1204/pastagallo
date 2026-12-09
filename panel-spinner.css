@@ -13,3 +13,18 @@
 @media (prefers-reduced-motion: reduce) {
   .pg-spinner { animation: none; }
 }
+
+@media (max-width: 600px) {
+  .pg-espera-inicial {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    background: var(--bg, var(--crema, #f6f4f1));
+    color: var(--vino, #5a1a1f);
+    font-size: 28px;
+  }
+  .pg-espera-inicial[hidden] { display: none; }
+}

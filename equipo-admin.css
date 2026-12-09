@@ -1,0 +1,39 @@
+/* El admin aporta la navegación. Dentro quedan los controles de la operación. */
+html.equipo-admin.local {
+  --top: 0px;
+  --riel: 0px;
+  --crema: #f6f4f1;
+  --serif: var(--sans);
+}
+html.equipo-admin body { background: #f6f4f1; }
+html.equipo-admin.local main { padding-bottom: 16px; }
+.equipo-admin .lc-cab:empty { display: none; }
+.equipo-admin .lc-carta-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.equipo-admin .lc-carta-controles .top__volver { color: var(--vino); }
+.equipo-admin .lc-carta-controles .top__bus { min-width: 130px; }
+.equipo-admin .lc-ver-pedido { display: none; }
+@media (max-width: 860px) {
+  .equipo-admin .lc-ver-pedido { display: inline-flex; }
+  html.equipo-admin.local .prods { padding-bottom: 16px; }
+}
+html.equipo-admin .ck:not(.oscuro) { background: #f6f4f1; }
+html.equipo-admin .ck:not(.oscuro) .ck-top {
+  background: transparent;
+  color: #5a1a1f;
+}
+html.equipo-admin .ck:not(.oscuro) .ck-top button {
+  background: #fff;
+  color: #5a1a1f;
+  border: 1px solid #e8e3dc;
+}
+html.equipo-admin .ck:not(.oscuro) .ck-top button.on {
+  background: #5a1a1f;
+  color: #fff;
+}
+.equipo-admin .lc-ver-pedido[hidden] { display: none; }

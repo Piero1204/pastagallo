@@ -618,6 +618,9 @@
       embed.error(errorEmbed);
       return;
     }
+    if (LOCAL) {
+      try { localStorage.removeItem(K_CACHE); localStorage.removeItem("pg-local-tablero"); } catch (e) {}
+    }
     S.t = ""; S.mozo = null; guardar(K.t, ""); guardar(K.mozo, null);
     cerrarModal(); pantallaLogin("Este equipo fue desvinculado por el administrador. Pide un enlace nuevo.");
   }
@@ -635,7 +638,7 @@
     if (!S.t) return;
     api({ mz: "estado", t: S.t, v: S.v }).then(function (r) {
       if (!r.ok) throw new Error(r.error);
-      S.desfase = r.ahora - Date.now(); S.recibido = Date.now();
+      S.desfase = r.ahora - Date.now(); S.recibido = Date.now(); S.sinEstado = false;
       S.horario = r.horario; if (!embed) S.mozo = r.mozo || S.mozo; S.turno = r.turno || S.turno;
       if (r.diaIso) { S.diaIso = r.diaIso; revisarDiaCarros(r.diaIso); }
       if (r.igual) igualesSeguidos++;
@@ -656,7 +659,7 @@
         }
         if (S.mesa) { var mm = mesaDe(S.mesa); S.cuenta = mm ? cuentaDeMesa(mm) : S.cuenta; }
         // copia local: al volver a abrir la app se ve el salón al instante (luego se actualiza)
-        guardar(K_CACHE, { mozo: yo(), ts: Date.now(), desfase: S.desfase, mesas: S.mesas, avisos: S.avisos, metodos: S.metodos,
+        guardar(K_CACHE, { formato: 1, v: r.v, mozo: yo(), ts: Date.now(), desfase: S.desfase, mesas: S.mesas, avisos: S.avisos, metodos: S.metodos,
           comprobantes: S.comprobantes || null, horario: S.horario, turno: S.turno, externos: S.externos, metodosExt: S.metodosExt, diaIso: S.diaIso });
       }
       if (r.agotados && aplicarAgotados(r.agotados) && document.querySelector(".prods") && !capa.classList.contains("on")) pintarProductos();
@@ -664,7 +667,11 @@
       if (LOCAL && LOCAL.alSondear) { try { LOCAL.alSondear(r); } catch (e) { console.error(e); } }
       refrescar();
       if (salonAbierto) pintarSalonModal();
-    }).catch(function (e) { if (S.t) toast("Sin conexión: reintentando…", "mal"); }).then(function () {
+    }).catch(function (e) {
+      if (!S.t) return;
+      if (LOCAL && !S.recibido) { S.sinEstado = true; refrescar(); }
+      else toast("Sin conexión: reintentando…", "mal");
+    }).then(function () {
       // cambios visibles en 5 s; si el salón lleva rato sin cambios, cada 8 s (al tocar algo vuelve a 5 s). En segundo plano no se consulta:
       // al volver a la app (visibilitychange) se consulta al instante.
       if (S.t && !document.hidden) timer = setTimeout(sondear, igualesSeguidos >= 6 && !capa.classList.contains("on") ? 8000 : 5000);
@@ -690,7 +697,7 @@
   function marcarImpresa(mesa, cu) { impresas = leer(K_IMP, {}); impresas[mesa] = firmaCuenta(cu); guardar(K_IMP, impresas); }
   function imprimirComanda(mesa) {
     if (imprimiendoM[mesa] || pendiente(/^pedircuenta$/, "mesa", mesa)) return;
-    if (hayProvisional(mesa)) { toast("Un momento: todavía se está guardando un producto en la cuenta.", "mal"); return; }
+    if (hayProvisional(mesa)) { toast(PG_SPINNER(null, "Guardando producto"), "ok"); return; }
     if (carro().length && !confirm("Hay platos sin enviar a cocina en esta mesa. ¿Imprimir la comanda igual? (no se incluyen)")) return;
     var otra = comandaImpresa(mesa);
     if (otra && !confirm("La comanda de la mesa " + mesa + " ya se mandó a imprimir. ¿Imprimirla otra vez?")) return;
@@ -788,7 +795,7 @@
   var K_CACHE = "pg-mozo-cache";
   function usarCopiaLocal() {
     var c = leer(K_CACHE, null);
-    if (!c || c.mozo !== yo() || Date.now() - c.ts > 6 * 3600000 || S.mesas.length) return;
+    if (!c || (c.formato && c.formato !== 1) || c.mozo !== yo() || Date.now() - c.ts > 6 * 3600000 || S.mesas.length) return;
     S.mesas = c.mesas || []; S.avisos = c.avisos || []; S.desfase = c.desfase || 0; S.recibido = c.ts;
     if (c.metodos && c.metodos.length) S.metodos = c.metodos;
     if (c.comprobantes) S.comprobantes = c.comprobantes;
@@ -812,12 +819,28 @@
     var scrollProds = (document.querySelector(".prods") || {}).scrollTop, scrollWin = window.scrollY;
     app.textContent = "";
     document.body.classList.toggle("en-carta", S.vista === "carta" && !!S.mesa);   // el botón de pedido rápido (micrófono) solo se ve dentro de una mesa
-    app.appendChild(barraSuperior());
+    if (!(LOCAL && embed)) app.appendChild(barraSuperior());
     var av = barraAvisos(); app.appendChild(av);
     var main = h("main"); app.appendChild(main);
     var hz = S.horario;
     if (LOCAL) {   // panel local: no depende del horario de cocina ni del turno (tienda, comprobantes y cobros a cualquier hora)
-      if (S.vista === "carta" && S.mesa) main.appendChild(vistaCarta());
+      if (S.vista === "carta" && S.mesa) {
+        if (embed) {
+          var controles = barraSuperior().querySelectorAll(".top__volver,.top__mesa,.top__bus");
+          var fila = h("div", "lc-carta-controles");
+          controles.forEach(function (n) { fila.appendChild(n); });
+          fila.firstChild.setAttribute("aria-label", "Volver");
+          fila.appendChild(btn("Ver pedido", "btn lc-ver-pedido", abrirPedidoCelular));
+          if (esPseudo(S.mesa)) {
+            var continuar = btn("Continuar", "btn azul lc-ver-pedido lc-continuar", function () {
+              formExterno(S.mesa === DL ? "delivery" : "recojo");
+            });
+            continuar.hidden = !unidades(); fila.appendChild(continuar);
+          }
+          main.appendChild(fila);
+        }
+        main.appendChild(vistaCarta());
+      }
       else { if (!S.pestElegida) elegirPestInicial(); LOCAL.pintar(main); ultimaFirmaPest = LOCAL.firma(); }
       LOCAL.despues(main);
     }
@@ -911,7 +934,7 @@
   function barraSuperior() {
     var t = h("header", "top"), hz = S.horario;
     if (S.vista === "carta" && S.mesa) {
-      t.appendChild(btn("‹", "top__volver", function () { if (esPseudo(S.mesa)) { S.pest = "llevar"; } S.vista = "mesas"; S.q = ""; pintar(); window.scrollTo(0, 0); }));
+      t.appendChild(btn("‹", "top__volver", function () { if (esPseudo(S.mesa) && !(LOCAL && embed)) { S.pest = "llevar"; } S.vista = "mesas"; S.q = ""; pintar(); window.scrollTo(0, 0); }));
       var m = btn("", "top__mesa", function () { if (!esPseudo(S.mesa)) elegirMesa(); });
       m.appendChild(document.createTextNode(etiquetaMesa(S.mesa))); if (!esPseudo(S.mesa)) m.appendChild(h("small", null, "▾"));
       t.appendChild(m);
@@ -1698,7 +1721,7 @@
     pintarChipsSecs(secs);
     w.appendChild(secs); w.appendChild(prods); w.appendChild(orden);
     setTimeout(function () { pintarProductos(); pintarOrden(); }, 0);
-    var barra = h("div", "barra-ped"); barra.id = "barraPed"; w.appendChild(barra);
+    if (!(LOCAL && embed)) { var barra = h("div", "barra-ped"); barra.id = "barraPed"; w.appendChild(barra); }
     return w;
   }
   function pintarSwLlevar() {   // va arriba de los productos (la carta es una grilla de 3 columnas)
@@ -2105,6 +2128,8 @@
   function pintarOrden() {
     var o = document.querySelector(".carta > .orden");
     if (o) o.replaceWith(contenidoOrden());
+    var continuar = document.querySelector(".lc-continuar");
+    if (continuar) continuar.hidden = !unidades();
     var b = document.getElementById("barraPed");
     if (b) {
       b.textContent = "";
@@ -2202,7 +2227,7 @@
     if (!division) { var avc = S.avisos.filter(function (a) { return a.motivo === "cuenta" && String(a.mesa) === String(S.mesa) && a.division && a.division.length > 1; })[0]; if (avc) { division = avc.division; sugerido = sugerido || avc.detalle; } }
     if (pendiente(/^pedircuenta$/, "mesa", S.mesa)) { toast("Comanda pendiente.", "mal"); return; }
     if (pendiente(/^cobrar(?:parcial)?$/, "mesa", S.mesa)) { toast("Cobro pendiente.", "mal"); return; }
-    if (hayProvisional(S.mesa)) { toast("Un momento: todavía se está guardando un producto en la cuenta.", "mal"); return; }
+    if (hayProvisional(S.mesa)) { toast(PG_SPINNER(null, "Guardando producto"), "ok"); return; }
     if (!S.cuenta) { if (!reintento) cargarCuenta().then(function () { cobrar(sugerido, true, division, parte, luego); }); return; }
     if (!S.cuenta.pedidos.length) { toast("La mesa " + S.mesa + " no tiene cuenta abierta.", "mal"); return; }
     if (!comandaImpresa(S.mesa)) { toast("Primero imprime la comanda de la mesa " + S.mesa + ".", "mal"); pintarOrden(); return; }
