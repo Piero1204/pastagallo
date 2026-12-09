@@ -1,0 +1,15 @@
+.pg-spinner {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: pg-giro .7s linear infinite;
+}
+@keyframes pg-giro { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .pg-spinner { animation: none; }
+}
