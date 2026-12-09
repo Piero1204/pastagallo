@@ -126,7 +126,7 @@
       ok.addEventListener("click", function () { enviar("cerrar", { conteo: cn.valores(), aGrande: aG.value.replace(",", "."), observacion: obs.value, confirmar: true }, function (r) { toast("✓ Cierre guardado (" + r.id + ").", "ok"); cargar(); }, ok, err); });
       vista("Arquear y cerrar caja", [cn.nodo, res, campo("Pasar a caja grande al cerrar (S/)", aG), campo("Observación", obs), err], [btn("Volver", "", principal), ok]);
     }
-    vista("Efectivo de caja", [h("p", "", "Cargando…")], []);
+    vista("Efectivo de caja", [PG_SPINNER(h("p", ""))], []);
     cargar();
   }
   root.PG_CAJA = { abrir: abrir };

@@ -32,7 +32,7 @@
     function vigente() { return C.vigente(tok) && caja._sec === sec; }
     if (c) pintarFn(c, true); else if (!opts.sinEsqueleto) esqueleto(C, caja, opts.filas || 5);
     var nota = opts.nota;
-    if (nota) nota.textContent = c ? "Actualizando…" : "Cargando…";
+    if (nota) PG_SPINNER(nota);
     return C.llamar(fn, args || []).then(function (r) {
       if (!vigente()) return;
       ponerCache(k, r);

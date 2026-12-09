@@ -196,7 +196,7 @@
       if (est === "en ruta") { var er = h("div", "rp-nota", "En ruta"); er.style.color = "#efe6d3"; top.appendChild(er); }
       if (sinRed || cola.length) top.appendChild(h("div", "rp-aviso", sinRed ? "Sin conexión" + (cola.length ? " · " + cola.length + " acción(es) por enviar (se reintentan solas)" : " · mostrando lo último guardado") : "Enviando…"));
       raiz.appendChild(top);
-      if (!E) { raiz.appendChild(h("p", "rp-vacio", "Cargando…")); return; }
+      if (!E) { raiz.appendChild(PG_SPINNER(h("p", "rp-vacio"))); return; }
       var hay = false;
       if (E.ofrecidos && E.ofrecidos.length) { hay = true; raiz.appendChild(h("h2", "", "Te ofrecieron")); E.ofrecidos.forEach(function (p) { raiz.appendChild(tarjetaOferta(p)); }); }
       if (E.mios && E.mios.length) { hay = true; raiz.appendChild(h("h2", "", "Mis pedidos")); E.mios.forEach(function (p) { raiz.appendChild(tarjetaMia(p)); }); }

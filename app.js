@@ -195,6 +195,9 @@
     var pasa = Math.floor((Date.now() - (c.recibido || Date.now())) / 60000), en = I.lang === "en";
     function quedan(x) { return x == null ? null : Math.max(0, x - pasa); }
     var coc = quedan(c.cierraCocinaEn), lle = quedan(c.cierraLlevarEn), todo = quedan(c.cierraTodoEn);
+    if (PED && PED.modo === "mesa" && c.apertura) return {
+      abierto: true, texto: en ? "Kitchen opens at " + c.apertura.abre : "Cocina abre a las " + c.apertura.abre
+    };
     if (c.fase === "normal" && coc != null && coc <= 15) return { abierto: true, texto: t("avCocinaCierra", { n: coc }) };
     if (c.fase === "solo_llevar_cocina") return { abierto: true, texto: en ? "Kitchen: takeaway only" + (lle != null ? " · closes in " + lle + " min" : "") : "Cocina solo para recojo y delivery" + (lle != null ? " · cierra en " + lle + " min" : "") };
     if (c.fase === "solo_no_cocina") return { abierto: true, texto: en ? "Kitchen closed · drinks and ready products" + (todo != null ? " until 12am" : "") : "Cocina cerrada · bebidas y productos listos" + (todo != null ? " hasta las 12am" : "") };
@@ -923,11 +926,11 @@
   function consultarCarga() {
     var api = (C.pedidos || {}).api; if (!api || !window.fetch) return;
     try {
-      fetch(api, { method: "POST", body: JSON.stringify({ ext: "carga", accion: "estado" }) })
+      fetch(api, { method: "POST", body: JSON.stringify({ ext: "carga", accion: "estado", qr: !!(PED && PED.modo === "mesa" || COM && COM.barra) }) })
         .then(function (r) { return r.json(); })
         .then(function (r) {
           if (!r || r.ok !== true || !r.espera || typeof r.espera !== "object") { window.PG_CARGA = null; pintarEspera(); return; }
-          window.PG_CARGA = { espera: r.espera, alta: r.alta === true, fase: r.fase || "", cierraCocinaEn: r.cierraCocinaEn, cierraLlevarEn: r.cierraLlevarEn, cierraTodoEn: r.cierraTodoEn, portada: r.portada || null, recibido: Date.now() };
+          window.PG_CARGA = { espera: r.espera, alta: r.alta === true, fase: r.fase || "", apertura: r.apertura, sinCocina: r.sinCocina, cierraCocinaEn: r.cierraCocinaEn, cierraLlevarEn: r.cierraLlevarEn, cierraTodoEn: r.cierraTodoEn, portada: r.portada || null, recibido: Date.now() };
           pintarEspera(); pintarEstado();
           document.dispatchEvent(new Event("pg-carga"));
         }).catch(function () {});

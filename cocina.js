@@ -353,7 +353,7 @@
       var m = h("div", "ck-modal"), box = h("div"), lista = h("div", "ck-hist");
       box.appendChild(h("h2", "", "Completados hoy")); box.appendChild(lista); box.appendChild(btn("Cerrar", "ck-go", function () { m.remove(); }));
       m.appendChild(box); m.addEventListener("click", function (e) { if (e.target === m) m.remove(); }); raiz.appendChild(m);
-      lista.appendChild(h("p", "ck-vacio", "Cargando…"));
+      lista.appendChild(PG_SPINNER(h("p", "ck-vacio")));
       llamar({ accion: "historial" }).then(function (r) {
         lista.innerHTML = "";
         var cs = (r && r.completados) || [];
@@ -438,7 +438,7 @@
       raiz.classList.toggle("oscuro", S.oscuro);
       pintarTop();
       cols.innerHTML = "";
-      if (!S.d) { cols.appendChild(h("p", "ck-vacio", S.offline ? "Sin conexión. Reintentando…" : "Cargando pedidos…")); return; }
+      if (!S.d) { cols.appendChild(S.offline ? h("p", "ck-vacio", "Sin conexión") : PG_SPINNER(h("p", "ck-vacio"))); return; }
       var cs = L.tarjetas(S.d.pedidos, S.tab);
       ORDEN_EST.forEach(function (e) {
         var col = h("div", "ck-col"), hd = h("h2", "", e); hd.appendChild(h("span", "", String(cs[e].length)));

@@ -7,14 +7,17 @@
 <title>Pasta Gallo · Panel operativo</title>
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="/mozo.css">
+<link rel="stylesheet" href="/panel-spinner.css">
+<script src="/panel-spinner.js"></script>
 </head>
 <body>
-<p id="estado-equipo" role="status">Esperando acceso de Administración…</p>
+<p id="estado-equipo" role="status"></p>
 <div id="app"></div>
 <script>
 (function () {
   var q = new URLSearchParams(location.search), rol = q.get("rol");
   var estado = document.getElementById("estado-equipo"), app = document.getElementById("app");
+  PG_SPINNER(estado, "Esperando acceso");
   if (q.get("embed") !== "1" || parent === window || ["mozo", "local", "cocina", "cajero", "repartidor"].indexOf(rol) < 0) {
     estado.textContent = "Abre el panel operativo desde Administración.";
     return;
@@ -55,7 +58,7 @@
     }
     window.removeEventListener("message", recibir);
     estado.hidden = false;
-    estado.textContent = "Cargando panel…";
+    PG_SPINNER(estado);
     app.style.display = "";
     var equipo = { token: d.token, mozo: d.mozo, error: error, listo: function () {
       estado.hidden = true;
