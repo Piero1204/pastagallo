@@ -374,6 +374,20 @@
      Se muestran como la ÚLTIMA categoría de la carta (solo en mesa): SECS siempre termina con la sección "cargos" si hay cargos. */
   /* Datos de cobro (número, titular y QR de Yape y de Plin): vienen en "estado" y las respuestas "igual" no los traen, así que se guarda el último. */
   var K_COBRO = "pg-mozo-cobro", COBRO = leer(K_COBRO, {}) || {};
+  /* QR de Yape/Plin: los del servidor y, si faltan, los de la carta publicada. */
+  function qrCobro(metodo) {
+    var k = /^yape$/i.test(metodo) ? "Yape" : /^plin$/i.test(metodo) ? "Plin" : "";
+    if (!k) return "";
+    var dp = (COBRO && COBRO[k]) || {}, pc = ((((window.CARTA || {}).pedidos || {}).cobro) || {})[k] || {};
+    return dp.qr || pc.qr || "";
+  }
+  function pintarQrCobro(caja, metodo) {
+    caja.textContent = "";
+    var u = localModo ? "" : qrCobro(metodo);
+    if (!/^(yape|plin)$/i.test(metodo || "")) return;
+    if (u) { var q = h("img", "qrpago"); q.src = urlPago(u); q.alt = "QR " + metodo; caja.appendChild(q); }
+    caja.appendChild(h("p", "vacio", (u ? "Muestra este QR al cliente. " : "") + "Registra el cobro cuando veas que llegó el pago."));
+  }
   function urlPago(u) { u = String(u || ""); return !u ? "" : /^(https?:|data:)/.test(u) ? u : "https://pastagallo.pages.dev/" + u.replace(/^\//, ""); }
   var K_CARGOS = "pg-mozo-cargos", CARGOS = [], CARGO = {}, SEC_CARGOS = { id: "cargos", titulo: "Cargos Adicionales" };
   function aplicarCargos(lista) {
@@ -2268,9 +2282,7 @@
         function pintarExtra() {
           extra.textContent = "";
           if (/^(yape|plin)$/i.test(p.metodo)) {
-            var dp = COBRO[/^yape$/i.test(p.metodo) ? "Yape" : "Plin"] || {};
-            if (!localModo && dp.qr) { var q = h("img", "qrpago"); q.src = urlPago(dp.qr); q.alt = "QR " + p.metodo; extra.appendChild(q); }   // el panel del local no muestra QR
-            extra.appendChild(h("p", "vacio", (!localModo && dp.qr ? "Muestra este QR al cliente. " : "") + "Registra el cobro cuando veas que llegó el pago."));
+            pintarQrCobro(extra, p.metodo);   // el panel del local no muestra QR
           } else if (/efectivo/i.test(p.metodo)) {
             var f = h("div", "fila"), inp = h("input", "campo"), out = h("b", "vuelto");
             inp.type = "number"; inp.inputMode = "decimal"; inp.placeholder = "Paga con… (opcional)";
@@ -2746,7 +2758,9 @@
         var w = h("div", "pago");
         if (pagos.length > 1) { var tt = h("div", "fila"); tt.appendChild(h("b", null, "Pago " + (i + 1))); tt.appendChild(h("span", "esp")); tt.appendChild(btn("Quitar", "btn peq", function () { pagos.splice(i, 1); pagos[0].monto = r2(x.aCobrar - suma() + (Number(pagos[0].monto) || 0)); pintarP(); })); w.appendChild(tt); }
         var em = [p.metodo];
-        w.appendChild(chips(metodos.map(function (m) { return { v: m, t: m }; }), false, em, function (v) { p.metodo = v[0]; err.textContent = ""; }));
+        var qrx = h("div", "pago__extra");
+        w.appendChild(chips(metodos.map(function (m) { return { v: m, t: m }; }), false, em, function (v) { p.metodo = v[0]; err.textContent = ""; pintarQrCobro(qrx, p.metodo); }));
+        w.appendChild(qrx); pintarQrCobro(qrx, p.metodo);
         var f = h("div", "fila"); f.appendChild(h("label", null, "Monto"));
         var mo = h("input", "campo"); mo.type = "number"; mo.inputMode = "decimal"; mo.step = "0.10"; mo.value = p.monto;
         mo.addEventListener("input", function () { p.monto = Number(mo.value) || 0; resumen(); }); f.appendChild(mo); w.appendChild(f);
