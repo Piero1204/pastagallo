@@ -291,6 +291,15 @@
   function quitarMapaDelivery() {
     if (mapaDelivery) { mapaDelivery.remove(); mapaDelivery = null; }
   }
+  /* Ficha del producto: la foto cuadrada queda fija y el texto sube encima como una tarjeta (9-dic). */
+  function envolverDetalle(c) {
+    var fw = c && c.querySelector && c.querySelector(":scope > .detalle__fw");
+    if (!fw || fw.classList.contains("detalle__fw--vacia") || fw.querySelector(".detalle__foto--producto")) return;
+    var tarjeta = h("div", "detalle__texto");
+    while (fw.nextSibling) tarjeta.appendChild(fw.nextSibling);
+    c.appendChild(tarjeta);
+    c.classList.add("detalle--fija");
+  }
   function abrirHoja(contenido, titulo, cls) {
     ultimoFoco = document.activeElement;
     quitarMapaDelivery();
@@ -301,10 +310,14 @@
     var x = boton("×", "hoja__x", cerrarHoja); x.setAttribute("aria-label", t("cerrar"));
     cab.appendChild(x);
     hoja.appendChild(cab);
+    envolverDetalle(contenido);
     hoja.appendChild(contenido);
     hoja.setAttribute("aria-label", titulo);
     hoja.scrollTop = 0;
     capa.classList.add("on");
+    var medirCab = function () { if (cab.isConnected) hoja.style.setProperty("--cab-h", cab.offsetHeight + "px"); };
+    requestAnimationFrame(medirCab);
+    if (!abrirHoja.alRotar) { abrirHoja.alRotar = true; window.addEventListener("resize", function () { var c = hoja.querySelector(".hoja__cab"); if (c) hoja.style.setProperty("--cab-h", c.offsetHeight + "px"); }); }
     requestAnimationFrame(function () { hoja.classList.add("entra"); });
     document.body.classList.add("sin-scroll");
     setTimeout(function () { x.focus(); }, 60);
