@@ -529,6 +529,7 @@
     var ses = S.sesion;
     llamar(it.fn, it.args).then(function (r) {
       if (ses !== S.sesion) return;
+      if (it.fn === "adminLocalEstado" && (!r || !r.ok)) throw new Error(r && r.error || "No se pudo cambiar el estado.");
       colaEnVuelo = false; colaFallos = 0; quitarDeCola(it.id);
       (it.inv || []).forEach(function (f) { olvidar(f); });
       var cb = colaCb[it.id]; delete colaCb[it.id];
@@ -718,11 +719,17 @@
   /* estado del local: tocar para abrir/cerrar a mano */
   function botonEstado(I) {
     var L = I && I.local;
+    var pendienteLocal = COLA.find(function (it) { return it.ses === S.sesion && it.fn === "adminLocalEstado"; });
+    if (L && pendienteLocal) {
+      var modo = pendienteLocal.args[0];
+      L = Object.assign({}, L, { manual: modo === "auto" ? null : modo, abierto: modo === "auto" ? L.abierto : modo === "abierto" });
+    }
     var b = h("button", "estado" + (L ? (L.abierto ? " abierto" : " cerrado") : "")); b.type = "button";
     b.setAttribute("aria-haspopup", "menu");
     b.appendChild(h("i"));
     b.appendChild(h("span", null, L ? (L.abierto ? "Abierto" : "Cerrado") : "…"));
-    if (L) b.appendChild(h("small", null, L.manual ? "manual" : (L.horarioHoy || "")));
+    if (L) b.appendChild(h("small", null, pendienteLocal ? "Por sincronizar" : L.manual ? "manual" : (L.horarioHoy || "")));
+    b.disabled = !!pendienteLocal;
     b.addEventListener("click", function (e) {
       e.stopPropagation(); if (!L) return;
       var viejo = document.querySelector(".menu"); if (viejo) { viejo.remove(); return; }
@@ -730,12 +737,15 @@
       [["abierto", "Abrir ahora"], ["cerrado", "Cerrar ahora"], ["auto", "Seguir el horario"]].forEach(function (o) {
         var x = h("button", (L.manual || "auto") === o[0] ? "on" : "", o[1]); x.type = "button"; x.setAttribute("role", "menuitem");
         x.addEventListener("click", function () {
-          m.remove(); b.disabled = true;
-          llamar("adminLocalEstado", [o[0]]).then(function (r) {
-            if (S.ini && r && r.local) { S.ini.local = r.local; guardarIni(); }
-            toast(o[0] === "auto" ? "Sigue el horario" : o[0] === "abierto" ? "Local abierto" : "Local cerrado");
-            if (S.vista === "inicio") pintar(); sincronizar(true);
-          }).catch(function (x) { b.disabled = false; toast(String(x.message || x)); });
+          m.remove();
+          enviar("adminLocalEstado", [o[0]], {
+            alListo: function (r) {
+              if (S.ini && r && r.local) { S.ini.local = r.local; guardarIni(); }
+              if (S.vista === "inicio") pintar();
+            },
+            alFallar: function () { if (S.vista === "inicio") pintar(); }
+          });
+          if (S.vista === "inicio") pintar();
         });
         m.appendChild(x);
       });
