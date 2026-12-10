@@ -114,10 +114,10 @@
       ["Todos", "lista", { panel: "local", tab: "todos" }], ["Recojo y delivery", "moto", { panel: "local", tab: "llevar" }],
       ["Salón", "mesa", { panel: "local", tab: "salon" }], ["Cobros", "recibo", { panel: "local", tab: "cobros" }],
       ["Tienda", "tienda", { panel: "local", tab: "tienda" }], ["Clientes", "persona", { panel: "local", tab: "clientes" }],
-      ["Cierre", "luna", { panel: "local", tab: "cierre" }], ["Gastos", "lista", { panel: "local", tab: "gastos" }],
+      ["Por cobrar", "recibo", { panel: "local", tab: "creditos" }], ["Gastos", "lista", { panel: "local", tab: "gastos" }],
       ["Pantalla de cocina", "pantallas", { panel: "cocina" }], ["Historial de pedidos", "lista", { nat: "pedidos" }],
       ["Delivery y zonas", "mapa", { id: "delivery", v: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],
-      ["Ajustes de cocina", "cocina", { id: "cocinaCfg", v: "cocina" }]] },
+      ["Ajustes de cocina", "cocina", { id: "cocinaCfg", v: "cocina" }], ["Cierre", "luna", { panel: "local", tab: "cierre" }]] },
     { id: "caja", n: "Caja y cobros", ic: "caja", subs: [
       ["Caja del día", "caja", { nat: "caja" }], ["Historial de cuentas", "recibo", { nat: "cuentas" }], ["Comprobantes", "recibo", { nat: "comprobantes" }],
       ["Historial de gastos", "lista", { nat: "gastos" }], ["Propinas", "persona", { nat: "propinas" }], ["Pagos a repartidores", "moto", { nat: "pagosReparto" }],
