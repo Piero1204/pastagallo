@@ -65,7 +65,7 @@
   var EDAD_REINTENTO_MANUAL = 2 * 86400000 - EDAD_COLA;
   var LECT = { estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, pedidoeditar: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
     l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_mov_detalle: 1, l_cpe_pendientes: 1, cpe_lista: 1, cpe_previa: 1, l_cobros: 1, l_compdatos: 1, l_cpe_estado: 1,
-    l_cpe_datos: 1, l_cpe_pdf: 1, l_comp: 1, l_imp: 1, l_gastos: 1, l_reparto: 1, l_reparto_wa: 1, l_cliente: 1, l_tdatos: 1, l_pedidoed: 1, l_reservas: 1 };
+    l_cpe_datos: 1, l_cpe_pdf: 1, l_comp: 1, l_imp: 1, l_gastos: 1, l_creditos: 1, l_reparto: 1, l_reparto_wa: 1, l_cliente: 1, l_tdatos: 1, l_pedidoed: 1, l_reservas: 1 };
   function esCambio(o) {
     if (!o) return false;
     if (o.mz) return !LECT[o.mz] && !(o.mz === "l_tienda" && o.op === "productos");
@@ -2453,6 +2453,8 @@
     var mesaCobro = S.mesa;
     var idsCuenta = (S.cuenta.pedidos || []).filter(function (p) { return p.id; }).map(function (p) { return p.id; });   // copia al abrir: si la cuenta cambia, el servidor responde cambio:true
     var total = S.cuenta.total, saldo = S.cuenta.saldo != null ? S.cuenta.saldo : total, pagadoAntes = S.cuenta.pagado || 0, metodos = S.metodos, cid = uid();
+    var credito = esLocalRol() && window.PG_LOCAL && window.PG_LOCAL.camposCredito ? window.PG_LOCAL.camposCredito() : null;
+    if (credito) metodos = metodos.concat("Crédito");
     var objetivo = parte ? Math.min(parte.monto, saldo) : saldo;   // lo que se cobra en esta ventana
     var inicial = metodos.filter(function (m) { return sugerido && norm(sugerido).indexOf(norm(m)) >= 0; })[0] || "";
     var pagos = [{ metodo: inicial, monto: objetivo, propina: 0 }];
@@ -2480,7 +2482,7 @@
           w.appendChild(tt);
         }
         var em = p.metodo ? [p.metodo] : [], extra = h("div", "pago__extra");
-        w.appendChild(chips(metodos.map(function (m) { return { v: m, t: m }; }), false, em, function (v) { p.metodo = v[0]; err.textContent = ""; if (/tarjeta/i.test(p.metodo || "") && !comp.tipo && !comp.toco && (S.comprobantes || ["Boleta"]).indexOf("Boleta") >= 0) { comp.tipo = "Boleta"; if (typeof pintarComp === "function") pintarComp(); } pintarExtra(); }));   // con tarjeta va boleta (Piero 5-dic)
+        w.appendChild(chips(metodos.map(function (m) { return { v: m, t: m }; }), false, em, function (v) { p.metodo = v[0]; err.textContent = ""; if (/tarjeta/i.test(p.metodo || "") && !comp.tipo && !comp.toco && (S.comprobantes || ["Boleta"]).indexOf("Boleta") >= 0) { comp.tipo = "Boleta"; if (typeof pintarComp === "function") pintarComp(); } pintarExtra(); verCredito(); }));   // con tarjeta va boleta (Piero 5-dic)
         w.appendChild(extra);
         // Yape / Plin: sin QR en el panel del mozo. Efectivo: calcular el vuelto.
         function pintarExtra() {
@@ -2517,8 +2519,9 @@
         var falta = restante(); if (falta <= 0 && pagos.length) { pagos[pagos.length - 1].monto = r2(pagos[pagos.length - 1].monto / 2); falta = restante(); }
         pagos.push({ metodo: "", monto: Math.max(0, falta), propina: 0 }); pintarPagos();
       }));
-      pintarResumen();
+      pintarResumen(); verCredito();
     }
+    function verCredito() { if (credito) credito.nodo.hidden = !pagos.some(function (p) { return p.metodo === "Crédito"; }); }
     function pintarResumen() {
       var m = modo(), falta = restante(), prop = r2(pagos.reduce(function (a, p) { return a + (Number(p.propina) || 0); }, 0));
       resumen.className = "resumen " + (m ? "ok" : "mal");
@@ -2577,12 +2580,16 @@
       if (m === "total" && comp.tipo === "Boleta" && comp.doc && !/^(\d{8}|\d{11})$/.test(comp.doc.replace(/\D/g, ""))) { err.textContent = "El DNI tiene 8 dígitos."; return; }
       if (m === "total" && comp.tipo === "Boleta" && total > 700 && (!/^(\d{8}|\d{11})$/.test(comp.doc.replace(/\D/g, "")) || comp.razon.trim().length < 3)) { err.textContent = "Boleta de más de S/ 700: SUNAT pide DNI y nombre del cliente."; return; }
       var envio = pagos.filter(function (p) { return (Number(p.monto) || 0) > 0 || (Number(p.propina) || 0) > 0; });
+      var deuda = envio.filter(function (p) { return p.metodo === "Crédito"; });
+      var datosCredito = deuda.length && credito ? credito.leer() : null;
+      if (deuda.length && (!datosCredito || deuda.some(function (p) { return p.propina > 0; }))) { err.textContent = "Completa el crédito y quita su propina."; return; }
       enviando = true; ok.disabled = true; PG_SPINNER(ok, "Guardando");
-      accionMozo({ mz: m === "parcial" ? "cobrarparcial" : "cobrar", t: S.t, mesa: mesaCobro, total: total, pagos: envio, idem: cid, cid: cid, comp: m === "total" && comp.tipo ? comp : null, ids: idsCuenta, pagadoAntes: pagadoAntes, localVista: { pagadoAntes: pagadoAntes },
+      accionMozo({ mz: m === "parcial" ? "cobrarparcial" : "cobrar", t: S.t, mesa: mesaCobro, total: total, pagos: envio, credito: datosCredito, idem: cid, cid: cid, comp: m === "total" && comp.tipo ? comp : null, ids: idsCuenta, pagadoAntes: pagadoAntes, localVista: { pagadoAntes: pagadoAntes },
         parte: parte ? { modo: parte.modo, etiqueta: parte.etiqueta, items: parte.items || [], k: parte.k || 0, n: parte.n || 0 } : (m === "parcial" ? { modo: "persona", etiqueta: "Pago parcial" } : null) }, m === "parcial" ? "Pago registrado" : "Cobro registrado", function () {
         cerrarModal();
         if (m === "total") { delete divEstado[mesaCobro]; S.vista = "mesas"; pintar(); }
       }).then(function (r) {
+        if (r.ok && datosCredito) window.PG_LOCAL.refrescarCreditos();
         enviando = false;
         if (!r.ok) {
           if (r.cambio && r.cuenta && S.mesa === mesaCobro) S.cuenta = r.cuenta;
@@ -2613,7 +2620,7 @@
       }).catch(function () { enviando = false; ok.disabled = false; pintarResumen(); err.textContent = "Sin conexión. Intenta de nuevo (no se cobrará dos veces)."; });
     });
     pintarPagos();
-    abrirModal((parte ? "Cobrar parte · " : "Cobrar ") + etiquetaMesa(S.mesa), cabs.concat([notaDiv, dividirB, zona, compDiv, resumen, err]), [ok]);
+    abrirModal((parte ? "Cobrar parte · " : "Cobrar ") + etiquetaMesa(S.mesa), cabs.concat([notaDiv, dividirB, zona, credito && credito.nodo, compDiv, resumen, err]), [ok]);
     pintarResumen();
   }
 
@@ -2958,6 +2965,9 @@
   function cobrarExt(x) {
     if (x.pendiente || pendiente(/^cobrarext$/, "id", x.id)) { toast("Cobro pendiente.", "mal"); return; }
     var metodos = metodosCanal(x.canal), cid = uid(), pagos = [{ metodo: /efectivo|tarjeta|transf|yape|plin/i.test(x.pago || "") ? (metodos.filter(function (m) { return norm(x.pago).indexOf(norm(m).split(" ")[0]) >= 0; })[0] || "") : "", monto: x.aCobrar, propina: 0 }];
+    var credito = esLocalRol() && window.PG_LOCAL && window.PG_LOCAL.camposCredito && x.origen !== "barra" ? window.PG_LOCAL.camposCredito() : null;
+    if (credito) metodos.push("Crédito");
+    function verCredito() { if (credito) credito.nodo.hidden = !pagos.some(function (p) { return p.metodo === "Crédito"; }); }
     var zona = h("div", "metodos-c"), res = h("div", "tot"), err = h("p", "err"), ok;
     function suma() { return r2(pagos.reduce(function (a, p) { return a + (Number(p.monto) || 0); }, 0)); }
     function pintarP() {
@@ -2967,7 +2977,7 @@
         if (pagos.length > 1) { var tt = h("div", "fila"); tt.appendChild(h("b", null, "Pago " + (i + 1))); tt.appendChild(h("span", "esp")); tt.appendChild(btn("Quitar", "btn peq", function () { pagos.splice(i, 1); pagos[0].monto = r2(x.aCobrar - suma() + (Number(pagos[0].monto) || 0)); pintarP(); })); w.appendChild(tt); }
         var em = [p.metodo];
         var qrx = h("div", "pago__extra");
-        w.appendChild(chips(metodos.map(function (m) { return { v: m, t: m }; }), false, em, function (v) { p.metodo = v[0]; err.textContent = ""; pintarQrCobro(qrx, p.metodo); }));
+        w.appendChild(chips(metodos.map(function (m) { return { v: m, t: m }; }), false, em, function (v) { p.metodo = v[0]; err.textContent = ""; pintarQrCobro(qrx, p.metodo); verCredito(); }));
         w.appendChild(qrx); pintarQrCobro(qrx, p.metodo);
         var f = h("div", "fila"); f.appendChild(h("label", null, "Monto"));
         var mo = h("input", "campo"); mo.type = "number"; mo.inputMode = "decimal"; mo.step = "0.10"; mo.value = p.monto;
@@ -2978,20 +2988,24 @@
         zona.appendChild(w);
       });
       zona.appendChild(btn("Pago mixto: agregar otro método", "btn peq", function () { var falta = r2(x.aCobrar - suma()); pagos.push({ metodo: "", monto: falta > 0 ? falta : 0, propina: 0 }); pintarP(); }));
-      resumen();
+      resumen(); verCredito();
     }
     function resumen() { var f = r2(x.aCobrar - suma()); res.textContent = Math.abs(f) > 0.009 ? (f > 0 ? "Falta " + soles(f) : "Sobra " + soles(-f)) : "✓ Cuadra: " + soles(x.aCobrar); res.className = "tot" + (Math.abs(f) > 0.009 ? " mal" : ""); }
     ok = btn("✓ Registrar cobro", "btn azul", function () {
       if (pagos.some(function (p) { return !p.metodo && (Number(p.monto) || 0) > 0; })) { err.textContent = "Elige el método de cada pago."; return; }
       if (Math.abs(suma() - x.aCobrar) > 0.009) { err.textContent = "Los pagos deben sumar " + soles(x.aCobrar) + "."; return; }
+      var deuda = pagos.filter(function (p) { return p.metodo === "Crédito" && (p.monto > 0 || p.propina > 0); });
+      var datosCredito = deuda.length && credito ? credito.leer() : null;
+      if (deuda.length && (!datosCredito || deuda.some(function (p) { return p.propina > 0; }))) { err.textContent = "Completa el crédito y quita su propina."; return; }
       ok.disabled = true; PG_SPINNER(ok, "Guardando");
-      accionMozo({ mz: "cobrarext", t: S.t, id: x.id, idem: cid, cid: cid, pagos: pagos.filter(function (p) { return (Number(p.monto) || 0) > 0 || (Number(p.propina) || 0) > 0; }) }, "Cobro registrado", cerrarModal).then(function (r) {
+      accionMozo({ mz: "cobrarext", t: S.t, id: x.id, idem: cid, cid: cid, credito: datosCredito, pagos: pagos.filter(function (p) { return (Number(p.monto) || 0) > 0 || (Number(p.propina) || 0) > 0; }) }, "Cobro registrado", cerrarModal).then(function (r) {
         if (!r.ok) { ok.disabled = false; ok.textContent = "✓ Registrar cobro"; err.textContent = r.error || "No se pudo cobrar."; return; }
+        if (datosCredito) window.PG_LOCAL.refrescarCreditos();
         x.pagado = true; if (ok.isConnected) cerrarModal(); toast("✓ Cobrado " + soles(x.aCobrar) + " · pedido #" + x.n, "ok"); S.v = ""; sondear(); if (S.vista === "mesas") pintar();
       }).catch(function () { ok.disabled = false; ok.textContent = "✓ Registrar cobro"; err.textContent = "Sin conexión. Intenta de nuevo (no se cobrará dos veces)."; });
     });
     pintarP();
-    abrirModal("Cobrar · " + (x.canal === "delivery" ? "Delivery " : "Recojo ") + x.nombre + " · " + soles(x.aCobrar), [zona, res, err], [btn("Cancelar", "btn", cerrarModal), ok]);
+    abrirModal("Cobrar · " + (x.canal === "delivery" ? "Delivery " : "Recojo ") + x.nombre + " · " + soles(x.aCobrar), [zona, credito && credito.nodo, res, err], [btn("Cancelar", "btn", cerrarModal), ok]);
   }
 
   /* ---------- mapa de reparto (Leaflet + OpenStreetMap), desplegable y recordado ---------- */

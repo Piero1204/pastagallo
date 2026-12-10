@@ -487,3 +487,18 @@ details.lc-cu--elim{margin-top:12px;padding:10px 14px}details.lc-cu--elim summar
 .lc-t__cuerpo { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
 .lc-captura-mini { flex:none; width:64px; height:64px; padding:0; overflow:hidden; border:1px solid var(--linea); border-radius:8px; background:#fff; font-size:11px; cursor:pointer; }
 .lc-captura-mini img { display:block; width:100%; height:100%; object-fit:contain; }
+
+.lc-cr-form { margin: .65rem 0; }
+.lc-cr-lista { margin-bottom: 1rem; }
+.lc-cr-lista h2 { margin: 0 0 .6rem; font-size: 1.05rem; }
+.lc-cr-card { padding: .65rem 0; border-top: 1px solid var(--linea, #d9cdbb); }
+.lc-cr-card small { display: block; }
+.lc-cr-card p { margin: .25rem 0; }
+.lc-cr-vencido > strong, .lc-cr-vencido > small { color: #b42318; }
+.lc-cr-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .45rem; }
+.lc-cr-acciones summary, .lc-conteo summary { cursor: pointer; }
+.lc-conteo { margin: .75rem 0; }
+.lc-conteo summary { font-weight: 700; min-height: 44px; line-height: 44px; }
+.lc-conteo-fila { display: grid; grid-template-columns: minmax(3.8rem, 1fr) 44px minmax(3rem, .8fr) 44px minmax(4rem, 1fr); align-items: center; gap: .3rem; margin-bottom: .35rem; }
+.lc-conteo-fila .campo, .lc-conteo-fila button { min-width: 0; min-height: 44px; padding: .2rem; text-align: center; font-size: 1.1rem; }
+.lc-conteo-fila b { text-align: right; }

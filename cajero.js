@@ -835,9 +835,10 @@
       /* método de pago */
       var pag = h("div"), grilla = h("div", "cj-metodos");
       pag.appendChild(h("label", "", "Método de pago"));
-      S.metodos.forEach(function (m) {
+      var credito = ctx.camposCredito ? ctx.camposCredito() : null;
+      S.metodos.concat(credito ? ["Crédito"] : []).forEach(function (m) {
         var b = btn(m, "cj-met", function () {
-          metodo = m; Array.prototype.forEach.call(grilla.children, function (x) { x.classList.toggle("on", x === b); });
+          metodo = m; if (credito) credito.nodo.hidden = m !== "Crédito"; Array.prototype.forEach.call(grilla.children, function (x) { x.classList.toggle("on", x === b); });
           // con tarjeta va comprobante (Piero 5-dic): se marca Boleta si aún no eligió; se puede cambiar
           if (/tarjeta/i.test(m) && !compTipo && !compToco && cChips && cChips.children[1]) { compAuto = true; cChips.children[1].click(); compAuto = false; }
           recalcular();
@@ -845,6 +846,7 @@
         b.setAttribute("aria-pressed", "false"); grilla.appendChild(b);
       });
       pag.appendChild(grilla);
+      if (credito) pag.appendChild(credito.nodo);
       /* comprobante */
       var cliSel = null, fTel = entrada("tel", "Celular del cliente (opcional, 9 dígitos)"); fTel.setAttribute("inputmode", "numeric"); fTel.setAttribute("maxlength", "11");
       var bc = h("div", "cj-cli2"); bc.appendChild(h("label", "", "Cliente (opcional)"));
@@ -908,6 +910,10 @@
       function enviar() {
         recalcular(); if (ok.disabled) return;
         var carga = { op: "venta", items: S.carro.map(function (l) { var o = { id: l.id, cant: l.cant }; if (l.tam) o.tam = l.tam; return o; }), metodo: metodo };
+        if (metodo === "Crédito") {
+          carga.credito = credito && credito.leer();
+          if (!carga.credito) { err.textContent = "Completa los datos del crédito."; return; }
+        }
         if (dTipo) carga.descuento = { tipo: dTipo, valor: dVal.value, motivo: dMot.value.trim() };
         if (compTipo) carga.comp = datosComp();
         if (carroImpreso()) carga.sinTicket = true;   // ya se imprimió antes de cobrar: que no salga otra vez

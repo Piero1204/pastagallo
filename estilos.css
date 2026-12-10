@@ -1226,3 +1226,13 @@ body.modo-mesa .linea__info .llevar-chip span,.llevar-chip span{color:inherit}
 .hoja .opcion{border-radius:12px}
 .hoja .opcion:has(input:checked){box-shadow:none;border-width:1.5px}
 .hoja .btn-ped--linea{border-radius:999px}
+
+/* ---- Fotos cuadradas completas y ficha con foto fija (9-dic) ---- */
+.detalle__fw .detalle__foto:not(.detalle__foto--producto):not(.detalle__foto--vacia){height:auto;aspect-ratio:1/1;object-fit:cover}
+.hoja--detalle .hoja__cuerpo.detalle--fija{padding-bottom:0}
+.detalle--fija>.detalle__fw{position:sticky;top:var(--cab-h,60px);z-index:0;margin:0 -18px;padding-bottom:24px;border-radius:0;background:var(--crema-3)}
+.detalle--fija>.detalle__texto{position:relative;z-index:1;margin:-24px -18px 0;padding:20px 18px 26px;background:var(--crema-3);border-radius:22px 22px 0 0;box-shadow:0 -10px 24px rgba(40,20,10,.18);min-height:45vh}
+body.modo-mesa .detalle--fija>.detalle__fw{margin:0 -16px;background:var(--m-bg)}
+body.modo-mesa .detalle--fija>.detalle__texto{margin:-24px -16px 0;padding:20px 16px 26px;background:var(--m-bg)}
+.detalle--fija>.detalle__fw--vacia{position:static}
+body.modo-mesa .detalle--fija .hoja__pie{margin-left:-16px;margin-right:-16px}
