@@ -532,3 +532,11 @@ body.modo-emb .cab{margin-bottom:0}
 @keyframes pgBarra{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (max-width:820px){.stk__barra{bottom:calc(72px + env(safe-area-inset-bottom));left:12px;right:12px;transform:none;border-radius:18px;animation-name:pgSube}.stk__barra span{flex:1}}
 .stk__tam{align-self:flex-start;font-size:.74rem;font-weight:700;color:var(--vino);background:var(--oro-s);border-radius:6px;padding:1px 7px}
+/* ---------- Componentes de stock (10-dic) ---------- */
+.comp{margin-top:8px}.comp__origen{font-size:.8rem;color:var(--aviso);background:var(--aviso-s);border-radius:8px;padding:6px 10px;margin:0 0 10px}
+.comp__lista{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.comp__f{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--sup2);border:1px solid var(--linea);border-radius:12px;padding:8px 10px}
+.comp__cant{width:64px;height:38px;border:1px solid var(--linea2);border-radius:8px;text-align:center;font:700 15px var(--sans)}
+.comp__prod,.comp__tam{height:38px;border:1px solid var(--linea2);border-radius:8px;padding:0 8px;font:500 14px var(--sans);background:var(--sup);min-width:0}
+.comp__prod{flex:1 1 200px}.comp__tam{flex:0 1 130px}
+.comp__t{flex:1;display:flex;flex-direction:column;gap:2px}.comp__t small{color:var(--txt3);font-size:.78rem}
