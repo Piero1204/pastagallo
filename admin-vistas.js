@@ -1426,8 +1426,14 @@
         g.disabled = true; err.textContent = "";
         C.llamar("telegramConfigurar", [o]).then(function (r) {
           g.disabled = false;
-          if (r && r.ok === false) { err.textContent = r.error || "No se pudo guardar."; return; }
-          tk.i.value = ""; gk.i.value = ""; C.toast(r && r.webhook && r.webhook.ok === false ? "Guardado, pero el webhook falló" : "Telegram guardado");
+          tk.i.value = ""; gk.i.value = "";
+          mostrarClaves(r);   // aunque algo más falle, las claves se muestran (solo llegan una vez)
+          if (r && r.ok === false) { err.textContent = r.error || (r.webhook && r.webhook.error ? "Guardado, pero Telegram no aceptó el webhook: " + r.webhook.error : "Guardado con errores."); }
+          else C.toast("Telegram guardado");
+          C.llamar("telegramEstado", []).then(function (s) { st = s; }).catch(function () {});
+        }).catch(function (x) { g.disabled = false; err.textContent = String(x && x.message || x); });
+      });
+      function mostrarClaves(r) {
           res.textContent = "";
           if (r && (r.secretParaCloudflare || r.firmaParaCloudflare)) {
             var a = C.h("div", "tg__cf");
@@ -1440,12 +1446,19 @@
             a.appendChild(C.h("p", "nota", "Luego en Deployments › Retry deployment. Estos valores no se vuelven a mostrar."));
             res.appendChild(a);
           }
-          C.llamar("telegramEstado", []).then(function (s) { st = s; }).catch(function () {});
-        }).catch(function (x) { g.disabled = false; err.textContent = String(x && x.message || x); });
-      });
+      }
       var acc = C.h("div", "acciones");
       acc.appendChild(g);
       acc.appendChild(boton(C, "Enviar prueba", "btn", function () { C.llamar("telegramProbar", []).then(function (r) { if (r && r.ok === false) { err.textContent = r.error || "No se pudo enviar."; return; } var malos = ((r && r.resultados) || []).filter(function (x) { return x && x.ok === false; }); if (malos.length) err.textContent = "No llegó a " + malos.length + " chat(s). Revisa el ID y que hayas escrito /start al bot."; else C.toast("Mensaje enviado"); }).catch(function (x) { err.textContent = String(x && x.message || x); }); }));
+      var bClaves = boton(C, "Generar claves para Cloudflare", "btn", function () {
+        if (!confirm("Se generan claves NUEVAS para Cloudflare y las anteriores dejan de servir. ¿Continuar?")) return;
+        bClaves.disabled = true; err.textContent = "";
+        C.llamar("telegramClavesCloudflare", []).then(function (r) {
+          bClaves.disabled = false; mostrarClaves(r);
+          if (r && r.webhook && r.webhook.ok === false) err.textContent = "Claves generadas, pero Telegram no aceptó el webhook: " + (r.webhook.error || "");
+        }).catch(function (x) { bClaves.disabled = false; err.textContent = String(x && x.message || x); });
+      });
+      acc.appendChild(bClaves);
       acc.appendChild(boton(C, "Activar avisos automáticos", "btn", function () { C.llamar("telegramInstalar", []).then(function (r) { if (r && r.ok === false) { err.textContent = r.error || "No se pudieron activar."; return; } C.toast("Avisos activados"); }).catch(function (x) { err.textContent = String(x && x.message || x); }); }));
       t.appendChild(acc); t.appendChild(err); t.appendChild(res);
       cuerpo.appendChild(t);
