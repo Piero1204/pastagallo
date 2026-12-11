@@ -451,3 +451,37 @@ body.modo-emb .cab{margin-bottom:0}
   body.modo-emb .emb__carga.pg-espera-inicial { position: fixed; inset: 0; z-index: 60; border-radius: 0; }
 }
 .acceso__cambiar { margin-top: 8px; }
+
+/* ---------- capa visual moderna (10-dic) ---------- */
+:root{--sombra:0 1px 2px rgba(31,26,23,.04),0 8px 24px -10px rgba(31,26,23,.10);--sombra-h:0 2px 4px rgba(31,26,23,.05),0 16px 34px -12px rgba(31,26,23,.18);--ease:cubic-bezier(.2,.7,.2,1)}
+.kpi,.tarj{transition:box-shadow .22s var(--ease),transform .22s var(--ease),border-color .22s}
+@media (hover:hover){.kpi:hover,.tarj:not(.tarj--tabla):hover{box-shadow:var(--sombra-h);transform:translateY(-1px)}}
+.kpi{position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--oro);opacity:.55}
+.kpi--mal::before{background:var(--mal)}.kpi--aviso::before{background:var(--aviso)}
+.kpi__v{font-size:1.75rem}
+.lat__it{transition:background .18s var(--ease),color .18s var(--ease)}
+.lat__it.on{box-shadow:inset 3px 0 0 var(--vino)}
+.btn{transition:background .15s,border-color .15s,transform .1s}
+.btn:active:not(:disabled){transform:scale(.98)}
+.campo input{transition:border-color .15s,box-shadow .15s}
+.vista-entra>*{animation:pgSube .38s var(--ease) both}
+.vista-entra>*:nth-child(2){animation-delay:.04s}.vista-entra>*:nth-child(3){animation-delay:.08s}
+.vista-entra>*:nth-child(4){animation-delay:.12s}.vista-entra>*:nth-child(n+5){animation-delay:.16s}
+@keyframes pgSube{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.acceso__c{animation:pgSube .45s var(--ease) both;border-radius:24px;box-shadow:0 24px 60px -24px rgba(31,26,23,.28)}
+@media (prefers-reduced-motion:reduce){.vista-entra>*,.acceso__c{animation:none}.kpi,.tarj,.lat__it,.btn{transition:none}}
+/* ---------- vincular dispositivo (10-dic) ---------- */
+.acceso__sub{margin:-12px 0 18px;color:var(--txt2);font-size:.92rem}
+.acceso__codigo{text-transform:uppercase;letter-spacing:.35em;font:700 1.25rem/1 var(--sans)!important;text-align:center}
+.acceso__ayuda,.vinc__ayuda{color:var(--txt2);font-size:.84rem;line-height:1.45;margin:12px 0 0}
+.vinc{padding:22px 22px 18px}.vinc h2{font-size:1.1rem;margin-bottom:6px}
+.vinc__codigo{margin:18px 0 6px;text-align:center;font:700 2.2rem/1 var(--sans);letter-spacing:.12em;color:var(--vino);background:var(--oro-s);border-radius:14px;padding:18px 8px;animation:pgSube .35s var(--ease) both}
+.vinc__vence{text-align:center;color:var(--txt2);font-size:.86rem;margin:0 0 14px;font-variant-numeric:tabular-nums}
+.lat__vinc{display:block;width:100%;margin:0 0 8px;padding:9px 12px;border:1px dashed var(--linea2);border-radius:var(--r2);background:none;color:var(--txt2);font-size:.82rem;text-align:left}
+.lat__vinc:hover{border-color:var(--oro);color:var(--vino)}
+@media (max-width:700px){.mods{grid-template-columns:minmax(0,1fr)}.mod{min-width:0;max-width:100%}}
+.mod{min-width:0}
+/* ---------- Telegram (10-dic) ---------- */
+.tg__cf{margin-top:14px;padding:14px;border:1px solid var(--oro);border-radius:var(--r2);background:var(--oro-s);display:flex;flex-direction:column;gap:8px}
+.tg__var{display:flex;align-items:center;gap:8px}.tg__var code{min-width:86px;font-weight:700}.tg__var input{flex:1;min-width:0;height:38px;border:1px solid var(--linea2);border-radius:8px;padding:0 10px;font:500 13px ui-monospace,monospace}
