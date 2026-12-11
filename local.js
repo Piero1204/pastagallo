@@ -23,6 +23,7 @@
     ["clientes", "Clientes", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-5-6"],
     ["creditos", "Por cobrar", "M4 5h16v14H4zM8 10h8M8 14h5"],
     ["gastos", "Gastos", "M3 6h18v13H3zM3 10h18M7 15h4"],
+    ["stock", "Stock", "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"],
     ["cierre", "Cierre", "M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9zM8 13h4M8 17h7"]
   ];
   var NOMBRE_TAB = {}; TABS.forEach(function (t) { NOMBRE_TAB[t[0]] = t[1]; });
@@ -207,6 +208,7 @@
     else if (tab === "tienda") vistaTienda(w);
     else if (tab === "cierre") vistaCierre(w);
     else if (tab === "gastos") vistaGastos(w);
+    else if (tab === "stock") vistaStock(w);
     else if (tab === "creditos") vistaCreditos(w, false);
     else vistaClientes(w);
     main.appendChild(w);
@@ -219,6 +221,7 @@
     if (tab === "cobros") return "Todo lo cobrado (salón, recojo, delivery y tienda) con su boleta o factura";
     if (tab === "tienda") return "Venta de mostrador y compras · sin totales de caja";
     if (tab === "cierre") return "Resumen del día, cuadre de caja y qué queda en tienda";
+    if (tab === "stock") return "Productos sin cocina: cuántas unidades hay ahora";
     if (tab === "gastos" || tab === "creditos") return "";
     return "Busca por nombre o celular";
   }
@@ -253,6 +256,7 @@
     if (tab === "cierre") return base.concat([CI.ts, CI.pidiendo]).join("|");
     if (tab === "creditos") return base.concat([min, CR.version]).join("|");
     if (tab === "gastos") return base.concat([GA.ts, GA.err, GA.pidiendo]).join("|");
+    if (tab === "stock") return base.concat([ST.ts, ST.err, ST.pidiendo, ST.q]).join("|");
     return base.concat([CLI.ts, CLI.tsTodos || 0, CLI.cargandoTodos]).join("|");
   }
   function firmaAgotados() { return Object.keys(MZ.PROD).filter(function (k) { return MZ.PROD[k].agotado; }).join(","); }
@@ -2608,6 +2612,70 @@
       : function (a, b) { return fechaNum(b.ultimo) - fechaNum(a.ultimo); });
     return l;
   }
+  /* =========================== STOCK (Piero 10-dic) ===========================
+     Productos de la carta que no pasan por cocina (sin tienda): conteo de unidades y mínimo. Se descuenta solo al vender. */
+  var ST = { d: null, ts: 0, pidiendo: false, err: "", q: "" };
+  try { ST.d = JSON.parse(localStorage.getItem("pg-local-stock") || "null"); } catch (e) { ST.d = null; }
+  function pedirStock(forzar) {
+    if (ST.pidiendo || (!forzar && ST.ts && Date.now() - ST.ts < 30000)) return;
+    ST.pidiendo = true;
+    accion({ mz: "l_stock_listar" }).then(function (r) { ST.d = r.productos || []; ST.err = ""; ST.ts = Date.now(); try { localStorage.setItem("pg-local-stock", JSON.stringify(ST.d)); } catch (e) {} })
+      .catch(function (e) { ST.err = errTxt(e); })
+      .then(function () { ST.pidiendo = false; if (S.pest === "stock") MZ.pintar(); });
+  }
+  function vistaStock(w) {
+    pedirStock(false);
+    var lista = ST.d;
+    if (!lista) { w.appendChild(ST.err ? h("p", "lc-vacio", ST.err) : PG_SPINNER(h("p", "vacio pg-espera-inicial"))); return; }
+    var bus = h("input", "campo lc-stock__bus"); bus.type = "search"; bus.placeholder = "Buscar producto"; bus.value = ST.q;
+    bus.addEventListener("input", function () { ST.q = bus.value; pintarLista(); });
+    var bajos = lista.filter(function (p) { return p.bajo; }).length;
+    var cab = h("div", "lc-stock__cab"); cab.appendChild(bus);
+    cab.appendChild(h("span", "lc-stock__res" + (bajos ? " mal" : ""), bajos ? bajos + " por reponer" : "Todo con stock"));
+    w.appendChild(cab);
+    var cont = h("div", "lc-stock"); w.appendChild(cont);
+    function pintarLista() {
+      cont.textContent = "";
+      var q = MZ.norm ? MZ.norm(ST.q) : String(ST.q).toLowerCase();
+      var l = lista.filter(function (p) { var n = MZ.norm ? MZ.norm(p.nombre) : String(p.nombre).toLowerCase(); return !q || n.indexOf(q) >= 0; })
+        .sort(function (a, b) { return (b.bajo ? 1 : 0) - (a.bajo ? 1 : 0) || String(a.nombre).localeCompare(String(b.nombre), "es"); });
+      if (!l.length) { cont.appendChild(h("p", "lc-vacio", "Sin productos.")); return; }
+      l.forEach(function (p) { cont.appendChild(filaStock(p)); });
+    }
+    pintarLista();
+  }
+  function filaStock(p) {
+    var f = h("div", "lc-stock__f" + (p.bajo ? " bajo" : ""));
+    var n = h("div", "lc-stock__n"); n.appendChild(h("b", null, p.nombre));
+    var fc = p.ultimoConteo && p.ultimoConteo.fecha, fd = fc ? new Date(isFinite(Number(fc)) ? Number(fc) : fc) : null;
+    var ft = fd && !isNaN(fd) ? fd.toLocaleString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+    n.appendChild(h("small", null, p.ultimoConteo ? "Contado " + ft + (p.ultimoConteo.usuario ? " · " + p.ultimoConteo.usuario : "") : "Sin conteo"));
+    f.appendChild(n);
+    f.appendChild(h("div", "lc-stock__hay", p.stock == null ? "—" : String(p.stock)));
+    function numero(v, ph, et) {
+      var w = h("label", "lc-stock__in"); w.appendChild(h("span", null, et));
+      var c = h("div", "lc-stock__ctl"), i = h("input", "campo"); i.type = "number"; i.inputMode = "numeric"; i.min = "0"; i.step = "1"; i.placeholder = ph; if (v != null) i.value = v;
+      var menos = btn("−", "btn peq", function () { i.value = Math.max(0, (Number(i.value) || 0) - 1); }), mas = btn("+", "btn peq", function () { i.value = (Number(i.value) || 0) + 1; });
+      menos.setAttribute("aria-label", "Restar uno"); mas.setAttribute("aria-label", "Sumar uno");
+      c.appendChild(menos); c.appendChild(i); c.appendChild(mas); w.appendChild(c); return { w: w, i: i };
+    }
+    var cant = numero(null, p.stock == null ? "0" : String(p.stock), "Hay ahora"), min = numero(p.minimo, "0", "Mínimo");
+    f.appendChild(cant.w); f.appendChild(min.w);
+    var g = btn("Guardar", "btn peq prim", function () {
+      var c = cant.i.value === "" ? (p.stock == null ? NaN : p.stock) : Number(cant.i.value), m = min.i.value === "" ? (p.minimo || 0) : Number(min.i.value);
+      if (!isFinite(c) || c < 0 || Math.floor(c) !== c || !isFinite(m) || m < 0 || Math.floor(m) !== m) { MZ.toast("Escribe números enteros.", "mal"); return; }
+      // al instante en pantalla; el servidor confirma en segundo plano
+      p.stock = c; p.minimo = m; p.bajo = c <= 0 || c < m; p.ultimoConteo = { fecha: new Date().toISOString(), cantidad: c, usuario: "Ahora" };
+      try { localStorage.setItem("pg-local-stock", JSON.stringify(ST.d)); } catch (e) {}
+      ST.ts = Date.now(); MZ.pintar(); MZ.toast("Stock guardado", "ok");
+      accion({ mz: "l_stock_contar", id: p.id, cantidad: c, minimo: m, idem: MZ.uid ? MZ.uid() : String(Date.now()) })
+        .then(function (r) { if (r && r.producto) { Object.assign(p, r.producto); try { localStorage.setItem("pg-local-stock", JSON.stringify(ST.d)); } catch (e) {} if (S.pest === "stock") MZ.pintar(); } })
+        .catch(function (e) { MZ.toast("No se guardó el stock de " + p.nombre + ": " + errTxt(e), "mal"); ST.ts = 0; pedirStock(true); });
+    });
+    f.appendChild(g);
+    return f;
+  }
+
   /* =========================== GASTOS (Piero 6-dic) ===========================
      Gastos pagados con el efectivo de la caja: descuentan del efectivo esperado y entran al cierre. */
   function pedirGastos(forzar) {

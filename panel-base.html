@@ -20,6 +20,9 @@
 <script>
 /* El código privado llega en el fragmento del enlace. Solo su huella identifica las cachés. */
 (function panelWeb(API, K, clave, montado, revalidar) {
+  /* 10-dic: el acceso puede ser la clave de 45 caracteres (arranque) o el token del dispositivo vinculado ("d:" + 48 hex). */
+  var TOK = String(K || ''), D = /^d:[a-f0-9]{48}$/.test(TOK) ? TOK.slice(2) : '';
+  if (D) K = '';
   var embed = window.parent !== window && new URLSearchParams(location.search).get('embed') === '1';
   if (embed) document.documentElement.classList.add('pg-embed');
   var prefijo = clave && 'pgc:' + clave + ':';
@@ -42,13 +45,15 @@
   var sucioDesde = -1, limpio = Object.create(null);
 
   function peticion(fn, args) {
-    return fetch(API, { method: 'POST', body: JSON.stringify({ ext: 'admin', k: K, fn: fn, args: args }) })
+    var cuerpo = { ext: 'admin', fn: fn, args: args };
+    if (K) cuerpo.k = K; else { cuerpo.disp = D; if (fn === '__html' && !args) { try { cuerpo.args = [sessionStorage.getItem('pg-sesion') || '']; } catch (e) { cuerpo.args = ['']; } } }
+    return fetch(API, { method: 'POST', body: JSON.stringify(cuerpo) })
       .then(function (r) { return r.json(); });
   }
 
   function huella() {
     return Promise.resolve().then(function () {
-      return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(K));
+      return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(K || ('d:' + D)));
     }).then(function (buffer) {
       var bytes = new Uint8Array(buffer), hex = '', i;
       for (i = 0; i < bytes.length; i++) hex += ('0' + bytes[i].toString(16)).slice(-2);
@@ -281,7 +286,7 @@
       return;
     }
     if (embed) html = html.replace(/(<base\b[^>]*\btarget\s*=\s*)["']_top["']/i, '$1"_self"');
-    var args = JSON.stringify([API, K, id, true, desdeCache]).replace(/</g, '\\u003c');
+    var args = JSON.stringify([API, K || ('d:' + D), id, true, desdeCache]).replace(/</g, '\\u003c');
     var shim = '(' + panelWeb + ').apply(null,' + args + ');';
     html = html.replace(/<head>/i, function (head) {
       return head + '<meta name="robots" content="noindex"><link rel="icon" href="favicon.png"><script>' + shim + '<\/script>';
@@ -291,7 +296,7 @@
     document.close();
   }
 
-  if (!API || K.length !== 45) {
+  if (!API || (K.length !== 45 && !D)) {
     document.title = 'Página no encontrada';
     fallo('Página no encontrada.', false);
     return;

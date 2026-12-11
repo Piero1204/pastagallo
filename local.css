@@ -502,3 +502,17 @@ details.lc-cu--elim{margin-top:12px;padding:10px 14px}details.lc-cu--elim summar
 .lc-conteo-fila { display: grid; grid-template-columns: minmax(3.8rem, 1fr) 44px minmax(3rem, .8fr) 44px minmax(4rem, 1fr); align-items: center; gap: .3rem; margin-bottom: .35rem; }
 .lc-conteo-fila .campo, .lc-conteo-fila button { min-width: 0; min-height: 44px; padding: .2rem; text-align: center; font-size: 1.1rem; }
 .lc-conteo-fila b { text-align: right; }
+/* ---------- Stock sin cocina (10-dic) ---------- */
+.lc-stock__cab{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.lc-stock__bus{flex:1;min-width:200px;max-width:360px}
+.lc-stock__res{font-weight:700;font-size:13px;color:var(--ok,#2f7d4f)}.lc-stock__res.mal{color:var(--mal,#b3261e)}
+.lc-stock{display:flex;flex-direction:column;gap:8px}
+.lc-stock__f{display:grid;grid-template-columns:minmax(160px,1fr) 64px auto auto auto;align-items:end;gap:12px;background:#fff;border:1px solid var(--linea);border-radius:14px;padding:12px 14px;box-shadow:var(--sombra)}
+.lc-stock__f.bajo{border-color:#efb8b2;background:#fff8f7}
+.lc-stock__n{display:flex;flex-direction:column;gap:2px;align-self:center}.lc-stock__n small{color:var(--gris);font-size:12px}
+.lc-stock__hay{align-self:center;text-align:center;font:800 26px/1 var(--sans,inherit);font-variant-numeric:tabular-nums}
+.lc-stock__f.bajo .lc-stock__hay{color:var(--mal,#b3261e)}
+.lc-stock__in span{display:block;font-size:12px;color:var(--gris);margin-bottom:4px}
+.lc-stock__ctl{display:flex;align-items:center;gap:4px}.lc-stock__ctl .campo{width:72px;text-align:center;font-size:17px}
+.lc-stock__ctl .btn{min-width:40px;height:40px;font-size:18px}
+@media (max-width:760px){.lc-stock__f{grid-template-columns:1fr 56px;align-items:center}.lc-stock__in,.lc-stock__f>.btn{grid-column:1/-1}}

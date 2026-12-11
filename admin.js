@@ -27,6 +27,9 @@
     pon(LS, "pg-adm-k", K);
     if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
   }
+  /* 10-dic: dispositivo vinculado (token de 48 hex). Si existe, las llamadas usan el token y no la clave compartida. */
+  function dispActual() { var d = lee(LS, "pg-disp"); return /^[a-f0-9]{48}$/.test(d) ? d : ""; }
+  function accesoEmb() { return dispActual() ? "d:" + dispActual() : K; }
   var enlace = codigoAcceso(location.href);
   if (enlace) guardarAcceso(enlace);
   else K = codigoAcceso(lee(LS, "pg-adm-k"));
@@ -114,7 +117,7 @@
       ["Todos", "lista", { panel: "local", tab: "todos" }], ["Recojo y delivery", "moto", { panel: "local", tab: "llevar" }],
       ["Salón", "mesa", { panel: "local", tab: "salon" }], ["Cobros", "recibo", { panel: "local", tab: "cobros" }],
       ["Tienda", "tienda", { panel: "local", tab: "tienda" }], ["Clientes", "persona", { panel: "local", tab: "clientes" }],
-      ["Por cobrar", "recibo", { panel: "local", tab: "creditos" }], ["Gastos", "lista", { panel: "local", tab: "gastos" }],
+      ["Por cobrar", "recibo", { panel: "local", tab: "creditos" }], ["Gastos", "lista", { panel: "local", tab: "gastos" }], ["Stock", "almacen", { panel: "local", tab: "stock" }],
       ["Pantalla de cocina", "pantallas", { panel: "cocina" }], ["Historial de pedidos", "lista", { nat: "pedidos" }],
       ["Delivery y zonas", "mapa", { id: "delivery", v: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],
       ["Ajustes de cocina", "cocina", { id: "cocinaCfg", v: "cocina" }], ["Cierre", "luna", { panel: "local", tab: "cierre" }]] },
@@ -142,7 +145,7 @@
       ["Local y horarios", "reloj", { id: "comercio", v: "comercio" }, "Operación"], ["Mesas y QR", "mesa", { id: "mesas", v: "mesas" }, "Operación"],
       ["Reglas del salón", "lista", { id: "reglas", v: "personal", x: { sel: '[data-s="reglas"]' } }, "Operación"],
       ["Computadora e impresora", "impresora", { id: "impresora", v: "personal", x: { sel: '[data-s="local"]' } }, "Equipos"],
-      ["Ajustes generales", "config", { id: "ajustes", v: "ajustes" }, "Sistema"], ["Datos (hojas)", "tabla", { id: "hojas", v: "hojas" }, "Sistema"]] }
+      ["Ajustes generales", "config", { id: "ajustes", v: "ajustes" }, "Sistema"], ["Telegram", "config", { nat: "telegram" }, "Sistema"], ["Datos (hojas)", "tabla", { id: "hojas", v: "hojas" }, "Sistema"]] }
   ];
   function visible(x) { return !x[2].oculto; }
   function modPorId(id) { return MODS.filter(function (m) { return m.id === id; })[0]; }
@@ -159,14 +162,18 @@
 
   /* ---------- servidor ---------- */
   function llamar(fn, args) {
-    if (!API || !K) return Promise.reject(new Error("Enlace no válido."));
+    var D = dispActual();
+    if (!API || (!K && !D)) return Promise.reject(new Error("Este equipo no está vinculado."));
     var a = (args || []).slice(), ses = S.sesion; if (fn !== "iniciarSesion") a.unshift(ses);
-    return fetch(API, { method: "POST", body: JSON.stringify({ ext: "admin", k: K, fn: fn, args: a }) })
+    var cuerpo = { ext: "admin", fn: fn, args: a };
+    if (D && !(fn === "iniciarSesion" && a.length > 1)) cuerpo.disp = D; else cuerpo.k = K;
+    return fetch(API, { method: "POST", body: JSON.stringify(cuerpo) })
       .then(function (r) { return r.json(); }, function (e) { var x = new Error("Sin conexión."); x.red = true; throw x; })
       .then(function (r) {
         if (r && r.ok) return r.r;
         var m = (r && r.error) || "No se pudo completar.";
         if (/SESION_VENCIDA/.test(m)) { if (ses && ses === S.sesion) salir(true); throw new Error("Tu sesión terminó."); }
+        if (cuerpo.disp && /^No encontrado/.test(m) && fn !== "iniciarSesion") { pon(LS, "pg-disp", ""); S.sesion = ""; pon(SS, "pg-sesion", ""); pantallaAcceso("Este equipo fue desvinculado."); throw new Error("Este equipo fue desvinculado."); }
         throw new Error(m);
       });
   }
@@ -178,41 +185,111 @@
     c.appendChild(h("div", "acceso__logo", "PG"));
     c.appendChild(h("h1", null, "Pasta Gallo"));
     var f = h("form"); f.noValidate = true;
-    var disp = lee(LS, "pg-disp");
+    var disp = dispActual(), err = h("p", "err", msg || ""); err.setAttribute("role", "alert");
+    /* Sin token ni enlace: vincular este dispositivo con el código que se genera en un equipo ya vinculado. */
+    if (!disp && !K) {
+      c.appendChild(h("p", "acceso__sub", "Vincular este dispositivo"));
+      var lCod = campo("Código de vinculación", "text", "one-time-code"); lCod.i.maxLength = 12; lCod.i.autocapitalize = "characters"; lCod.i.spellcheck = false; lCod.i.classList.add("acceso__codigo"); f.appendChild(lCod.w);
+      var lEq = campo("Nombre de este equipo", "text", "off"); lEq.i.maxLength = 60; lEq.i.placeholder = "Celular de Piero"; f.appendChild(lEq.w);
+      var bV = h("button", "btn btn--p btn--ancho", "Vincular"); bV.type = "submit"; f.appendChild(bV); f.appendChild(err);
+      f.appendChild(h("p", "acceso__ayuda", "El código se genera en Administración › Vincular otro dispositivo, desde un equipo ya vinculado. Vence en 10 minutos."));
+      var enl = h("button", "btn btn--ancho acceso__cambiar", "Tengo el enlace de acceso"); enl.type = "button";
+      enl.onclick = function () { pantallaEnlace(""); }; f.appendChild(enl);
+      f.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var cod = String(lCod.i.value || "").trim().toUpperCase().replace(/[^0-9A-Z]/g, "");
+        if (cod.length !== 8) { err.textContent = "El código tiene 8 caracteres."; lCod.i.focus(); return; }
+        var eq = String(lEq.i.value || "").trim() || ((navigator.platform || "Equipo") + " · admin");
+        bV.disabled = true; PG_SPINNER(bV, "Vinculando"); err.textContent = "";
+        fetch(API, { method: "POST", body: JSON.stringify({ ext: "vinculoCanjear", codigo: cod, equipo: eq }) }).then(function (r) { return r.json(); }).then(function (r) {
+          if (r && r.ok && r.disp) { pon(LS, "pg-disp", r.disp); S.sesion = ""; pon(SS, "pg-sesion", ""); pantallaAcceso(""); return; }
+          var m = r && r.error;
+          throw new Error(m === "VINCULO_LIMITE" ? "Demasiados intentos. Genera un código nuevo." : m === "EQUIPO_REQUERIDO" ? "Escribe el nombre del equipo." : "Código inválido o vencido.");
+        }).catch(function (x) { bV.disabled = false; bV.textContent = "Vincular"; err.textContent = x && x.red !== undefined ? "Sin conexión." : String(x && x.message || "Sin conexión."); });
+      });
+      c.appendChild(f); w.appendChild(c); app.appendChild(w);
+      setTimeout(function () { lCod.i.focus(); }, 30);
+      return;
+    }
     var lN = null;
     if (K && !disp) { lN = campo("Tu nombre", "text", "name"); f.appendChild(lN.w); }
-    var lC = campo(K ? "Contraseña" : "Enlace o código de acceso", "password", K ? "current-password" : "off");
+    var lC = campo("Contraseña", "password", "current-password");
     lC.i.spellcheck = false; lC.i.autocapitalize = "none"; f.appendChild(lC.w);
     var b = h("button", "btn btn--p btn--ancho", "Entrar"); b.type = "submit"; f.appendChild(b);
-    var err = h("p", "err", msg || ""); f.appendChild(err);
-    err.setAttribute("role", "alert");
+    f.appendChild(err);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
-      if (!K) {
-        var codigo = codigoAcceso(lC.i.value);
-        if (!codigo) { err.textContent = "Enlace o código inválido."; lC.i.focus(); return; }
-        guardarAcceso(codigo);
-        S.sesion = ""; pon(SS, "pg-sesion", "");
-        pantallaAcceso("");
-        return;
-      }
       if (!lC.i.value) { lC.i.focus(); return; }
       b.disabled = true; PG_SPINNER(b, "Ingresando"); err.textContent = "";
-      llamar("iniciarSesion", [lC.i.value, lN ? lN.i.value : "", disp, (navigator.platform || "") + " · admin"]).then(function (r) {
+      var args = disp ? [lC.i.value] : [lC.i.value, lN ? lN.i.value : "", "", (navigator.platform || "") + " · admin"];
+      llamar("iniciarSesion", args).then(function (r) {
         S.sesion = r.sesion; pon(SS, "pg-sesion", r.sesion); if (r.nombre) { S.nombre = r.nombre; pon(LS, "pg-nombre", r.nombre); } if (r.disp) pon(LS, "pg-disp", r.disp);
         iniciar();
       }).catch(function (x) {
         b.disabled = false; b.textContent = "Entrar"; err.textContent = String(x && x.message || x);
+        if (disp && /No encontrado/.test(err.textContent)) { pon(LS, "pg-disp", ""); pantallaAcceso(K ? "Este equipo fue desvinculado. Entra con tu nombre y contraseña." : "Este equipo fue desvinculado. Vincúlalo de nuevo."); return; }
         if (/Escribe tu nombre/.test(err.textContent)) { pon(LS, "pg-disp", ""); pantallaAcceso(err.textContent); }
       });
     });
-    if (K) {
-      var cambiar = h("button", "btn btn--ancho acceso__cambiar", "Cambiar acceso"); cambiar.type = "button";
-      cambiar.onclick = function () { K = ""; pon(LS, "pg-adm-k", ""); pantallaAcceso(""); };
-      f.appendChild(cambiar);
-    }
     c.appendChild(f); w.appendChild(c); app.appendChild(w);
     setTimeout(function () { (lN ? lN.i : lC.i).focus(); }, 30);
+  }
+  /* Arranque con el enlace privado (solo para el primer equipo o si se pierden todos los vinculados). */
+  function pantallaEnlace(msg) {
+    app.textContent = "";
+    var w = h("main", "acceso"), c = h("div", "acceso__c");
+    c.appendChild(h("div", "acceso__logo", "PG")); c.appendChild(h("h1", null, "Pasta Gallo"));
+    var f = h("form"); f.noValidate = true;
+    var lC = campo("Enlace o código de acceso", "password", "off"); lC.i.spellcheck = false; lC.i.autocapitalize = "none"; f.appendChild(lC.w);
+    var b = h("button", "btn btn--p btn--ancho", "Continuar"); b.type = "submit"; f.appendChild(b);
+    var err = h("p", "err", msg || ""); err.setAttribute("role", "alert"); f.appendChild(err);
+    var vol = h("button", "btn btn--ancho acceso__cambiar", "Volver"); vol.type = "button"; vol.onclick = function () { pantallaAcceso(""); }; f.appendChild(vol);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var codigo = codigoAcceso(lC.i.value);
+      if (!codigo) { err.textContent = "Enlace o código inválido."; lC.i.focus(); return; }
+      guardarAcceso(codigo); S.sesion = ""; pon(SS, "pg-sesion", ""); pantallaAcceso("");
+    });
+    c.appendChild(f); w.appendChild(c); app.appendChild(w);
+    setTimeout(function () { lC.i.focus(); }, 30);
+  }
+  /* Genera un código de un solo uso para vincular otro equipo (pide la contraseña). */
+  function vincularOtro() {
+    var fondo = h("div", "vent__fondo"), v = h("div", "vent vinc"); v.setAttribute("role", "dialog"); v.setAttribute("aria-label", "Vincular otro dispositivo");
+    v.appendChild(h("h2", null, "Vincular otro dispositivo"));
+    var cuerpo = h("div", "vinc__c"); v.appendChild(cuerpo);
+    function cerrar() { clearInterval(v._t); fondo.remove(); }
+    fondo.addEventListener("click", function (e) { if (e.target === fondo) cerrar(); });
+    function pedir(msg) {
+      cuerpo.textContent = "";
+      var f = h("form"); f.noValidate = true;
+      f.appendChild(h("p", "vinc__ayuda", "Confirma tu contraseña para generar un código de un solo uso. Vence en 10 minutos."));
+      var lC = campo("Contraseña", "password", "current-password"); f.appendChild(lC.w);
+      var err = h("p", "err", msg || ""); err.setAttribute("role", "alert");
+      var b = h("button", "btn btn--p btn--ancho", "Generar código"); b.type = "submit"; f.appendChild(b); f.appendChild(err);
+      var c2 = h("button", "btn btn--ancho acceso__cambiar", "Cancelar"); c2.type = "button"; c2.onclick = cerrar; f.appendChild(c2);
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); if (!lC.i.value) { lC.i.focus(); return; }
+        b.disabled = true; PG_SPINNER(b, "Generando"); err.textContent = "";
+        llamar("vinculoCrear", [lC.i.value]).then(mostrar).catch(function (x) {
+          var m = String(x && x.message || x);
+          if (/DISPOSITIVO_REQUERIDO/.test(m)) m = "Este equipo entró con el enlace. Cierra sesión y vuelve a entrar para vincularlo primero.";
+          pedir(m);
+        });
+      });
+      cuerpo.appendChild(f); setTimeout(function () { lC.i.focus(); }, 30);
+    }
+    function mostrar(r) {
+      cuerpo.textContent = "";
+      cuerpo.appendChild(h("p", "vinc__ayuda", "En el equipo nuevo abre pastagallo.pages.dev/g y escribe este código:"));
+      cuerpo.appendChild(h("div", "vinc__codigo", String(r.codigo || "").replace(/(.{4})/, "$1 ")));
+      var rel = h("p", "vinc__vence"); cuerpo.appendChild(rel);
+      function tic() { var s = Math.max(0, Math.round((Number(r.vence) - Date.now()) / 1000)); rel.textContent = s ? "Vence en " + Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) : "Venció. Genera otro."; if (!s) clearInterval(v._t); }
+      tic(); v._t = setInterval(tic, 1000);
+      var ok = h("button", "btn btn--p btn--ancho", "Listo"); ok.type = "button"; ok.onclick = cerrar; cuerpo.appendChild(ok);
+    }
+    pedir("");
+    fondo.appendChild(v); document.body.appendChild(fondo);
   }
   function campo(t, tipo, auto) { var w = h("label", "campo"); w.appendChild(h("span", null, t)); var i = h("input"); i.type = tipo; i.autocomplete = auto; w.appendChild(i); return { w: w, i: i }; }
   function salir(vencida) {
@@ -285,7 +362,9 @@
     var pie = h("div", "lat__pie");
     var who = h("div", "lat__yo"); who.appendChild(h("span", "av", String(S.nombre || "A").charAt(0).toUpperCase())); who.appendChild(h("span", null, String(S.nombre || "Administración").split(" ")[0]));
     var bs = h("button", "lat__salir"); bs.type = "button"; bs.setAttribute("aria-label", "Cerrar sesión"); bs.title = "Cerrar sesión"; bs.appendChild(ico("salir"));
-    bs.addEventListener("click", function () { salir(false); }); who.appendChild(bs); pie.appendChild(who); lat.appendChild(pie);
+    bs.addEventListener("click", function () { salir(false); }); who.appendChild(bs);
+    var bv = h("button", "lat__vinc"); bv.type = "button"; bv.appendChild(h("span", null, "Vincular otro dispositivo")); bv.addEventListener("click", vincularOtro);
+    pie.appendChild(bv); pie.appendChild(who); lat.appendChild(pie);
     barraM.textContent = "";
     [{ id: "inicio", n: "Inicio", ic: "inicio" }, { id: "operaciones", n: "Todos", s: "p-local-todos", ic: "pedidos" }, { id: "caja", n: "Caja", ic: "caja" }, { id: "operaciones", s: "p-local-salon", n: "Salón", ic: "mesa" }, { id: "mas", n: "Más", ic: "menu" }].forEach(function (M) {
       var on = (S.vista === M.id && (!M.s || S.sub === M.s)) ||
@@ -301,6 +380,13 @@
     S.vista = v; S.sub = sub || (v === "operaciones" ? "p-local-todos" : ""); pintarNav();
     if (!sinHistorial) try { history.pushState({ v: v, s: S.sub }, "", urlDe(v, S.sub)); } catch (e) {}
     pintar(); window.scrollTo(0, 0); cont.scrollTop = 0;
+    animarVista();
+  }
+  /* Entrada suave de cada sección (10-dic): solo al navegar, no en los refrescos de datos. */
+  function animarVista() {
+    if (!cont || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    cont.classList.remove("vista-entra"); void cont.offsetWidth; cont.classList.add("vista-entra");
+    clearTimeout(animarVista.t); animarVista.t = setTimeout(function () { cont.classList.remove("vista-entra"); }, 700);
   }
   window.addEventListener("popstate", function (e) { var v = (e.state && e.state.v) || "inicio"; ir(v, true, e.state && e.state.s); });
   function abrirSub(M, x) {
@@ -338,7 +424,7 @@
     var dest = { v: d.v, a: d.a || "", x: d.x || null };
     if (!EMB.base) {
       pon(SS, "pg-ir", JSON.stringify(dest));
-      EMB.base = iframe("/panel-base?embed=1#" + encodeURIComponent(K), "Panel completo");
+      EMB.base = iframe("/panel-base?embed=1#" + encodeURIComponent(accesoEmb()), "Panel completo");
       cargando(EMB.base);
       var esta = EMB.base;
       setTimeout(function () {
@@ -356,7 +442,7 @@
   function precargarBase() {
     if (EMB.base || !S.sesion) return;
     pon(SS, "pg-ir", "");
-    EMB.base = iframe("/panel-base?embed=1#" + encodeURIComponent(K), "Panel completo");
+    EMB.base = iframe("/panel-base?embed=1#" + encodeURIComponent(accesoEmb()), "Panel completo");
     cargando(EMB.base);
   }
   function enviarA(f, msg) { try { f.contentWindow.postMessage(msg, location.origin); } catch (e) {} }
@@ -778,10 +864,24 @@
     if (S.cargando || !S.sesion) return;
     S.cargando = true;
     var ses = S.sesion;
-    llamar("adminInicio", [{ version: forzar ? "" : S.ver }]).then(function (r) {
+    /* 10-dic: dos llamadas en paralelo. Lo esencial (local, caja, contadores) se pinta apenas llega; el detalle completa después. */
+    function mezclar(r) {
+      var base = S.ini || {}, cierre = Object.assign({}, base.cierre || {}, r.cierre || {});
+      S.ini = Object.assign({}, base, r, { cierre: cierre });
+    }
+    llamar("adminInicioDetalle", [{ version: forzar ? "" : (S.verD || ""), forzar: !!forzar }]).then(function (r) {
+      if (ses !== S.sesion || !r || r.sinCambios) return;
+      S.verD = r.version || "";
+      // del detalle solo se toma lo suyo: así no pisa ventas, caja ni contadores más recientes de la llamada esencial
+      var propio = {}; ["programados", "programadosHoy", "mesasAtencion", "reponer", "alertas"].forEach(function (k) { if (r[k] !== undefined) propio[k] = r[k]; });
+      var ci = r.cierre || {}; propio.cierre = { propinasPorEntregar: ci.propinasPorEntregar, repartoPorPagar: ci.repartoPorPagar };
+      if (!S.ini) { mezclar(r); } else mezclar(propio);
+      guardarIni(); if (S.vista === "inicio") pintar(); pintarNav();
+    }).catch(function () {});
+    llamar("adminInicio", [{ esencial: true, version: forzar ? "" : S.ver, forzar: !!forzar }]).then(function (r) {
       if (ses !== S.sesion) return; S.cargando = false;   // se cerró la sesión mientras llegaba
       S.error = ""; S.act = Date.now();
-      if (r && !r.sinCambios) { S.ini = r; S.ver = r.version || ""; guardarIni(); if (S.vista === "inicio") pintar(); pintarNav(); }
+      if (r && !r.sinCambios) { mezclar(r); S.ver = r.version || ""; guardarIni(); if (S.vista === "inicio") pintar(); pintarNav(); }
       else { var e = document.getElementById("actTxt"); if (e) actTxt(e); }
     }).catch(function (x) {
       if (ses !== S.sesion) return;
@@ -813,5 +913,5 @@
     sincronizar(!S.ver); programar(); precargar(); procesarCola();
   }
 
-  if (K && S.sesion) iniciar(); else pantallaAcceso(API ? "" : "Servicio no disponible.");
+  if ((K || dispActual()) && S.sesion) iniciar(); else pantallaAcceso(API ? "" : "Servicio no disponible.");
 })();

@@ -680,6 +680,23 @@
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
     var acc0 = C.h("div", "acc acc--cab"); acc0.appendChild(botonPublicar(C));
     acc0.appendChild(boton(C, "Nuevo producto", "btn", function () { editorProducto(C, ""); }, "mas")); cab.appendChild(acc0);
+    // 10-dic: aplicar una vez las fotos nuevas y las opciones de pastas con lomo
+    try { var hecho = localStorage.getItem("pga:mejoras-10dic") === "1"; } catch (e) { hecho = false; }
+    if (!hecho) {
+      var mj = C.h("section", "tarj tarj--alerta mejoras");
+      mj.appendChild(C.h("h2", null, "Mejoras listas para la carta"));
+      mj.appendChild(C.h("p", "nota", "6 fotos nuevas que coinciden con su plato y las opciones de Fettuccine Alfredo con lomo y Spaghetti a la huancaína con lomo."));
+      var bm = boton(C, "Aplicar mejoras de la carta", "btn btn--p", function () {
+        bm.disabled = true;
+        C.llamar("aplicarMejorasCarta", []).then(function (r) {
+          if (r && r.ok === false) { bm.disabled = false; C.toast(r.error || "No se pudo aplicar."); return; }
+          try { localStorage.setItem("pga:mejoras-10dic", "1"); } catch (e) {}
+          C.toast("Listo: " + ((r && r.fotos) || []).length + " fotos" + (r && r.publicada ? " · carta publicada" : ""));
+          mj.remove();
+        }).catch(function (x) { bm.disabled = false; C.toast(String(x && x.message || x)); });
+      });
+      mj.appendChild(bm); zona.appendChild(mj);
+    }
     var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
     var cuerpo = C.h("div"); zona.appendChild(cuerpo);
     var datos = null;
@@ -1382,4 +1399,57 @@
     pintarFiltros(); pedir();
   };
 
+
+  /* ---------- Telegram (10-dic): Piero pega aquí el token del bot y la clave de Gemini. Nunca se muestran de vuelta. ---------- */
+  V.telegram = function (zona, cab, C) {
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function campoT(et, tipo, ph, val) { var l = C.h("label", "campo"); l.appendChild(C.h("span", null, et)); var i = C.h("input"); i.type = tipo; i.placeholder = ph || ""; i.autocomplete = "off"; i.spellcheck = false; if (val) i.value = val; l.appendChild(i); return { w: l, i: i }; }
+    function pintarT(st) {
+      cuerpo.textContent = "";
+      var k = C.h("section", "kpis kpis--3");
+      k.appendChild(kpi(C, "Bot", st && st.configurado ? "Conectado" : "Sin configurar", st && st.webhook && st.webhook.url ? (st.webhook.ultimoError ? "Webhook con error" : "Webhook registrado") : ""));
+      k.appendChild(kpi(C, "Chats autorizados", String(st && st.chats ? st.chats.length : 0), ""));
+      k.appendChild(kpi(C, "IA (Gemini)", st && st.gemini ? "Activa" : "Sin clave", ""));
+      cuerpo.appendChild(k);
+      var t = tarj(C, "Conexión");
+      t.appendChild(C.h("p", "nota", "Pega el token de @Pastagallobot (de BotFather) y tu clave de Gemini (aistudio.google.com). Se guardan en el servidor (no en la web) y no se vuelven a mostrar. Deja vacío lo que no quieras cambiar."));
+      var tk = campoT("Token del bot", "password", st && st.configurado ? "Guardado · escribe solo para cambiarlo" : "1234567890:AA…");
+      var ch = campoT("Chat autorizado (ID)", "text", "9007780196", st && st.chats && st.chats.length ? st.chats.join(", ") : "9007780196");
+      var gk = campoT("Clave de Gemini", "password", st && st.gemini ? "Guardada · escribe solo para cambiarla" : "AIza…");
+      [tk, ch, gk].forEach(function (x) { t.appendChild(x.w); });
+      var err = C.h("p", "err"); err.setAttribute("role", "alert");
+      var res = C.h("div", "tg__res");
+      var g = boton(C, "Guardar y conectar", "btn btn--p", function () {
+        var o = {}; if (tk.i.value.trim()) o.token = tk.i.value.trim(); if (gk.i.value.trim()) o.geminiKey = gk.i.value.trim();
+        var ids = ch.i.value.split(/[\s,;]+/).filter(function (x) { return /^-?\d{5,20}$/.test(x); }); if (ids.length) o.chatIds = ids;
+        if (!o.token && !(st && st.configurado)) { err.textContent = "Falta el token del bot."; return; }
+        g.disabled = true; err.textContent = "";
+        C.llamar("telegramConfigurar", [o]).then(function (r) {
+          g.disabled = false;
+          if (r && r.ok === false) { err.textContent = r.error || "No se pudo guardar."; return; }
+          tk.i.value = ""; gk.i.value = ""; C.toast(r && r.webhook && r.webhook.ok === false ? "Guardado, pero el webhook falló" : "Telegram guardado");
+          res.textContent = "";
+          if (r && (r.secretParaCloudflare || r.firmaParaCloudflare)) {
+            var a = C.h("div", "tg__cf");
+            a.appendChild(C.h("b", null, "Último paso (una sola vez): en Cloudflare › pastagallo › Settings › Variables and Secrets agrega dos «Secret»:"));
+            [["TG_SECRET", r.secretParaCloudflare], ["TG_FIRMA", r.firmaParaCloudflare]].forEach(function (x) {
+              var f = C.h("div", "tg__var"); f.appendChild(C.h("code", null, x[0])); var v = C.h("input"); v.readOnly = true; v.value = x[1] || ""; f.appendChild(v);
+              f.appendChild(boton(C, "Copiar", "btn btn--chico", function () { try { navigator.clipboard.writeText(v.value); C.toast("Copiado"); } catch (e) { v.select(); } }));
+              a.appendChild(f);
+            });
+            a.appendChild(C.h("p", "nota", "Luego en Deployments › Retry deployment. Estos valores no se vuelven a mostrar."));
+            res.appendChild(a);
+          }
+          C.llamar("telegramEstado", []).then(function (s) { st = s; }).catch(function () {});
+        }).catch(function (x) { g.disabled = false; err.textContent = String(x && x.message || x); });
+      });
+      var acc = C.h("div", "acciones");
+      acc.appendChild(g);
+      acc.appendChild(boton(C, "Enviar prueba", "btn", function () { C.llamar("telegramProbar", []).then(function (r) { if (r && r.ok === false) { err.textContent = r.error || "No se pudo enviar."; return; } var malos = ((r && r.resultados) || []).filter(function (x) { return x && x.ok === false; }); if (malos.length) err.textContent = "No llegó a " + malos.length + " chat(s). Revisa el ID y que hayas escrito /start al bot."; else C.toast("Mensaje enviado"); }).catch(function (x) { err.textContent = String(x && x.message || x); }); }));
+      acc.appendChild(boton(C, "Activar avisos automáticos", "btn", function () { C.llamar("telegramInstalar", []).then(function (r) { if (r && r.ok === false) { err.textContent = r.error || "No se pudieron activar."; return; } C.toast("Avisos activados"); }).catch(function (x) { err.textContent = String(x && x.message || x); }); }));
+      t.appendChild(acc); t.appendChild(err); t.appendChild(res);
+      cuerpo.appendChild(t);
+    }
+    cargar(C, cuerpo, "telegramEstado", [], pintarT, { filas: 3 });
+  };
 })();
