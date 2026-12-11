@@ -1522,9 +1522,9 @@
         var q = String(F.q || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
         var orden = { agotado: 0, bajo: 1, sin_conteo: 2, ok: 3 };
         var v = l.filter(function (p) {
-          var n = String(p.nombre || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+          var n = String((p.nombre || "") + " " + (p.tam || "")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
           return (!q || n.indexOf(q) >= 0) && (F.est === "todos" || estadoDe(p) === F.est) && (!F.sec || (p.seccionNombre || p.seccion) === F.sec);
-        }).sort(function (a, b) { return orden[estadoDe(a)] - orden[estadoDe(b)] || String(a.nombre).localeCompare(String(b.nombre), "es"); });
+        }).sort(function (a, b) { return orden[estadoDe(a)] - orden[estadoDe(b)] || String(a.nombre).localeCompare(String(b.nombre), "es") || String(a.tam || "").localeCompare(String(b.tam || ""), "es"); });
         if (!v.length) { grid.appendChild(vacio(C, l.length ? "Nada con este filtro" : "No hay productos sin cocina en la carta")); return; }
         v.forEach(function (p) { grid.appendChild(tarjeta(p)); });
       }
@@ -1542,6 +1542,7 @@
       top.appendChild(fw);
       var tx = C.h("div", "stk__tx");
       tx.appendChild(C.h("b", "stk__n", p.nombre));
+      if (p.tam) tx.appendChild(C.h("span", "stk__tam", p.tam));   // cada tamaño lleva su propio stock
       tx.appendChild(C.h("span", "stk__s", (p.seccionNombre || "") + (p.precio != null ? (p.seccionNombre ? " · " : "") + C.soles(p.precio) : "")));
       tx.appendChild(C.h("span", "stk__etq stk__etq--" + e, ETQ[e]));
       top.appendChild(tx);
@@ -1558,8 +1559,9 @@
       if (p.minimo && p.stock != null) { var bar = C.h("div", "stk__bar"), r = Math.max(0, Math.min(1, p.stock / (p.minimo * 2))); var i = C.h("i"); i.style.width = Math.round(r * 100) + "%"; bar.appendChild(i); c.appendChild(bar); }
       // pasos
       var ed = C.h("div", "stk__ed");
-      ed.appendChild(paso("Hay ahora", ch ? ch.cantidad : p.stock, function (v) { marcar(p, "cantidad", v); }, p.nombre));
-      ed.appendChild(paso("Mínimo", ch ? ch.minimo : p.minimo, function (v) { marcar(p, "minimo", v); }, p.nombre));
+      var nomA = p.nombre + (p.tam ? " " + p.tam : "");
+      ed.appendChild(paso("Hay ahora", ch ? ch.cantidad : p.stock, function (v) { marcar(p, "cantidad", v); }, nomA));
+      ed.appendChild(paso("Mínimo", ch ? ch.minimo : p.minimo, function (v) { marcar(p, "minimo", v); }, nomA));
       c.appendChild(ed);
       return c;
     }
@@ -1594,7 +1596,7 @@
       var filas = Object.keys(cambios).map(function (k) { return cambios[k]; });
       if (!filas.length || guardando) return;
       var vacias = filas.filter(function (f) { return f.cantidad == null; });
-      if (vacias.length) { var pv = (D.productos || []).filter(function (p) { return p.id === vacias[0].id; })[0]; C.toast("Falta cuánto hay de " + (pv ? pv.nombre : "un producto") + "."); return; }
+      if (vacias.length) { var pv = (D.productos || []).filter(function (p) { return p.id === vacias[0].id; })[0]; C.toast("Falta cuánto hay de " + (pv ? pv.nombre + (pv.tam ? " · " + pv.tam : "") : "un producto") + "."); return; }
       guardando = true;
       // al instante: se aplica en pantalla y se confirma con el servidor
       var porId = {}; (D.productos || []).forEach(function (p) { porId[p.id] = p; });

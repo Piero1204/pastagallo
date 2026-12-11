@@ -2637,7 +2637,7 @@
     function pintarLista() {
       cont.textContent = "";
       var q = MZ.norm ? MZ.norm(ST.q) : String(ST.q).toLowerCase();
-      var l = lista.filter(function (p) { var n = MZ.norm ? MZ.norm(p.nombre) : String(p.nombre).toLowerCase(); return !q || n.indexOf(q) >= 0; })
+      var l = lista.filter(function (p) { var s = p.nombre + " " + (p.tam || ""), n = MZ.norm ? MZ.norm(s) : s.toLowerCase(); return !q || n.indexOf(q) >= 0; })
         .sort(function (a, b) { return (b.bajo ? 1 : 0) - (a.bajo ? 1 : 0) || String(a.nombre).localeCompare(String(b.nombre), "es"); });
       if (!l.length) { cont.appendChild(h("p", "lc-vacio", "Sin productos.")); return; }
       l.forEach(function (p) { cont.appendChild(filaStock(p)); });
@@ -2646,7 +2646,7 @@
   }
   function filaStock(p) {
     var f = h("div", "lc-stock__f" + (p.bajo ? " bajo" : ""));
-    var n = h("div", "lc-stock__n"); n.appendChild(h("b", null, p.nombre));
+    var n = h("div", "lc-stock__n"); n.appendChild(h("b", null, p.nombre + (p.tam ? " · " + p.tam : "")));   // cada tamaño tiene su propio stock (id = producto|tamaño)
     var fc = p.ultimoConteo && p.ultimoConteo.fecha, fd = fc ? new Date(isFinite(Number(fc)) ? Number(fc) : fc) : null;
     var ft = fd && !isNaN(fd) ? fd.toLocaleString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "";
     n.appendChild(h("small", null, p.ultimoConteo ? "Contado " + ft + (p.ultimoConteo.usuario ? " · " + p.ultimoConteo.usuario : "") : "Sin conteo"));
