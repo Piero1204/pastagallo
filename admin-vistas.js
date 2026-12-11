@@ -1693,4 +1693,289 @@
     }
     pedir();
   };
+
+  /* ---------- Tienda y producción (11-dic) ----------
+     Stock de productos de tienda (granel en kg + paquetes por presentación), receta estándar de costos por producto
+     (materia prima + mano de obra en horas × tarifa + CIF por kg), producciones con estándar vs real, y previsión. */
+  V.tiendaProd = function (zona, cab, C) {
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var acc0 = C.h("div", "acc acc--cab");
+    acc0.appendChild(boton(C, "Costos generales", "btn", function () { ventanaConfig(); }, "config"));
+    acc0.appendChild(boton(C, "Actualizar", "btn", function () { pedir(); }, "reloj"));
+    cab.appendChild(acc0);
+    var cuerpo = C.h("div", "tp"); zona.appendChild(cuerpo);
+    var D = null;
+    function kg(n) { return n == null || !isFinite(n) ? "—" : (Math.round(n * 100) / 100).toLocaleString("es-PE", { maximumFractionDigits: 2 }) + " kg"; }
+    function num(v) { var n = Number(String(v).replace(",", ".")); return isFinite(n) ? n : NaN; }
+    function campoN(et, val, paso, ayuda) {
+      var l = C.h("label", "campo"); l.appendChild(C.h("span", null, et));
+      var i = C.h("input"); i.type = "number"; i.inputMode = "decimal"; i.min = "0"; i.step = paso || "0.01"; if (val != null && val !== "") i.value = val; l.appendChild(i);
+      if (ayuda) l.appendChild(C.h("small", "tp__ay", ayuda));
+      return { w: l, i: i };
+    }
+    var ETQ = { sin_conteo: "Sin conteo", negativo: "Revisar stock", sin_historial: "Sin historial", producir: "Producir pronto", ok: "Al día" };
+    function pedir() { cargar(C, cuerpo, "tiendaProdListar", [], pintar, { nota: nota, filas: 5 }); }
+    function pintar(d) {
+      D = d || {}; cuerpo.textContent = "";
+      var l = D.productos || [];
+      var prod = l.filter(function (p) { return p.estado === "producir"; }).length;
+      var sinC = l.filter(function (p) { return p.estado === "sin_conteo"; }).length;
+      var valor = l.reduce(function (a, p) { return a + (p.kgTotales > 0 && p.costoEstandarKg ? p.kgTotales * p.costoEstandarKg : 0); }, 0);
+      var totalKg = l.reduce(function (a, p) { return a + (p.kgTotales > 0 ? p.kgTotales : 0); }, 0);
+      var k = C.h("section", "kpis stk__kpis");
+      k.appendChild(kpi(C, "Productos", String(l.length), "de tienda"));
+      k.appendChild(kpi(C, "Producir pronto", String(prod), "según ventas y consumo", prod ? "kpi--aviso" : ""));
+      k.appendChild(kpi(C, "Stock total", kg(totalKg), sinC ? sinC + " sin conteo" : "todo contado"));
+      k.appendChild(kpi(C, "Valor del stock", C.soles(valor), "a costo estándar"));
+      cuerpo.appendChild(k);
+      var cfg = D.config || {};
+      cuerpo.appendChild(C.h("p", "nota tp__cfg", "Mano de obra " + C.soles(cfg.moTarifa) + " por hora · Costos indirectos " + C.soles(cfg.cifKg) + " por kg · Plazo de producción " + (cfg.plazoDias || 0) + " día(s)"));
+      if (!l.length) { cuerpo.appendChild(vacio(C, "No hay productos de tienda en la carta")); return; }
+      var orden = { producir: 0, negativo: 1, sin_conteo: 2, sin_historial: 3, ok: 4 };
+      var grid = C.h("div", "tp__grid");
+      l.slice().sort(function (a, b) { return (orden[a.estado] || 9) - (orden[b.estado] || 9) || String(a.nombre).localeCompare(String(b.nombre), "es"); })
+        .forEach(function (p) { grid.appendChild(tarjeta(p)); });
+      cuerpo.appendChild(grid);
+    }
+    function tarjeta(p) {
+      var c = C.h("article", "tp__p tp__p--" + p.estado);
+      var top = C.h("div", "tp__top");
+      var tx = C.h("div"); tx.appendChild(C.h("b", "tp__n", p.nombre)); tx.appendChild(C.h("span", "stk__etq tp__etq--" + p.estado, ETQ[p.estado] || p.estado)); top.appendChild(tx);
+      var big = C.h("div", "stk__big"); big.appendChild(C.h("strong", null, p.kgTotales == null ? "—" : (Math.round(p.kgTotales * 10) / 10).toLocaleString("es-PE"))); big.appendChild(C.h("small", null, "kg en total")); top.appendChild(big);
+      c.appendChild(top);
+      var pres = C.h("div", "tp__pres");
+      (p.presentaciones || []).forEach(function (x) { var s = C.h("span", "tp__chip"); s.appendChild(C.h("b", null, x.cantidad == null ? "—" : String(x.cantidad))); s.appendChild(document.createTextNode(" × " + x.presentacion)); pres.appendChild(s); });
+      var g = C.h("span", "tp__chip tp__chip--granel"); g.appendChild(C.h("b", null, kg(p.granelKg))); g.appendChild(document.createTextNode(" a granel")); pres.appendChild(g);
+      c.appendChild(pres);
+      var ind = C.h("div", "stk__ind");
+      if (p.costoEstandarKg) ind.appendChild(C.h("span", "stk__cob", "Estándar " + C.soles(p.costoEstandarKg) + "/kg"));
+      if (p.ultimoCostoRealKg) ind.appendChild(C.h("span", null, "Último real " + C.soles(p.ultimoCostoRealKg) + "/kg"));
+      if (p.lotePromedioKg) ind.appendChild(C.h("span", null, "Lote prom. " + kg(p.lotePromedioKg)));
+      if (p.demandaDiariaKg) ind.appendChild(C.h("span", null, kg(p.demandaDiariaKg) + "/día"));
+      if (p.pendientesKg) ind.appendChild(C.h("span", null, "Encargos " + kg(p.pendientesKg)));
+      c.appendChild(ind);
+      if (p.costoEstandarKg && (p.presentaciones || []).length) {
+        var cp = C.h("div", "tp__costos");
+        p.presentaciones.forEach(function (x) { if (x.costoEstandar != null) cp.appendChild(C.h("span", null, x.presentacion + ": " + C.soles(x.costoEstandar))); });
+        c.appendChild(cp);
+      }
+      var pr = C.h("p", "tp__prev");
+      if (p.diasHastaProducir != null) pr.textContent = p.diasHastaProducir <= 0 ? "Conviene producir ya" : "Producir en ~" + Math.ceil(p.diasHastaProducir) + " día(s)" + (p.fechaSugerida ? " · " + String(p.fechaSugerida).split("-").reverse().slice(0, 2).join("/") : "");
+      else pr.textContent = p.estado === "sin_conteo" ? "Cuenta el stock para estimar" : "Falta historial de ventas para estimar";
+      c.appendChild(pr);
+      var acc = C.h("div", "tp__acc");
+      acc.appendChild(boton(C, "Registrar producción", "btn btn--p btn--chico", function () { ventanaProduccion(p); }));
+      acc.appendChild(boton(C, "Ajustar stock", "btn btn--chico", function () { ventanaAjuste(p); }));
+      acc.appendChild(boton(C, "Receta de costos", "btn btn--chico", function () { ventanaReceta(p); }));
+      acc.appendChild(boton(C, "Historial", "btn btn--chico", function () { ventanaHistorial(p); }));
+      c.appendChild(acc);
+      return c;
+    }
+    /* ajuste de stock (conteo absoluto) */
+    function ventanaAjuste(p) {
+      var f = C.h("div", "tp__form");
+      f.appendChild(C.h("p", "nota", "Escribe lo que hay ahora. Reemplaza el stock actual (conteo)."));
+      var campos = {};
+      (p.presentaciones || []).forEach(function (x) { var c2 = campoN("Paquetes de " + x.presentacion, x.cantidad, "1"); campos[x.presentacion] = c2.i; f.appendChild(c2.w); });
+      var gr = campoN("A granel (kg)", p.granelKg, "0.01"); f.appendChild(gr.w);
+      var mo = C.h("label", "campo"); mo.appendChild(C.h("span", null, "Motivo")); var moi = C.h("input"); moi.type = "text"; moi.maxLength = 120; moi.value = p.estado === "sin_conteo" ? "Conteo inicial" : "Conteo"; mo.appendChild(moi); f.appendChild(mo);
+      var err = C.h("p", "err"); err.setAttribute("role", "alert"); f.appendChild(err);
+      var w; var g = boton(C, "Guardar", "btn btn--p", function () {
+        var paq = {}, mal = false;
+        Object.keys(campos).forEach(function (k) { var v = campos[k].value === "" ? 0 : num(campos[k].value); if (!(v >= 0) || Math.floor(v) !== v) mal = true; paq[k] = v; });
+        var gk = gr.i.value === "" ? 0 : num(gr.i.value); if (!(gk >= 0)) mal = true;
+        if (mal) { err.textContent = "Revisa las cantidades (paquetes enteros, kg con decimales)."; return; }
+        g.disabled = true;
+        C.llamar("tiendaStockAjustar", [{ productoId: p.productoId, granelKg: gk, paquetes: paq, motivo: moi.value.trim() || "Conteo" }]).then(function () { w.cerrar(); C.toast("Stock guardado"); pedir(); })
+          .catch(function (e) { g.disabled = false; err.textContent = String(e && e.message || e); });
+      });
+      w = ventana(C, "Stock · " + p.nombre, [f], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), g]);
+    }
+    /* receta estándar de costos */
+    function ventanaReceta(p) {
+      var f = C.h("div", "tp__form"); f.appendChild(PG_SPINNER(C.h("div", "vacio")));
+      var g = boton(C, "Guardar receta", "btn btn--p", function () {}); g.disabled = true;
+      var w = ventana(C, "Receta de costos · " + p.nombre, [f], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), g], true);
+      C.llamar("tiendaRecetaLeer", [p.productoId]).then(function (r) {
+        f.textContent = "";
+        var R = r.receta || { rendimientoKg: null, horas: null, moTarifa: null, cifKg: null, lineas: [] }, ins = r.insumos || [], cfg = r.config || {};
+        var porId = {}; ins.forEach(function (x) { porId[x.id] = x; });
+        f.appendChild(C.h("p", "nota", "Receta de UN lote estándar. El costo por kg se reparte a cada presentación según su peso."));
+        var fila1 = C.h("div", "campos2");
+        var rend = campoN("Rendimiento del lote (kg)", R.rendimientoKg, "0.1", "Kg de producto terminado que salen"); fila1.appendChild(rend.w);
+        var hor = campoN("Horas de mano de obra", R.horas, "0.25"); fila1.appendChild(hor.w);
+        f.appendChild(fila1);
+        var fila2 = C.h("div", "campos2");
+        var tar = campoN("Tarifa por hora (S/)", R.moTarifa, "0.5", "Vacío = general " + C.soles(cfg.moTarifa)); fila2.appendChild(tar.w);
+        var cif = campoN("Costos indirectos por kg (S/)", R.cifKg, "0.1", "Vacío = general " + C.soles(cfg.cifKg)); fila2.appendChild(cif.w);
+        f.appendChild(fila2);
+        f.appendChild(C.h("h3", "sec-t", "Materia prima"));
+        var lw = C.h("div", "tp__lineas"); f.appendChild(lw);
+        var lineas = (R.lineas || []).map(function (x) { return { insumoId: x.insumoId, cantidad: x.cantidad }; });
+        var res = C.h("div", "tp__res"); 
+        function calcular() {
+          var mp = lineas.reduce(function (a, x) { var i = porId[x.insumoId]; return a + (i && i.costo ? i.costo * (Number(x.cantidad) || 0) : 0); }, 0);
+          var h = num(hor.i.value) || 0, tf = tar.i.value === "" ? cfg.moTarifa : num(tar.i.value), ck = cif.i.value === "" ? cfg.cifKg : num(cif.i.value), rk = num(rend.i.value) || 0;
+          var mo = h * (tf || 0), ci = rk * (ck || 0), tot = mp + mo + ci;
+          res.textContent = "";
+          [["Materia prima", mp], ["Mano de obra", mo], ["Costos indirectos", ci], ["Costo del lote", tot]].forEach(function (x, i) { var s = C.h("div", i === 3 ? "tp__res-t" : ""); s.appendChild(C.h("span", null, x[0])); s.appendChild(C.h("b", null, C.soles(x[1]))); res.appendChild(s); });
+          var ck2 = C.h("div", "tp__res-t"); ck2.appendChild(C.h("span", null, "Costo por kg")); ck2.appendChild(C.h("b", null, rk > 0 ? C.soles(tot / rk) : "—")); res.appendChild(ck2);
+          (p.presentaciones || []).forEach(function (x) { var s = C.h("div"); s.appendChild(C.h("span", null, "Paquete " + x.presentacion)); s.appendChild(C.h("b", null, rk > 0 && x.kg ? C.soles(tot / rk * x.kg) : "—")); res.appendChild(s); });
+        }
+        function pintarL() {
+          lw.textContent = "";
+          lineas.forEach(function (x, i) {
+            var fl = C.h("div", "comp__f");
+            var s = C.h("select", "comp__prod"); s.setAttribute("aria-label", "Insumo");
+            ins.forEach(function (q) { var o = C.h("option", null, q.nombre + (q.unidad ? " (" + q.unidad + ")" : "") + (q.costo ? " · " + C.soles(q.costo) : " · sin costo")); o.value = q.id; if (q.id === x.insumoId) o.selected = true; s.appendChild(o); });
+            s.addEventListener("change", function () { x.insumoId = s.value; calcular(); });
+            var c2 = C.h("input", "comp__cant"); c2.type = "number"; c2.step = "0.001"; c2.min = "0"; c2.value = x.cantidad == null ? "" : x.cantidad; c2.setAttribute("aria-label", "Cantidad");
+            c2.addEventListener("input", function () { x.cantidad = num(c2.value) || 0; calcular(); });
+            var u = C.h("span", "tp__u", (porId[x.insumoId] || {}).unidad || "");
+            s.addEventListener("change", function () { u.textContent = (porId[x.insumoId] || {}).unidad || ""; });
+            var q2 = boton(C, "", "btn btn--chico btn--ic", function () { lineas.splice(i, 1); pintarL(); calcular(); }, "cerrar"); q2.setAttribute("aria-label", "Quitar insumo");
+            fl.appendChild(s); fl.appendChild(c2); fl.appendChild(u); fl.appendChild(q2); lw.appendChild(fl);
+          });
+          if (ins.length) lw.appendChild(boton(C, "Agregar insumo", "btn btn--chico", function () { lineas.push({ insumoId: ins[0].id, cantidad: 0 }); pintarL(); calcular(); }, "mas"));
+          else lw.appendChild(C.h("p", "nota", "No hay insumos en Almacén › Insumos. Créalos primero con su costo."));
+        }
+        pintarL();
+        [rend, hor, tar, cif].forEach(function (x) { x.i.addEventListener("input", calcular); });
+        f.appendChild(C.h("h3", "sec-t", "Costo estándar"));
+        f.appendChild(res); calcular();
+        if (r.estandar && (r.estandar.insumosSinCosto || []).length) f.appendChild(C.h("p", "err", "Insumos sin costo: " + r.estandar.insumosSinCosto.join(", ") + ". Regístrales una compra o un costo."));
+        var err = C.h("p", "err"); err.setAttribute("role", "alert"); f.appendChild(err);
+        g.disabled = false;
+        g.onclick = function () {
+          var rk = num(rend.i.value);
+          if (!(rk > 0)) { err.textContent = "Escribe el rendimiento del lote en kg."; rend.i.focus(); return; }
+          var envio = { rendimientoKg: rk, horas: num(hor.i.value) || 0, moTarifa: tar.i.value === "" ? null : num(tar.i.value), cifKg: cif.i.value === "" ? null : num(cif.i.value),
+            lineas: lineas.filter(function (x) { return x.insumoId && x.cantidad > 0; }) };
+          g.disabled = true;
+          C.llamar("tiendaRecetaGuardar", [p.productoId, envio]).then(function () { w.cerrar(); C.toast("Receta guardada"); pedir(); })
+            .catch(function (e) { g.disabled = false; err.textContent = String(e && e.message || e); });
+        };
+      }).catch(function (e) { f.textContent = ""; f.appendChild(C.h("p", "err", String(e && e.message || e))); });
+    }
+    /* registrar producción: precarga el estándar; los ajustes valen solo para este lote */
+    function ventanaProduccion(p) {
+      var f = C.h("div", "tp__form"); f.appendChild(PG_SPINNER(C.h("div", "vacio")));
+      var g = boton(C, "Registrar producción", "btn btn--p", function () {}); g.disabled = true;
+      var w = ventana(C, "Producción · " + p.nombre, [f], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), g], true);
+      var cid = "lote-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      C.llamar("tiendaProduccionPreparar", [p.productoId]).then(function (B) {
+        f.textContent = "";
+        var E = B.estandar || {};
+        if (!E.costoKg) f.appendChild(C.h("p", "comp__origen", "Este producto aún no tiene receta de costos: el lote se registra igual, pero sin costo estándar."));
+        var fila1 = C.h("div", "campos2");
+        var fe = C.h("label", "campo"); fe.appendChild(C.h("span", null, "Fecha")); var fei = C.h("input"); fei.type = "date"; fei.value = B.fecha || ""; fe.appendChild(fei); fila1.appendChild(fe);
+        var kgp = campoN("Kg producidos", B.kgProducidos, "0.1"); fila1.appendChild(kgp.w);
+        f.appendChild(fila1);
+        f.appendChild(C.h("h3", "sec-t", "Cómo se envasó"));
+        var paqW = C.h("div", "campos2"), paqI = {};
+        (p.presentaciones || []).forEach(function (x) { var c2 = campoN("Paquetes de " + x.presentacion, (B.paquetes || {})[x.presentacion] || "", "1"); paqI[x.presentacion] = { i: c2.i, kg: x.kg }; paqW.appendChild(c2.w); });
+        f.appendChild(paqW);
+        var granel = C.h("p", "tp__granel"); f.appendChild(granel);
+        f.appendChild(C.h("h3", "sec-t", "Costos de este lote"));
+        f.appendChild(C.h("p", "nota", "Vienen de la receta. Si cambias algo, solo afecta a este lote."));
+        var fila2 = C.h("div", "campos2");
+        var hor = campoN("Horas de mano de obra", B.horas, "0.25"); fila2.appendChild(hor.w);
+        var tar = campoN("Tarifa por hora (S/)", B.moTarifa, "0.5"); fila2.appendChild(tar.w);
+        var cif = campoN("Costos indirectos por kg (S/)", B.cifKg, "0.1"); fila2.appendChild(cif.w);
+        f.appendChild(fila2);
+        var mpW = C.h("div", "tp__lineas"), mp = (B.mp || []).map(function (x) { return Object.assign({ base: x.cantidad, aMano: false }, x); });
+        var kgBase = Number(B.kgProducidos) || 0, horasBase = Number(B.horas) || 0, horasAMano = false;
+        var nombres = {}; ((E.receta && E.receta.lineas) || []).forEach(function (x) { if (x.nombre) nombres[x.insumoId] = x.nombre; });
+        mp.forEach(function (x) {
+          var fl = C.h("div", "comp__f"); fl.appendChild(C.h("span", "comp__t", x.nombre || nombres[x.insumoId] || x.insumoId));
+          var c2 = C.h("input", "comp__cant"); c2.type = "number"; c2.step = "0.001"; c2.min = "0"; c2.value = x.cantidad; c2.setAttribute("aria-label", "Cantidad usada");
+          c2.setAttribute("aria-label", "Cantidad usada de " + (x.nombre || x.insumoId) + (x.unidad ? " en " + x.unidad : ""));
+          x.input = c2;
+          c2.addEventListener("input", function () { x.cantidad = num(c2.value) || 0; x.aMano = true; }); fl.appendChild(c2);
+          if (x.unidad) fl.appendChild(C.h("span", "tp__u", x.unidad));
+          mpW.appendChild(fl);
+        });
+        if (mp.length) { f.appendChild(C.h("h3", "sec-t", "Materia prima usada")); f.appendChild(mpW); }
+        var cmp = C.h("div", "tp__res"); f.appendChild(cmp);
+        var nuevo = interruptor(C, "Usar estos costos como nuevo estándar", false); f.appendChild(nuevo.w);
+        var err = C.h("p", "err"); err.setAttribute("role", "alert"); f.appendChild(err);
+        function recalcular() {
+          var k = num(kgp.i.value) || 0, env = 0;
+          Object.keys(paqI).forEach(function (pr2) { env += (num(paqI[pr2].i.value) || 0) * (paqI[pr2].kg || 0); });
+          var gr = Math.round((k - env) * 10000) / 10000; if (Math.abs(gr) < 0.005) gr = 0;   // tolerancia de redondeo
+          granel.textContent = gr < -0.001 ? "Los paquetes suman " + kg(env) + ", más que lo producido." : "Quedan " + kg(gr) + " a granel.";
+          granel.className = "tp__granel" + (gr < -0.001 ? " mal" : "");
+          cmp.textContent = "";
+          if (E.costoKg) { var s = C.h("div"); s.appendChild(C.h("span", null, "Costo estándar de " + kg(k))); s.appendChild(C.h("b", null, C.soles(E.costoKg * k))); cmp.appendChild(s); }
+          var s2 = C.h("div"); s2.appendChild(C.h("span", null, "Mano de obra de este lote")); s2.appendChild(C.h("b", null, C.soles((num(hor.i.value) || 0) * (num(tar.i.value) || 0)))); cmp.appendChild(s2);
+          var s3 = C.h("div"); s3.appendChild(C.h("span", null, "Costos indirectos de este lote")); s3.appendChild(C.h("b", null, C.soles(k * (num(cif.i.value) || 0)))); cmp.appendChild(s3);
+          cmp.appendChild(C.h("p", "nota", "La materia prima se valoriza al registrar, con el costo real de lo comprado."));
+          return gr;
+        }
+        [kgp, hor, tar, cif].forEach(function (x) { x.i.addEventListener("input", recalcular); });
+        hor.i.addEventListener("input", function () { horasAMano = true; });
+        // si cambian los kg, la materia prima y las horas precargadas se reescalan (lo escrito a mano se respeta)
+        kgp.i.addEventListener("change", function () {
+          var k = num(kgp.i.value); if (!(k > 0) || !(kgBase > 0)) return; var fct = k / kgBase;
+          mp.forEach(function (x) { if (!x.aMano && x.input) { x.cantidad = Math.round(x.base * fct * 1000) / 1000; x.input.value = x.cantidad; } });
+          if (!horasAMano) hor.i.value = Math.round(horasBase * fct * 100) / 100;
+          recalcular();
+        });
+        Object.keys(paqI).forEach(function (k2) { paqI[k2].i.addEventListener("input", recalcular); });
+        recalcular();
+        g.disabled = false;
+        g.onclick = function () {
+          var k = num(kgp.i.value), gr = recalcular();
+          if (!(k > 0)) { err.textContent = "Escribe los kg producidos."; kgp.i.focus(); return; }
+          if (gr < -0.001) { err.textContent = "Los paquetes no pueden sumar más que lo producido."; return; }
+          var paq = {}; Object.keys(paqI).forEach(function (k2) { var v = num(paqI[k2].i.value) || 0; if (v) paq[k2] = v; });
+          var lote = Object.assign({}, B, { fecha: fei.value || B.fecha, kgProducidos: k, paquetes: paq, granelKg: Math.max(0, gr), horas: num(hor.i.value) || 0,
+            moTarifa: num(tar.i.value) || 0, cifKg: num(cif.i.value) || 0, mp: mp.map(function (x) { return { insumoId: x.insumoId, cantidad: x.cantidad }; }), cid: cid, usarComoNuevoEstandar: !!nuevo.i.checked });
+          g.disabled = true; PG_SPINNER(g, "Registrando");
+          C.llamar("tiendaProduccionRegistrar", [lote]).then(function (r) {
+            w.cerrar(); var pr = r && r.produccion, v = pr && pr.variacion;
+            C.toast("Producción registrada" + (pr && pr.real && pr.real.costoKg ? " · " + C.soles(pr.real.costoKg) + "/kg" : "") + (v ? (v > 0 ? " · " + C.soles(v) + " sobre el estándar" : " · " + C.soles(-v) + " bajo el estándar") : ""));
+            pedir();
+          }).catch(function (e) { g.disabled = false; g.textContent = "Registrar producción"; err.textContent = String(e && e.message || e); });
+        };
+      }).catch(function (e) { f.textContent = ""; f.appendChild(C.h("p", "err", String(e && e.message || e))); });
+    }
+    function ventanaHistorial(p) {
+      var f = C.h("div"); f.appendChild(PG_SPINNER(C.h("div", "vacio")));
+      var w = ventana(C, "Producciones · " + p.nombre, [f], [boton(C, "Cerrar", "btn", function () { w.cerrar(); })], true);
+      C.llamar("tiendaProducciones", [{ productoId: p.productoId }]).then(function (r) {
+        f.textContent = ""; var l = (r && r.producciones) || [];
+        if (!l.length) { f.appendChild(vacio(C, "Aún no hay producciones registradas")); return; }
+        var tb = C.h("table", "tp__tabla"), th = C.h("tr");
+        ["Fecha", "Kg", "Estándar/kg", "Real/kg", "Variación", "Por"].forEach(function (x) { th.appendChild(C.h("th", null, x)); }); tb.appendChild(th);
+        l.forEach(function (x) {
+          var tr = C.h("tr");
+          tr.appendChild(C.h("td", null, String(x.fecha || "").slice(0, 10).split("-").reverse().join("/")));
+          tr.appendChild(C.h("td", null, kg(x.kgProducidos)));
+          tr.appendChild(C.h("td", null, x.estandar && x.estandar.costoKg ? C.soles(x.estandar.costoKg) : "—"));
+          tr.appendChild(C.h("td", null, x.real && x.real.costoKg ? C.soles(x.real.costoKg) : "—"));
+          var v = C.h("td", x.variacion > 0 ? "mal" : x.variacion < 0 ? "ok" : "", x.variacion ? (x.variacion > 0 ? "+" : "−") + C.soles(Math.abs(x.variacion)) : "—"); tr.appendChild(v);
+          tr.appendChild(C.h("td", null, x.usuario || ""));
+          tb.appendChild(tr);
+        });
+        var wrap = C.h("div", "tp__tw"); wrap.appendChild(tb); f.appendChild(wrap);
+      }).catch(function (e) { f.textContent = ""; f.appendChild(C.h("p", "err", String(e && e.message || e))); });
+    }
+    function ventanaConfig() {
+      var cfg = (D && D.config) || {};
+      var f = C.h("div", "tp__form");
+      f.appendChild(C.h("p", "nota", "Valores generales. Cada receta puede tener los suyos."));
+      var t1 = campoN("Tarifa de mano de obra por hora (S/)", cfg.moTarifa, "0.5"), t2 = campoN("Costos indirectos por kg producido (S/)", cfg.cifKg, "0.1", "Gas, luz, agua, envases, alquiler"), t3 = campoN("Plazo de producción (días)", cfg.plazoDias, "1");
+      [t1, t2, t3].forEach(function (x) { f.appendChild(x.w); });
+      var err = C.h("p", "err"); err.setAttribute("role", "alert"); f.appendChild(err);
+      var w; var g = boton(C, "Guardar", "btn btn--p", function () {
+        var c = { moTarifa: num(t1.i.value), cifKg: num(t2.i.value), plazoDias: num(t3.i.value) };
+        if (!(c.moTarifa >= 0) || !(c.cifKg >= 0) || !(c.plazoDias >= 0)) { err.textContent = "Revisa los valores."; return; }
+        g.disabled = true;
+        C.llamar("tiendaCostosConfig", [c]).then(function () { w.cerrar(); C.toast("Costos generales guardados"); pedir(); }).catch(function (e) { g.disabled = false; err.textContent = String(e && e.message || e); });
+      });
+      w = ventana(C, "Costos generales", [f], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), g]);
+    }
+    pedir();
+  };
 })();
