@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-06T23:44:29-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-10T19:53:16-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -2659,6 +2659,7 @@ window.CARTA = {
        "n": "Pomodoro",
        "g": "Salsa de Tomate",
        "d": "La clásica salsa de tomate al estilo italiano.",
+       "p": 0,
        "tipo": "salsa",
        "foto": "fotos/pasta-pomodoro-1796449161684.jpg"
       },
@@ -3790,7 +3791,7 @@ window.CARTA = {
      "items": [
       {
        "id": "tienda-ravioles-carne",
-       "n": "Ravioles de Carne",
+       "n": "Ravioles de Carne (500 gr)",
        "g": "ravioles de carne",
        "d": "Ravioles frescos rellenos de carne, los mismos que servimos en el restaurante. Listos para cocinar en casa en pocos minutos.",
        "p": 19,
@@ -4034,5 +4035,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-06T23:44:29-05:00"
+ "publicado": "2026-12-10T19:53:16-05:00"
 };
