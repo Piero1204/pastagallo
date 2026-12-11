@@ -127,7 +127,7 @@
       ["Hacer el cierre", "luna", { id: "cierre", v: "cierre", oculto: true }], ["Emitir comprobantes", "recibo", { id: "emitir", v: "comp", oculto: true }],
       ["Conciliación", "tabla", { id: "conciliacion", v: "caja", x: { tab: "Conciliación" } }], ["Historial de caja", "reloj", { id: "histCaja", v: "caja", x: { tab: "Historial" } }]] },
     { id: "reportes", n: "Resultados", ic: "finanzas", subs: [
-      ["Resumen de ventas", "finanzas", { nat: "dashboard" }], ["Ganancias del mes", "tabla", { nat: "resultados" }]] },
+      ["Resumen de ventas", "finanzas", { nat: "dashboard" }], ["Ganancias del mes", "tabla", { nat: "resultados" }], ["IGV del mes", "recibo", { nat: "igv" }]] },
     { id: "carta", n: "Carta y productos", ic: "carta", subs: [
       ["Catálogo", "carta", { nat: "catalogo" }], ["Armar promoción", "etiqueta", { nat: "promo" }],
       ["Opciones y adicionales", "lista", { id: "opciones", v: "opciones" }], ["Promociones y horarios", "calendario", { id: "promos", v: "promos" }],
