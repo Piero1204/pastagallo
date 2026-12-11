@@ -1978,4 +1978,60 @@
     }
     pedir();
   };
+
+  /* ---------- IGV del mes (11-dic): débito (ventas) − crédito (compras con factura) − percepciones, con saldo a favor arrastrado ---------- */
+  V.igv = function (zona, cab, C) {
+    var F = estado("igv", { mes: "" });
+    var hoy = new Date(), mesHoy = hoy.getFullYear() + "-" + ("0" + (hoy.getMonth() + 1)).slice(-2);
+    if (!F.mes) F.mes = mesHoy;
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
+    var cuerpo = C.h("div"); zona.appendChild(cuerpo);
+    function pintarF() {
+      filtros.textContent = "";
+      var f = C.h("div", "filtros__f");
+      var m = C.h("input"); m.type = "month"; m.value = F.mes; m.max = mesHoy; m.setAttribute("aria-label", "Mes"); m.className = "stk__sec";
+      m.addEventListener("change", function () { if (!m.value) return; F.mes = m.value; F.guardar(); pedir(); });
+      f.appendChild(m); filtros.appendChild(f);
+    }
+    function pedir() { cargar(C, cuerpo, "igvMes", [F.mes], pintar, { nota: nota, filas: 4 }); }
+    function pintar(d) {
+      cuerpo.textContent = ""; d = d || {};
+      var aPagar = Number(d.igvAPagar) || 0, aFavor = Number(d.saldoAFavor) || 0;
+      var k = C.h("section", "kpis stk__kpis");
+      k.appendChild(kpi(C, "IGV de ventas", C.soles(d.debitoFiscal), "débito fiscal"));
+      k.appendChild(kpi(C, "IGV de compras", C.soles(d.creditoFiscal), "crédito fiscal"));
+      k.appendChild(kpi(C, "Percepciones", C.soles(d.percepciones), "se aplican al IGV"));
+      k.appendChild(aPagar > 0 ? kpi(C, "IGV a pagar", C.soles(aPagar), "a SUNAT este mes", "kpi--aviso") : kpi(C, "Saldo a favor", C.soles(aFavor), "pasa al mes siguiente"));
+      cuerpo.appendChild(k);
+      var t = tarj(C, "Cómo se calcula");
+      var ul = C.h("div", "tp__res");
+      [["IGV de ventas", d.debitoFiscal], ["− IGV de compras", d.creditoFiscal], ["− Percepciones", d.percepciones], ["Resultado del mes", d.resultadoMes], ["− Saldo a favor del mes anterior", d.saldoArrastrado], [aPagar > 0 ? "IGV a pagar" : "Saldo a favor", aPagar > 0 ? aPagar : aFavor]].forEach(function (x, i) {
+        var r = C.h("div", i === 3 || i === 5 ? "tp__res-t" : ""); r.appendChild(C.h("span", null, x[0])); r.appendChild(C.h("b", null, C.soles(x[1] || 0))); ul.appendChild(r);
+      });
+      t.appendChild(ul);
+      t.appendChild(C.h("p", "nota", "Referencial para tu declaración mensual. Las ventas salen de los comprobantes emitidos y las compras de las facturas registradas."));
+      cuerpo.appendChild(t);
+      function lista(titulo, filas, col) {
+        var tt = tarj(C, titulo);
+        if (!filas || !filas.length) { tt.appendChild(vacio(C, "Sin registros")); return tt; }
+        var tb = C.h("table", "tp__tabla"), th = C.h("tr"); ["Fecha", "Comprobante", col, "Total", "IGV"].forEach(function (x) { th.appendChild(C.h("th", null, x)); }); tb.appendChild(th);
+        filas.forEach(function (x) {
+          var tr = C.h("tr");
+          tr.appendChild(C.h("td", null, String(x.fecha || "").slice(0, 10).split("-").reverse().join("/")));
+          tr.appendChild(C.h("td", null, x.comprobante || ((x.serie || "") + (x.numero ? "-" + x.numero : ""))));
+          tr.appendChild(C.h("td", null, x.cliente || x.proveedor || x.nombre || ""));
+          tr.appendChild(C.h("td", null, C.soles(x.total)));
+          tr.appendChild(C.h("td", null, C.soles(x.igv)));
+          tb.appendChild(tr);
+        });
+        var w = C.h("div", "tp__tw"); w.appendChild(tb); tt.appendChild(w); return tt;
+      }
+      var g = C.h("div", "igv__g");
+      g.appendChild(lista("Ventas del mes" + (d.totalVentas != null ? " · " + C.soles(d.totalVentas) : ""), d.ventas, "Cliente"));
+      g.appendChild(lista("Compras con factura" + (d.totalCompras != null ? " · " + C.soles(d.totalCompras) : ""), d.compras, "Proveedor"));
+      cuerpo.appendChild(g);
+    }
+    pintarF(); pedir();
+  };
 })();

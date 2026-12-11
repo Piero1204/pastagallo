@@ -565,3 +565,4 @@ body.modo-emb .cab{margin-bottom:0}
 .tp__tw{overflow:auto}.tp__tabla{width:100%;border-collapse:collapse;font-size:.88rem}.tp__tabla th,.tp__tabla td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--linea);white-space:nowrap}
 .tp__tabla td.mal{color:var(--mal);font-weight:700}.tp__tabla td.ok{color:var(--ok);font-weight:700}
 @media (max-width:600px){.tp__grid{grid-template-columns:1fr}}
+.igv__g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media (max-width:900px){.igv__g{grid-template-columns:1fr}}
