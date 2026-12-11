@@ -783,6 +783,78 @@
   var ETQ_TAM = { personale: "Personal", personal: "Personal", media: "Mediana", mediana: "Mediana", famiglia: "Familiar", familiar: "Familiar" };
   var INTENTOS = new Map();
   function hayPublicar(C) { CAT.revision = (CAT.revision || 0) + 1; CAT.pendiente = true; olvidar("adminCatalogo"); var b = document.getElementById("pga-publicar"); if (b) b.hidden = false; }
+  /* Componentes de stock: qué productos descuenta este producto al venderse (fijos y elegidos por el cliente). */
+  function editorComponentes(C, id) {
+    var w = C.h("section", "comp");
+    w.appendChild(C.h("h3", "sec-t", "Componentes de stock"));
+    var ayuda = C.h("p", "nota", "Si este producto es un pack, combo o promoción, indica qué productos descuenta del stock al venderse. Así no lleva stock propio.");
+    w.appendChild(ayuda);
+    var cuerpo = C.h("div", "comp__c"); w.appendChild(cuerpo);
+    cuerpo.appendChild(PG_SPINNER(C.h("div", "vacio")));
+    var D = null, receta = [];
+    C.llamar("productoComponentes", [id]).then(function (r) {
+      D = r || {}; receta = (D.receta || []).map(function (x) { return Object.assign({}, x); }); pintar();
+    }).catch(function (e) { cuerpo.textContent = ""; cuerpo.appendChild(C.h("p", "nota", /Acción no válida/.test(String(e && e.message)) ? "Disponible cuando se actualice el servidor." : String(e && e.message || e))); });
+    function prod(idp) { return (D.productos || []).filter(function (x) { return x.id === idp; })[0]; }
+    function pintar() {
+      cuerpo.textContent = "";
+      if (D.origen === "defecto") cuerpo.appendChild(C.h("p", "comp__origen", "Receta sugerida automáticamente. Puedes ajustarla."));
+      var ul = C.h("div", "comp__lista");
+      if (!receta.length) ul.appendChild(C.h("p", "nota", "Sin componentes: el producto lleva su propio stock (si no pasa por cocina)."));
+      receta.forEach(function (x, i) {
+        var f = C.h("div", "comp__f");
+        var cant = C.h("input"); cant.type = "number"; cant.min = "1"; cant.max = "50"; cant.step = "1"; cant.value = x.cantidad || 1; cant.className = "comp__cant"; cant.setAttribute("aria-label", "Cantidad");
+        cant.addEventListener("input", function () { x.cantidad = Math.max(1, Math.min(50, Math.floor(Number(cant.value) || 1))); });
+        cant.addEventListener("blur", function () { cant.value = x.cantidad || 1; });   // muestra lo que se guardará (entero 1–50)
+        f.appendChild(cant);
+        if (x.grupo) {
+          var g = C.h("div", "comp__t"); g.appendChild(C.h("b", null, "Elige el cliente: " + (x.nombreGrupo || x.grupo)));
+          var ops = (x.opciones || []).map(function (o) { return o.nombre + (o.productoId ? "" : " (sin vincular)"); });
+          if (ops.length) g.appendChild(C.h("small", null, ops.join(" · ")));
+          f.appendChild(g);
+        } else {
+          var pr = prod(x.productoId), sel = C.h("select", "comp__prod"); sel.setAttribute("aria-label", "Producto");
+          (D.productos || []).forEach(function (q) { var o = C.h("option", null, q.nombre); o.value = q.id; if (q.id === x.productoId) o.selected = true; sel.appendChild(o); });
+          if (!pr && x.productoId) { var o0 = C.h("option", null, x.nombre || x.productoId); o0.value = x.productoId; o0.selected = true; sel.insertBefore(o0, sel.firstChild); }
+          var st = C.h("select", "comp__tam"); st.setAttribute("aria-label", "Tamaño");
+          function tamOpc() {
+            st.textContent = ""; var pq = prod(x.productoId), tt = (pq || {}).tamanos || [];
+            if (!pq && x.tam) { var oo = C.h("option", null, x.tam); oo.value = x.tam; oo.selected = true; st.appendChild(oo); st.hidden = false; return; }   // producto fuera de la lista: conserva su tamaño
+            st.hidden = !tt.length; tt.forEach(function (tn) { var nm = typeof tn === "string" ? tn : (tn.clave || tn.nombre || tn.etiqueta); var o = C.h("option", null, (tn && tn.etiqueta) || nm); o.value = nm; if (nm === x.tam) o.selected = true; st.appendChild(o); });
+            if (tt.length && !tt.some(function (tn) { return (typeof tn === "string" ? tn : (tn.clave || tn.nombre || tn.etiqueta)) === x.tam; })) x.tam = st.value; if (!tt.length) x.tam = "";
+          }
+          sel.addEventListener("change", function () { x.productoId = sel.value; x.tam = ""; tamOpc(); });
+          st.addEventListener("change", function () { x.tam = st.value; });
+          tamOpc();
+          f.appendChild(sel); f.appendChild(st);
+        }
+        var q = boton(C, "", "btn btn--chico btn--ic", function () { receta.splice(i, 1); pintar(); }, "cerrar"); q.setAttribute("aria-label", "Quitar componente"); f.appendChild(q);
+        ul.appendChild(f);
+      });
+      cuerpo.appendChild(ul);
+      var acc = C.h("div", "acc");
+      if ((D.productos || []).length) acc.appendChild(boton(C, "Agregar producto", "btn btn--chico", function () { var p0 = D.productos[0]; receta.push({ productoId: p0.id, tam: "", cantidad: 1 }); pintar(); }, "mas"));
+      (D.grupos || []).forEach(function (g) {
+        if (receta.some(function (x) { return x.grupo === g.id; })) return;
+        acc.appendChild(boton(C, "Agregar elección: " + g.nombre, "btn btn--chico", function () { receta.push({ grupo: g.id, nombreGrupo: g.nombre, cantidad: 1 }); pintar(); }, "mas"));
+      });
+      var msg = C.h("p", "err");
+      var gb = boton(C, "Guardar componentes", "btn btn--p btn--chico", function () {
+        gb.disabled = true; msg.textContent = "";
+        Array.prototype.forEach.call(cuerpo.querySelectorAll("input,select,button"), function (el) { el.disabled = true; });   // sin cambios mientras guarda
+        var envio = receta.map(function (x) { return x.grupo ? { grupo: x.grupo, cantidad: x.cantidad || 1 } : { productoId: x.productoId, tam: x.tam || "", cantidad: x.cantidad || 1 }; });
+        C.llamar("productoComponentesGuardar", [id, envio]).then(function (r) {
+          if (!r || !Array.isArray(r.receta)) { pintar(); msg.textContent = "El servidor no confirmó la receta. Vuelve a abrir el producto."; return; }
+          D = r; receta = r.receta.map(function (x) { return Object.assign({}, x); }); pintar();
+          C.toast(!envio.length && r.origen === "defecto" ? "Se restauró la receta sugerida" : "Componentes guardados");
+          if (C.olvidar) C.olvidar("stockLocalListar");
+        }).catch(function (e) { pintar(); var m2 = cuerpo.querySelector(".err"); if (m2) m2.textContent = String(e && e.message || e); });
+      });
+      acc.appendChild(gb);
+      cuerpo.appendChild(acc); cuerpo.appendChild(msg);
+    }
+    return w;
+  }
   function editorProducto(C, id) {
     var cu = C.h("div", "editor"); esqueleto(C, cu, 6);
     var guardar = boton(C, "Guardar", "btn btn--p", function () {}); guardar.disabled = true;
@@ -841,6 +913,8 @@
         var pintarG = function () { gW.textContent = ""; gW.appendChild(multi(C, disp.map(function (g) { return [g.id, g.nombre + (g.opciones ? " · " + g.opciones : "")]; }), gs, function (n) { gs = n; pintarG(); }, "Opciones")); };
         pintarG(); cu.appendChild(gW);
       }
+      // 10-dic: packs, combos y promos descuentan sus productos (no tienen stock propio)
+      if (p.id) cu.appendChild(editorComponentes(C, p.id));
       var err = C.h("p", "err"); cu.appendChild(err);
       guardar.disabled = false;
       var sid = solicitud();
