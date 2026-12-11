@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-10T21:08:42-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-11T16:21:17-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -218,21 +218,10 @@ window.CARTA = {
     "paso": 15,
     "ant": 30,
     "cupo": 10,
-    "desdeFecha": "2026-12-10",
-    "hastaFecha": "2026-12-24",
+    "desdeFecha": "2026-12-11",
+    "hastaFecha": "2026-12-25",
     "maxDias": 14,
     "dias": [
-     {
-      "fecha": "2026-12-10",
-      "horas": [
-       "21:45",
-       "22:00",
-       "22:15",
-       "22:30",
-       "22:45",
-       "23:00"
-      ]
-     },
      {
       "fecha": "2026-12-11",
       "horas": [
@@ -499,6 +488,30 @@ window.CARTA = {
      },
      {
       "fecha": "2026-12-24",
+      "horas": [
+       "18:30",
+       "18:45",
+       "19:00",
+       "19:15",
+       "19:30",
+       "19:45",
+       "20:00",
+       "20:15",
+       "20:30",
+       "20:45",
+       "21:00",
+       "21:15",
+       "21:30",
+       "21:45",
+       "22:00",
+       "22:15",
+       "22:30",
+       "22:45",
+       "23:00"
+      ]
+     },
+     {
+      "fecha": "2026-12-25",
       "horas": [
        "18:30",
        "18:45",
@@ -524,46 +537,8 @@ window.CARTA = {
     ],
     "tienda": [
      {
-      "fecha": "2026-12-10",
-      "horas": [
-       "21:45",
-       "22:00",
-       "22:15",
-       "22:30",
-       "22:45"
-      ]
-     },
-     {
       "fecha": "2026-12-11",
       "horas": [
-       "10:00",
-       "10:15",
-       "10:30",
-       "10:45",
-       "11:00",
-       "11:15",
-       "11:30",
-       "11:45",
-       "12:00",
-       "12:15",
-       "12:30",
-       "12:45",
-       "13:00",
-       "13:15",
-       "13:30",
-       "13:45",
-       "14:00",
-       "14:15",
-       "14:30",
-       "14:45",
-       "15:00",
-       "15:15",
-       "15:30",
-       "15:45",
-       "16:00",
-       "16:15",
-       "16:30",
-       "16:45",
        "17:00",
        "17:15",
        "17:30",
@@ -1114,6 +1089,63 @@ window.CARTA = {
      },
      {
       "fecha": "2026-12-24",
+      "horas": [
+       "10:00",
+       "10:15",
+       "10:30",
+       "10:45",
+       "11:00",
+       "11:15",
+       "11:30",
+       "11:45",
+       "12:00",
+       "12:15",
+       "12:30",
+       "12:45",
+       "13:00",
+       "13:15",
+       "13:30",
+       "13:45",
+       "14:00",
+       "14:15",
+       "14:30",
+       "14:45",
+       "15:00",
+       "15:15",
+       "15:30",
+       "15:45",
+       "16:00",
+       "16:15",
+       "16:30",
+       "16:45",
+       "17:00",
+       "17:15",
+       "17:30",
+       "17:45",
+       "18:00",
+       "18:15",
+       "18:30",
+       "18:45",
+       "19:00",
+       "19:15",
+       "19:30",
+       "19:45",
+       "20:00",
+       "20:15",
+       "20:30",
+       "20:45",
+       "21:00",
+       "21:15",
+       "21:30",
+       "21:45",
+       "22:00",
+       "22:15",
+       "22:30",
+       "22:45"
+      ]
+     },
+     {
+      "fecha": "2026-12-25",
       "horas": [
        "10:00",
        "10:15",
@@ -1316,6 +1348,19 @@ window.CARTA = {
      },
      {
       "fecha": "2026-12-24",
+      "horas": [
+       "18:00",
+       "18:30",
+       "19:00",
+       "19:30",
+       "20:00",
+       "20:30",
+       "21:00",
+       "21:30"
+      ]
+     },
+     {
+      "fecha": "2026-12-25",
       "horas": [
        "18:00",
        "18:30",
@@ -1614,12 +1659,8 @@ window.CARTA = {
     {
      "n": "Clásico",
      "n_en": "Classic",
-     "p": 0
-    },
-    {
-     "n": "Verde (de espinaca)",
-     "n_en": "Green (spinach)",
-     "p": 0
+     "p": 0,
+     "ref": "pasta-fettuccine"
     }
    ]
   },
@@ -1835,12 +1876,14 @@ window.CARTA = {
     {
      "n": "Hawaiana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-hawaiana"
     },
     {
      "n": "Americana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-americana"
     }
    ]
   },
@@ -1853,52 +1896,62 @@ window.CARTA = {
     {
      "n": "Americana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-americana"
     },
     {
      "n": "Hawaiana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-hawaiana"
     },
     {
      "n": "Napoletana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-napoletana"
     },
     {
      "n": "Arrabbiata",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-arrabbiata"
     },
     {
      "n": "Speciale",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-speciale"
     },
     {
      "n": "Tentazione",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-tentazione"
     },
     {
      "n": "Vegetariana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-vegetariana"
     },
     {
      "n": "Ghiottona",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-ghiottona"
     },
     {
      "n": "Campagnola",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-campagnola"
     },
     {
      "n": "Primavera",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-primavera"
     }
    ]
   },
@@ -1911,67 +1964,80 @@ window.CARTA = {
     {
      "n": "Americana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-americana"
     },
     {
      "n": "Hawaiana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-hawaiana"
     },
     {
      "n": "Napoletana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-napoletana"
     },
     {
      "n": "Arrabbiata",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-arrabbiata"
     },
     {
      "n": "Speciale",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-speciale"
     },
     {
      "n": "Tentazione",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-tentazione"
     },
     {
      "n": "Vegetariana",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-vegetariana"
     },
     {
      "n": "Ghiottona",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-ghiottona"
     },
     {
      "n": "Campagnola",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-campagnola"
     },
     {
      "n": "Quattro Stagioni",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-quattro-stagioni"
     },
     {
      "n": "Piemontese",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-piemontese"
     },
     {
      "n": "Abbuffata",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-abbuffata"
     },
     {
      "n": "La Chama",
      "n_en": "",
-     "p": 0
+     "p": 0,
+     "ref": "pizze-la-chama"
     }
    ]
   },
@@ -1984,17 +2050,20 @@ window.CARTA = {
     {
      "n": "Cioccolato in Pezzi",
      "n_en": "Chocolate chunks",
-     "p": 0
+     "p": 0,
+     "ref": "italia-cioccolato-in-pezzi-tre-marie"
     },
     {
      "n": "Caramello Salato e Cioccolato",
      "n_en": "Salted caramel & chocolate",
-     "p": 0
+     "p": 0,
+     "ref": "italia-caramello-salato-tre-marie"
     },
     {
      "n": "Cacao con Gocce di Cioccolato",
      "n_en": "Cocoa with chocolate chips",
-     "p": 0
+     "p": 0,
+     "ref": "italia-cacao-gocce-tre-marie"
     }
    ]
   },
@@ -2007,17 +2076,20 @@ window.CARTA = {
     {
      "n": "Cioccolato in Pezzi",
      "n_en": "Chocolate chunks",
-     "p": 0
+     "p": 0,
+     "ref": "italia-cioccolato-in-pezzi-tre-marie"
     },
     {
      "n": "Caramello Salato e Cioccolato",
      "n_en": "Salted caramel & chocolate",
-     "p": 0
+     "p": 0,
+     "ref": "italia-caramello-salato-tre-marie"
     },
     {
      "n": "Cacao con Gocce di Cioccolato",
      "n_en": "Cocoa with chocolate chips",
-     "p": 0
+     "p": 0,
+     "ref": "italia-cacao-gocce-tre-marie"
     }
    ]
   },
@@ -2028,24 +2100,22 @@ window.CARTA = {
    "req": true,
    "ops": [
     {
-     "n": "Stracciatella",
-     "n_en": "",
-     "p": 0
-    },
-    {
      "n": "Nocciolato",
      "n_en": "Hazelnut",
-     "p": 0
+     "p": 0,
+     "ref": "italia-wafer-nocciolato-tre-marie"
     },
     {
      "n": "Mandorlato",
      "n_en": "Almond",
-     "p": 0
+     "p": 0,
+     "ref": "italia-wafer-mandorlato-tre-marie"
     },
     {
      "n": "Gianduia Nera",
      "n_en": "Dark gianduja",
-     "p": 0
+     "p": 0,
+     "ref": "italia-wafer-gianduia-nera-tre-marie"
     }
    ]
   },
@@ -2056,24 +2126,22 @@ window.CARTA = {
    "req": true,
    "ops": [
     {
-     "n": "Stracciatella",
-     "n_en": "",
-     "p": 0
-    },
-    {
      "n": "Nocciolato",
      "n_en": "Hazelnut",
-     "p": 0
+     "p": 0,
+     "ref": "italia-wafer-nocciolato-tre-marie"
     },
     {
      "n": "Mandorlato",
      "n_en": "Almond",
-     "p": 0
+     "p": 0,
+     "ref": "italia-wafer-mandorlato-tre-marie"
     },
     {
      "n": "Gianduia Nera",
      "n_en": "Dark gianduja",
-     "p": 0
+     "p": 0,
+     "ref": "italia-wafer-gianduia-nera-tre-marie"
     }
    ]
   },
@@ -2084,24 +2152,22 @@ window.CARTA = {
    "req": false,
    "ops": [
     {
-     "n": "Stracciatella",
-     "n_en": "",
-     "p": 15
-    },
-    {
      "n": "Nocciolato",
      "n_en": "Hazelnut",
-     "p": 15
+     "p": 15,
+     "ref": "italia-wafer-nocciolato-tre-marie"
     },
     {
      "n": "Mandorlato",
      "n_en": "Almond",
-     "p": 15
+     "p": 15,
+     "ref": "italia-wafer-mandorlato-tre-marie"
     },
     {
      "n": "Gianduia Nera",
      "n_en": "Dark gianduja",
-     "p": 15
+     "p": 15,
+     "ref": "italia-wafer-gianduia-nera-tre-marie"
     }
    ]
   },
@@ -4587,7 +4653,7 @@ window.CARTA = {
          3.5
         ],
         [
-         "600 ml",
+         "500 ml",
          4.5
         ],
         [
@@ -5316,5 +5382,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-10T21:08:42-05:00"
+ "publicado": "2026-12-11T16:21:17-05:00"
 };
