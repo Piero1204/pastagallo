@@ -31,7 +31,7 @@
   /* pinta en «caja» lo guardado y luego lo fresco. pintarFn(datos, deCache). Devuelve una promesa. */
   function cargar(C, caja, fn, args, pintarFn, opts) {
     opts = opts || {};
-    var k = clave(fn, args), persistente = fn === "adminCatalogo";
+    var k = clave(fn, args), persistente = fn === "adminCatalogo" || fn === "stockLocalListar";
     var entrada = leerConsulta(k, persistente), c = entrada && entrada.datos;
     var tok = C.token(), sec = caja._sec = (caja._sec || 0) + 1;
     function vigente() { return C.vigente(tok) && caja._sec === sec; }
@@ -1464,5 +1464,157 @@
       cuerpo.appendChild(t);
     }
     cargar(C, cuerpo, "telegramEstado", [], pintarT, { filas: 3 });
+  };
+
+  /* ---------- Stock de productos (10-dic): productos de la carta que no pasan por cocina (sin tienda) ----------
+     Conteo rápido con pasos +/−, cambios en lote con una barra fija para guardar, filtros por estado y sección. */
+  V.stock = function (zona, cab, C) {
+    var F = estado("stock", { q: "", est: "todos", sec: "" });
+    var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
+    var cuerpo = C.h("div", "stk"); zona.appendChild(cuerpo);
+    var D = null, cambios = {}, guardando = false;
+    var barra = C.h("div", "stk__barra"); barra.hidden = true; zona.appendChild(barra);
+    var acc0 = C.h("div", "acc acc--cab");
+    acc0.appendChild(boton(C, "Actualizar", "btn", function () { pedir(); }, "reloj")); cab.appendChild(acc0);
+    function urlFoto(f) { f = String(f || ""); return !f ? "" : /^(https?:|data:)/.test(f) ? f : "/" + f.replace(/^\//, ""); }
+    function estadoDe(p) {
+      if (p.estado) return p.estado;
+      if (p.stock == null) return "sin_conteo";
+      if (p.stock <= 0) return "agotado";
+      return p.bajo ? "bajo" : "ok";
+    }
+    var ETQ = { sin_conteo: "Sin conteo", agotado: "Agotado", bajo: "Por reponer", ok: "Con stock" };
+    function pedir() { cargar(C, cuerpo, "stockLocalListar", [], pintar, { nota: nota, filas: 6 }); }
+    function pintar(d) {
+      D = d; cuerpo.textContent = "";
+      var l = (d && d.productos) || [];
+      var cnt = { sin_conteo: 0, agotado: 0, bajo: 0, ok: 0 }; l.forEach(function (p) { cnt[estadoDe(p)]++; });
+      var k = C.h("section", "kpis stk__kpis");
+      k.appendChild(kpi(C, "Productos", String(l.length), "sin cocina · sin tienda"));
+      k.appendChild(kpi(C, "Por reponer", String(cnt.bajo), "bajo el mínimo", cnt.bajo ? "kpi--aviso" : ""));
+      k.appendChild(kpi(C, "Agotados", String(cnt.agotado), "en cero", cnt.agotado ? "kpi--mal" : ""));
+      k.appendChild(kpi(C, "Sin conteo", String(cnt.sin_conteo), cnt.sin_conteo ? "cuenta para empezar" : "todo contado"));
+      cuerpo.appendChild(k);
+      // filtros
+      var fl = C.h("div", "stk__filtros");
+      var bus = C.h("input", "stk__bus"); bus.type = "search"; bus.placeholder = "Buscar producto"; bus.value = F.q; bus.setAttribute("aria-label", "Buscar producto");
+      bus.addEventListener("input", function () { F.q = bus.value; F.guardar(); lista(); });
+      fl.appendChild(bus);
+      var ce = C.h("div", "stk__chips");
+      [["todos", "Todos", l.length], ["bajo", "Por reponer", cnt.bajo], ["agotado", "Agotados", cnt.agotado], ["sin_conteo", "Sin conteo", cnt.sin_conteo], ["ok", "Con stock", cnt.ok]].forEach(function (x) {
+        var b = C.h("button", "stk__chip" + (F.est === x[0] ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", F.est === x[0] ? "true" : "false");
+        b.appendChild(C.h("span", null, x[1])); b.appendChild(C.h("b", null, String(x[2])));
+        b.addEventListener("click", function () { F.est = x[0]; F.guardar(); pintar(D); });
+        ce.appendChild(b);
+      });
+      fl.appendChild(ce);
+      var secs = []; l.forEach(function (p) { var s = p.seccionNombre || p.seccion || ""; if (s && secs.indexOf(s) < 0) secs.push(s); });
+      if (secs.length > 1) {
+        var sel = C.h("select", "stk__sec"); sel.setAttribute("aria-label", "Sección");
+        [""].concat(secs).forEach(function (s) { var o = C.h("option", null, s || "Todas las secciones"); o.value = s; if (s === F.sec) o.selected = true; sel.appendChild(o); });
+        sel.addEventListener("change", function () { F.sec = sel.value; F.guardar(); lista(); });
+        fl.appendChild(sel);
+      }
+      cuerpo.appendChild(fl);
+      var grid = C.h("div", "stk__grid"); cuerpo.appendChild(grid);
+      function lista() {
+        grid.textContent = "";
+        var q = String(F.q || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+        var orden = { agotado: 0, bajo: 1, sin_conteo: 2, ok: 3 };
+        var v = l.filter(function (p) {
+          var n = String(p.nombre || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+          return (!q || n.indexOf(q) >= 0) && (F.est === "todos" || estadoDe(p) === F.est) && (!F.sec || (p.seccionNombre || p.seccion) === F.sec);
+        }).sort(function (a, b) { return orden[estadoDe(a)] - orden[estadoDe(b)] || String(a.nombre).localeCompare(String(b.nombre), "es"); });
+        if (!v.length) { grid.appendChild(vacio(C, l.length ? "Nada con este filtro" : "No hay productos sin cocina en la carta")); return; }
+        v.forEach(function (p) { grid.appendChild(tarjeta(p)); });
+      }
+      lista();
+      pintarBarra();
+    }
+    function tarjeta(p) {
+      var e = estadoDe(p), ch = cambios[p.id];
+      var c = C.h("article", "stk__p stk__p--" + e + (ch ? " stk__p--cambio" : ""));
+      c._id = p.id;
+      var top = C.h("div", "stk__top");
+      var fw = C.h("div", "stk__foto"); var u = urlFoto(p.foto);
+      if (u) { var im = C.h("img"); im.src = u; im.alt = ""; im.loading = "lazy"; im.onerror = function () { im.remove(); fw.classList.add("stk__foto--vacia"); fw.textContent = String(p.nombre || "?").charAt(0); }; fw.appendChild(im); }
+      else { fw.classList.add("stk__foto--vacia"); fw.textContent = String(p.nombre || "?").charAt(0); }
+      top.appendChild(fw);
+      var tx = C.h("div", "stk__tx");
+      tx.appendChild(C.h("b", "stk__n", p.nombre));
+      tx.appendChild(C.h("span", "stk__s", (p.seccionNombre || "") + (p.precio != null ? (p.seccionNombre ? " · " : "") + C.soles(p.precio) : "")));
+      tx.appendChild(C.h("span", "stk__etq stk__etq--" + e, ETQ[e]));
+      top.appendChild(tx);
+      var big = C.h("div", "stk__big"); big.appendChild(C.h("strong", null, p.stock == null ? "—" : String(p.stock))); big.appendChild(C.h("small", null, "unid."));
+      top.appendChild(big);
+      c.appendChild(top);
+      // indicadores
+      var ind = C.h("div", "stk__ind");
+      if (p.vendidoHoy != null) ind.appendChild(C.h("span", null, "Hoy " + p.vendidoHoy));
+      if (p.vendido7 != null) ind.appendChild(C.h("span", null, "7 días " + p.vendido7));
+      if (p.cobertura != null) ind.appendChild(C.h("span", "stk__cob", p.cobertura < 1 ? "Menos de 1 día" : "~" + Math.round(p.cobertura) + " días"));
+      if (p.ultimoConteo && p.ultimoConteo.fecha) { var f = new Date(Number(p.ultimoConteo.fecha)); if (!isNaN(f)) ind.appendChild(C.h("span", "stk__ult", "Contado " + f.toLocaleString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }))); }
+      if (ind.childNodes.length) c.appendChild(ind);
+      if (p.minimo && p.stock != null) { var bar = C.h("div", "stk__bar"), r = Math.max(0, Math.min(1, p.stock / (p.minimo * 2))); var i = C.h("i"); i.style.width = Math.round(r * 100) + "%"; bar.appendChild(i); c.appendChild(bar); }
+      // pasos
+      var ed = C.h("div", "stk__ed");
+      ed.appendChild(paso("Hay ahora", ch ? ch.cantidad : p.stock, function (v) { marcar(p, "cantidad", v); }, p.nombre));
+      ed.appendChild(paso("Mínimo", ch ? ch.minimo : p.minimo, function (v) { marcar(p, "minimo", v); }, p.nombre));
+      c.appendChild(ed);
+      return c;
+    }
+    function paso(et, valor, cambiar, prod) {
+      var w = C.h("div", "stk__paso"); w.appendChild(C.h("span", null, et));
+      var f = C.h("div", "stk__ctl");
+      var i = C.h("input"); i.type = "number"; i.inputMode = "numeric"; i.min = "0"; i.step = "1"; i.placeholder = "0"; if (valor != null) i.value = valor; i.setAttribute("aria-label", et + " · " + (prod || ""));
+      function fijar(v) { v = Math.max(0, Math.floor(Number(v) || 0)); i.value = v; cambiar(v); }
+      var m = C.h("button", "stk__b", "−"); m.type = "button"; m.setAttribute("aria-label", (prod || "") + " · " + et + ": restar uno"); m.addEventListener("click", function (ev) { ev.preventDefault(); fijar((Number(i.value) || 0) - 1); });
+      var s = C.h("button", "stk__b", "+"); s.type = "button"; s.setAttribute("aria-label", (prod || "") + " · " + et + ": sumar uno"); s.addEventListener("click", function (ev) { ev.preventDefault(); fijar((Number(i.value) || 0) + 1); });
+      i.addEventListener("input", function () { if (i.value === "") return; fijar(i.value); });
+      i.addEventListener("focus", function () { i.select(); });
+      f.appendChild(m); f.appendChild(i); f.appendChild(s); w.appendChild(f); return w;
+    }
+    function marcar(p, campo, v) {
+      var ch = cambios[p.id] || { id: p.id, cantidad: p.stock, minimo: p.minimo || 0 };   // sin conteo: la cantidad queda vacía hasta que se escriba
+      ch[campo] = v;
+      if (ch.cantidad === p.stock && ch.minimo === (p.minimo || 0)) delete cambios[p.id]; else cambios[p.id] = ch;
+      var art = null; Array.prototype.some.call(cuerpo.querySelectorAll(".stk__p"), function (a) { if (a._id === p.id) { art = a; return true; } return false; });
+      if (art) art.classList.toggle("stk__p--cambio", !!cambios[p.id]);
+      pintarBarra();
+    }
+    function pintarBarra() {
+      var n = Object.keys(cambios).length;
+      barra.hidden = !n; barra.textContent = "";
+      if (!n) return;
+      barra.appendChild(C.h("span", null, n === 1 ? "1 cambio" : n + " cambios"));
+      barra.appendChild(boton(C, "Descartar", "btn", function () { cambios = {}; pintar(D); }));
+      var g = boton(C, guardando ? "Guardando" : "Guardar", "btn btn--p", guardar); g.disabled = guardando; barra.appendChild(g);
+    }
+    function guardar() {
+      var filas = Object.keys(cambios).map(function (k) { return cambios[k]; });
+      if (!filas.length || guardando) return;
+      var vacias = filas.filter(function (f) { return f.cantidad == null; });
+      if (vacias.length) { var pv = (D.productos || []).filter(function (p) { return p.id === vacias[0].id; })[0]; C.toast("Falta cuánto hay de " + (pv ? pv.nombre : "un producto") + "."); return; }
+      guardando = true;
+      // al instante: se aplica en pantalla y se confirma con el servidor
+      var porId = {}; (D.productos || []).forEach(function (p) { porId[p.id] = p; });
+      filas.forEach(function (f) { var p = porId[f.id]; if (!p) return; p.stock = f.cantidad; p.minimo = f.minimo; p.bajo = f.cantidad <= 0 || f.cantidad < f.minimo; p.estado = f.cantidad <= 0 ? "agotado" : p.bajo ? "bajo" : "ok"; p.ultimoConteo = { fecha: Date.now(), cantidad: f.cantidad, usuario: "Ahora" }; p.cobertura = p.promedioDia ? f.cantidad / p.promedioDia : p.cobertura; });
+      var enviados = cambios; cambios = {}; pintar(D); C.toast("Conteo guardado");
+      C.llamar("stockLocalContarVarios", [filas]).catch(function (e) {
+        // servidor anterior: uno por uno
+        if (!/Acción no válida|no (existe|encontrad)|desconocid|No disponible/i.test(String(e && e.message))) throw e;
+        return Promise.all(filas.map(function (f) { return C.llamar("stockLocalContar", [f]); })).then(function () { return { ok: true }; });
+      }).then(function (r) {
+        guardando = false;
+        var errs = (r && r.errores) || [];
+        if (errs.length) { errs.forEach(function (x) { if (enviados[x.id]) cambios[x.id] = enviados[x.id]; }); C.toast(errs.length + " producto(s) no se guardaron. Revisa y vuelve a guardar."); }
+        if (C.olvidar) C.olvidar("stockLocalListar");
+        pedir();
+      }).catch(function (e) {
+        guardando = false; cambios = enviados; pintar(D);
+        C.toast("No se guardó el conteo: " + String(e && e.message || e));
+      });
+    }
+    pedir();
   };
 })();
