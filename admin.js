@@ -133,7 +133,7 @@
       ["Opciones y adicionales", "lista", { id: "opciones", v: "opciones" }], ["Promociones y horarios", "calendario", { id: "promos", v: "promos" }],
       ["Catálogo de tienda", "tienda", { id: "tiendaCat", v: "tienda", x: { tab: "Catálogo" } }], ["Ver la carta", "web", { url: "/" }]] },
     { id: "almacen", n: "Almacén", ic: "almacen", subs: [
-      ["Insumos", "almacen", { id: "insumos", v: "inventario", x: { tab: "Insumos" } }], ["Kardex", "tabla", { id: "kardex", v: "inventario", x: { tab: "Movimientos" } }],
+      ["Stock de productos", "almacen", { nat: "stock" }], ["Insumos", "almacen", { id: "insumos", v: "inventario", x: { tab: "Insumos" } }], ["Kardex", "tabla", { id: "kardex", v: "inventario", x: { tab: "Movimientos" } }],
       ["Recetas", "lista", { id: "recetas", v: "inventario", x: { tab: "Recetas" } }], ["Compras", "recibo", { id: "compras", v: "inventario", x: { tab: "Compras" } }]] },
     { id: "marketing", n: "Clientes y marketing", ic: "marketing", subs: [
       ["Directorio de clientes", "persona", { nat: "clientes" }], ["Calendario", "calendario", { nat: "calendario" }], ["Cupones", "etiqueta", { nat: "cupones" }],
