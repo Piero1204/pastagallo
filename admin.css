@@ -531,3 +531,4 @@ body.modo-emb .cab{margin-bottom:0}
 .stk__barra{animation:pgBarra .3s var(--ease) both}
 @keyframes pgBarra{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (max-width:820px){.stk__barra{bottom:calc(72px + env(safe-area-inset-bottom));left:12px;right:12px;transform:none;border-radius:18px;animation-name:pgSube}.stk__barra span{flex:1}}
+.stk__tam{align-self:flex-start;font-size:.74rem;font-weight:700;color:var(--vino);background:var(--oro-s);border-radius:6px;padding:1px 7px}
