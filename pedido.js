@@ -14,6 +14,7 @@
     });
   }
   CFG.metodosPago = metodosConfigurados(CFG.metodosPago);
+  var pagosPublicos = CFG.metodosPago.filter(function (m) { return m !== "Efectivo"; });
   CFG.metodosPagoMesa = metodosConfigurados(CFG.metodosPagoMesa).filter(function (m) { return m !== "Transferencia"; });
   var I = window.PG_I18N, t = I.t, tx = I.tx;
   var MODO = window.MODO === "mesa" ? "mesa" : "delivery";
@@ -217,6 +218,10 @@
     if (s && s.op) s.op.forEach(function (g) { if (ids.indexOf(g) < 0) ids.push(g); });
     return ids.filter(function (g) { return GRUPOS[g]; });
   }
+  function opcionDisponible(o) {
+    var ref = o.ref && productos[o.ref];
+    return !o.agotado && !(ref && ref.agotado);
+  }
   function repreciar(l) {
     var it = productos[l.id]; if (!it || it.agotado) return null;
     var base;
@@ -228,7 +233,7 @@
     if (l.salsa) { var s = salsaPorId[l.salsa]; if (!s) return null; extra += s.extra || 0; }
     Object.keys(l.ops || {}).forEach(function (gid) {
       var g = GRUPOS[gid]; if (!g) { ok = false; return; }
-      (l.ops[gid] || []).forEach(function (nm) { var o = g.ops.filter(function (x) { return x.n === nm; })[0]; if (!o) ok = false; else extra += o.p || 0; });
+      (l.ops[gid] || []).forEach(function (nm) { var o = g.ops.filter(function (x) { return x.n === nm; })[0]; if (!o || !opcionDisponible(o)) ok = false; else extra += o.p || 0; });
     });
     if (!ok) return null;
     l.unit = Math.round((base + extra) * 100) / 100;
@@ -375,10 +380,10 @@
 
   function opcionesUI(nombre, opciones, multiple, alCambiar) {
     var w = h("div", "opciones"); w.setAttribute("role", multiple ? "group" : "radiogroup");
-    opciones.forEach(function (o) {
+    opciones.filter(opcionDisponible).forEach(function (o) {
       var l = h("label", "opcion");
       var r = h("input"); r.type = multiple ? "checkbox" : "radio"; r.name = nombre; r.value = o.valor;
-      if (o.marcado) r.checked = true;
+      if (o.marcado || o.def) r.checked = true;
       r.addEventListener("change", function () {
         var marcados = Array.prototype.slice.call(w.querySelectorAll("input:checked")).map(function (x) { return x.value; });
         alCambiar(marcados);
@@ -509,7 +514,7 @@
       gruposDe(it, sel.salsa).forEach(function (gid) {
         (sel.ops[gid] || []).forEach(function (nm) {
           var o = GRUPOS[gid].ops.filter(function (x) { return x.n === nm; })[0];
-          if (o) extra += o.p;
+          if (o) extra += Number(o.p) || 0;
         });
       });
       return base + extra;
@@ -528,17 +533,20 @@
     }
 
     function bloqueGrupo(gid) {
-      var g = GRUPOS[gid];
+      var g = GRUPOS[gid], disponibles = g.ops.filter(opcionDisponible);
+      if (!Object.prototype.hasOwnProperty.call(sel.ops, gid)) {
+        sel.ops[gid] = disponibles.some(function (o) { return o.n === g.def; }) ? [g.def] : [];
+      }
       // los adicionales de varias opciones (ej.: ingredientes extra) van plegados
       var plegable = g.tipo === "varias" && !g.req;
       var w = h(plegable ? "details" : "section", "grupo-op tarj" + (plegable ? " grupo-op--plegable" : ""));
       if (plegable) {
-        var min = g.ops.reduce(function (m, o) { return o.p && (m == null || o.p < m) ? o.p : m; }, null);
+        var min = disponibles.reduce(function (m, o) { return o.p && (m == null || o.p < m) ? o.p : m; }, null);
         w.appendChild(h("summary", "hoja__sub", t("extrasOpc", { g: tx(g, "n").toLowerCase() }) + (min ? " · " + t("masPrecio") + Number(min).toFixed(2) : "")));
         if ((sel.ops[gid] || []).length) w.open = true;
       } else w.appendChild(h("h3", "hoja__sub", tx(g, "n")));
-      var lsOp = g.ops.map(function (o) {
-        return { valor: o.n, texto: tx(o, "n"), extra: o.p ? t("masPrecio") + Number(o.p).toFixed(2) : "",
+      var lsOp = disponibles.map(function (o) {
+        return { valor: o.n, texto: tx(productos[o.ref] || o, "n"), extra: o.p ? t("masPrecio") + Number(o.p).toFixed(2) : "",
           marcado: (sel.ops[gid] || []).indexOf(o.n) >= 0 };
       });
       if (g.tipo !== "varias" && lsOp.length >= 5) {   // una sola opción entre muchas: menú desplegable
@@ -592,7 +600,7 @@
       var ts = tarjeta(t("eligeSalsa"));
       if (/tris/.test(it.id)) ts.appendChild(h("p", "hoja__ayuda", t("salsaTris")));
       if (opts.salsa && salsaPorId[opts.salsa]) sel.salsa = opts.salsa;   // viene de la página de la salsa
-      ts.appendChild(opcionesUI("salsa", salsas.map(function (s) {
+      var uiSalsa = opcionesUI("salsa", salsas.map(function (s) {
         var sp = productos[s.id];
         return { valor: s.id, texto: sp ? tx(sp, "n") : s.n, extra: s.extra ? t("masPrecio") + Number(s.extra).toFixed(2) : "", marcado: s.id === sel.salsa };
       }), false, function (v) {
@@ -603,7 +611,9 @@
         var s = salsaPorId[sel.salsa];
         (s && s.op || []).forEach(function (gid) { if (GRUPOS[gid] && (it.op || []).indexOf(gid) < 0) zonaSalsa.appendChild(bloqueGrupo(gid)); });
         pintar();
-      }));
+      });
+      tarjetasSalsa(uiSalsa);
+      ts.appendChild(uiSalsa);
       c.appendChild(ts);
       c.appendChild(zonaSalsa);
       if (sel.salsa) { var s0 = salsaPorId[sel.salsa]; (s0 && s0.op || []).forEach(function (gid) { if (GRUPOS[gid] && (it.op || []).indexOf(gid) < 0) zonaSalsa.appendChild(bloqueGrupo(gid)); }); }
@@ -819,6 +829,26 @@
 
   /* ---------- carrito y formulario ---------- */
   var form = {}, refrescarResumen = null, pintarLlevarForm = null;
+  /* «Escoge tu salsa» como tarjetas (10-dic): foto cuadrada, nombre, precio extra y descripción corta con «Ver más». */
+  function tarjetasSalsa(w) {
+    w.classList.add("opciones--salsa");
+    Array.prototype.forEach.call(w.querySelectorAll("label.opcion"), function (l) {
+      var r = l.querySelector("input"), sp = r && productos[r.value];
+      if (!sp) return;
+      l.classList.add("opcion--salsa");
+      l.insertBefore(miniatura(sp, "salsa"), r.nextSibling);
+      var d = tx(sp, "d") || tx(sp, "g");
+      if (d) {
+        var p = h("span", "salsa__d", d);
+        l.appendChild(p);
+        if (d.length > 70) {
+          var mas = h("button", "salsa__mas", I.lang === "en" ? "More" : "Ver más"); mas.type = "button";
+          mas.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); var ab = l.classList.toggle("opcion--abierta"); mas.textContent = ab ? (I.lang === "en" ? "Less" : "Ver menos") : (I.lang === "en" ? "More" : "Ver más"); });
+          l.appendChild(mas);
+        }
+      }
+    });
+  }
   function miniatura(it, cls) {
     var fw = h("span", cls + "__fw");
     var im = h("img", cls + "__img"); im.alt = ""; im.loading = "lazy";
@@ -956,6 +986,9 @@
       c.appendChild(sw);
     }
     if (window.PG_ANALITICA) PG_ANALITICA.ev("checkout", "", MODO);
+    if (MODO !== "mesa" && !esBarra() && CFG.api && window.PG_COMERCIO) {
+      c.appendChild(boton(t("comerLocal"), "btn-ped btn-ped--linea", abrirReserva));
+    }
     formulario(c);   // agrega el formulario y, al final, el resumen (subtotal, delivery, total) con el botón fijo abajo
     abrirHoja(c, MODO === "mesa" ? t("pedidoMesa") + MESA : t("tuPedido"), "hoja--carrito");
   }
@@ -967,26 +1000,41 @@
   }
   function dinero2(n) { n = Math.round(Number(n) * 100) / 100; return Number.isInteger(n) ? String(n) : n.toFixed(2); }
 
-  /* "¿Le sumas algo?": bebida, postre o pan al ajo, solo si aún no están en el pedido y se pueden pedir ahora. */
+  /* "¿Le sumas algo más?" — fórmula de Piero (10-dic): hasta 5 candidatas, sin repetir y sin mostrar el criterio:
+     1) complementaria al pedido (pan al ajo con plato; bebida si no hay; postre si no hay), 2) precio cercano al ticket promedio,
+     3) una de menos de S/ 20, 4) una popular, 5) una con pocas ventas. Datos agregados opcionales en CFG.sugerir = { ticket, top:[ids], bajos:[ids] }. */
   function sugerencias() {
+    var ya = {}; carrito.forEach(function (l) { ya[l.id] = 1; });
     var enCarrito = function (pred) { return carrito.some(function (l) { var s = seccionDe[l.id]; return pred(l, s); }); };
-    var pedible = function (id) { var it = productos[id], sec = seccionDe[id]; return it && sec && puedePedir(it, sec) && !(window.PG_COMERCIO && PG_COMERCIO.fuera && PG_COMERCIO.fuera(it, sec)) ? { it: it, sec: sec } : null; };
-    var primeroDe = function (secId, ids) {
-      for (var i = 0; i < ids.length; i++) { var x = pedible(ids[i]); if (x) return x; }
-      var sec = C.secciones.filter(function (s) { return s.id === secId; })[0]; if (!sec) return null;
-      for (var g = 0; g < sec.grupos.length; g++) for (var j = 0; j < sec.grupos[g].items.length; j++) {
-        var y = pedible(sec.grupos[g].items[j].id); if (y && !tieneOpciones(y.it)) return y;
-      }
-      return null;
+    var pedible = function (id) { var it = productos[id], sec = seccionDe[id]; return it && sec && !ya[id] && it.tipo !== "salsa" && !esTienda(it) && puedePedir(it, sec) && !(window.PG_COMERCIO && PG_COMERCIO.fuera && PG_COMERCIO.fuera(it, sec)) ? { it: it, sec: sec } : null; };
+    var precio = function (it) { return it.t ? Number(it.t[0][1]) : Number(it.p); };
+    var todos = [];
+    C.secciones.forEach(function (s) { (s.grupos || []).forEach(function (g) { (g.items || []).forEach(function (i) { var x = pedible(i.id); if (x && isFinite(precio(x.it))) todos.push(x); }); }); });
+    var r = [], usados = {};
+    var poner = function (x) { if (x && !usados[x.it.id] && r.length < 5) { usados[x.it.id] = 1; r.push(x); return true; } return false; };
+    var primeroDe = function (secIds, pref) {
+      for (var i = 0; i < pref.length; i++) { var x = pedible(pref[i]); if (x && !usados[x.it.id]) return x; }
+      var c = todos.filter(function (x) { return secIds.indexOf(x.sec.id) >= 0 && !usados[x.it.id]; });
+      return c.filter(function (x) { return !tieneOpciones(x.it); })[0] || c[0] || null;
     };
-    var r = [];
-    var conPlato = enCarrito(function (l, s) { return s && (s.id === "pizze" || s.id === "pasta" || s.id === "lasagne" || s.id === "promociones"); });
-    if (conPlato && !enCarrito(function (l) { return /pane-allaglio/.test(l.id); })) { var pa = pedible("antipasti-pane-allaglio"); if (pa) r.push(pa); }
-    if (!enCarrito(function (l, s) { return s && (s.id === "caffe" || s.id === "caffetteria" || s.id === "aperitivi" || s.id === "vini") || /promociones/.test(l.id); })) {
-      var be = primeroDe("caffe", ["caffe-bibita-gassata", "caffe-limonata", "caffe-maracuya"]); if (be) r.push(be);
-    }
-    if (!enCarrito(function (l, s) { return s && s.id === "dolci"; })) { var po = primeroDe("dolci", ["dolci-tiramisu"]); if (po) r.push(po); }
-    return r.slice(0, 3);
+    // 1) complementaria
+    var conPlato = enCarrito(function (l, s) { return s && /^(pizze|pasta|lasagne|promociones|griglia)$/.test(s.id); });
+    // un solo complemento (el primero que aplique): bebida si no hay, pan al ajo con plato, postre si no hay
+    var sinBebida = !enCarrito(function (l, s) { return s && /^(caffe|caffetteria|aperitivi|vini)$/.test(s.id) || /promociones/.test(l.id); });
+    (sinBebida && poner(primeroDe(["caffe"], ["caffe-bibita-gassata", "caffe-limonata", "caffe-maracuya"]))) ||
+      (conPlato && poner(pedible("antipasti-pane-allaglio"))) ||
+      (!enCarrito(function (l, s) { return s && s.id === "dolci"; }) && poner(primeroDe(["dolci"], ["dolci-tiramisu"])));
+    var SG = CFG.sugerir || {}, libres = function () { return todos.filter(function (x) { return !usados[x.it.id]; }); };
+    // 2) cercano al ticket promedio
+    var ticket = Number(SG.ticket) > 0 ? Number(SG.ticket) : 0;
+    if (ticket) poner(libres().sort(function (a, b) { return Math.abs(precio(a.it) - ticket) - Math.abs(precio(b.it) - ticket); })[0]);
+    // 3) menos de S/ 20 (de un toque primero)
+    poner(libres().filter(function (x) { return precio(x.it) < 20; }).sort(function (a, b) { return (tieneOpciones(a.it) ? 1 : 0) - (tieneOpciones(b.it) ? 1 : 0); })[0]);
+    // 4) popular · 5) pocas ventas
+    var deLista = function (ids) { ids = Array.isArray(ids) ? ids : []; for (var i = 0; i < ids.length; i++) { var x = pedible(ids[i]); if (x && !usados[x.it.id]) return x; } return null; };
+    poner(deLista(SG.top) || libres().filter(function (x) { return x.it.popular; })[0]);
+    poner(deLista(SG.bajos));
+    return r;
   }
 
   /* Mesa: "¿Algo para tomar?" — hasta 4 bebidas y postres que aún no están en el pedido (primero los que se agregan de un toque). */
@@ -1029,6 +1077,176 @@
     return w;
   }
 
+  function fechaProgramada(fecha, larga, idioma) {
+    var dia = new Date(fecha + "T12:00:00Z");
+    var nombre = new Intl.DateTimeFormat(idioma || (I.lang === "en" ? "en-GB" : "es-PE"), {
+      weekday: larga ? "long" : "short", timeZone: "UTC"
+    }).format(dia).replace(/\.$/, "");
+    return nombre + " " + fecha.slice(8) + "/" + fecha.slice(5, 7);
+  }
+  function horarioPedido(fecha, hora) {
+    return fecha && hora ? t("horarioPedido", { d: fechaProgramada(fecha), h: hora }) : "";
+  }
+  function selectorProgramado(w, tipo, cambiar) {
+    var cx = window.PG_COMERCIO, turno = 0, prog;
+    function horarioLocal() {
+      var v = ventanaPedido(), horas = [];
+      if (!v) return { dias: [], tienda: [] };
+      for (var m = v.desde; m <= v.hasta; m += v.paso) horas.push(hhmm(m));
+      var dias = [{ fecha: v.fecha, horas: horas }];
+      return { desdeFecha: v.fecha, hastaFecha: v.fecha, maxDias: 0, dias: dias, tienda: dias };
+    }
+    var fechas = h("div", "prog-fechas");
+    fechas.setAttribute("role", "group"); fechas.setAttribute("aria-label", t("fechaPedido"));
+    var estado = h("p", "hoja__ayuda"); estado.setAttribute("role", "status");
+    var wh = h("label", "campo-w"); wh.hidden = true;
+    wh.appendChild(h("span", "campo-l", t("paraHoraReq")));
+    var sh = h("select", "campo"); sh.name = "programado"; wh.appendChild(sh);
+    w.appendChild(h("h3", "hoja__sub", t("programacion")));
+    w.appendChild(fechas); w.appendChild(estado); w.appendChild(wh);
+    function error(reintentar) {
+      estado.textContent = t("horarioError") + " ";
+      estado.appendChild(boton(t("reintentarHorario"), "prog-fecha", reintentar));
+    }
+    function cargar() {
+      estado.textContent = ""; estado.appendChild(esperaProg());
+      (cx && typeof cx.programacion === "function" ? cx.programacion() : Promise.resolve(horarioLocal())).then(function (r) {
+        if (!w.isConnected) return;
+        prog = r;
+        var dias = r[tipo] || [];
+        if ((r.on === false && tipo !== "salon") || !dias.length) { estado.textContent = t("sinFechas"); return; }
+        estado.textContent = "";
+        for (var i = 0; i <= Math.min(14, r.maxDias == null ? 14 : r.maxDias); i++) {
+          var fecha = sumarDiasIso(r.desdeFecha, i);
+          if (fecha > r.hastaFecha) break;
+          var dia = dias.find(function (d) { return d.fecha === fecha; });
+          var b = boton(fechaProgramada(fecha, true), "prog-fecha", elegir.bind(null, dia));
+          b.disabled = !dia || !dia.horas.length;
+          b.setAttribute("aria-pressed", "false");
+          fechas.appendChild(b);
+        }
+      }).catch(function () { if (w.isConnected) error(cargar); });
+    }
+    function elegir(dia, ev) {
+      if (ev) Array.prototype.forEach.call(fechas.children, function (b) {
+        b.setAttribute("aria-pressed", String(b === ev.currentTarget));
+      });
+      var n = ++turno;
+      cambiar("", "", null);
+      wh.hidden = true; sh.textContent = ""; estado.textContent = ""; estado.appendChild(esperaProg());
+      var consulta = tipo === "salon" ? qrPost({ ext: "reserva", op: "disponibilidad", fecha: dia.fecha }).then(function (r) {
+        if (!r.ok || !r.r || r.r.fecha !== dia.fecha) throw new Error("reserva");
+        return { horas: r.r.horas.filter(function (x) { return x.libre; }).map(function (x) { return x.hora; }), reserva: r.r };
+      }) : (cx && typeof cx.horasConCupo === "function" ? cx.horasConCupo(dia.fecha, dia.horas, prog.cupo) : Promise.resolve(dia.horas)).then(function (horas) { return { horas: horas }; });
+      consulta.then(function (r) {
+        if (n !== turno || !w.isConnected) return;
+        estado.textContent = r.horas.length ? "" : t("sinHoras");
+        if (!r.horas.length) return;
+        [""].concat(r.horas).forEach(function (hora) {
+          var o = h("option", null, hora || t("eligeHora")); o.value = hora; o.disabled = !hora; sh.appendChild(o);
+        });
+        sh.value = ""; wh.hidden = false;
+        sh.onchange = function () { cambiar(dia.fecha, sh.value, r.reserva); };
+      }).catch(function () { if (n === turno && w.isConnected) error(function () { elegir(dia); }); });
+    }
+    cargar();
+  }
+
+  function abrirReserva() {
+    var c = h("div", "hoja__cuerpo"), f = h("form", "form");
+    f.noValidate = true;
+    var datos = h("fieldset", "reserva-datos"), fechas = h("div", "prog");
+    var fecha = "", hora = "", disp;
+    var err = h("p", "hoja__err"); err.setAttribute("role", "alert");
+    var cantidad = h("input", "campo"); cantidad.type = "number"; cantidad.step = "1"; cantidad.value = "2";
+    var personas = h("label", "campo-w"); personas.appendChild(h("span", "campo-l", t("personas"))); personas.appendChild(cantidad);
+    var metodos = ["Yape", "Plin", "Transferencia"].filter(cobroDe), pago = "";
+    var cobro = h("div"), mayor = h("input"), captura = { captura: "" };
+    var montoAdelanto = h("p", "cobro__monto"); montoAdelanto.setAttribute("aria-live", "polite");
+    function adelanto() {
+      var monto = total();
+      return Math.ceil(monto > 0 ? monto * disp.adelantoPct / 100 : Number(cantidad.value) * disp.adelantoPersona);
+    }
+    function actualizarMonto() {
+      montoAdelanto.textContent = disp && cantidad.value && cantidad.checkValidity() ? t("adelantoReserva", { m: soles(adelanto()) }) : "";
+    }
+    var volver = boton(t("volver"), "btn-ped btn-ped--linea", abrirCarrito);
+    c.appendChild(listaEnviada(carrito));
+    if (carrito.length > 40 || carrito.some(function (l) { return !(seccionDe[l.id] && seccionDe[l.id].mesa) || l.llevar || productos[l.id].canal === "delivery"; })) {
+      c.appendChild(h("p", "hoja__err", t("platosReserva")));
+      c.appendChild(volver); abrirHoja(c, t("comerLocal")); return;
+    }
+    c.appendChild(f); f.appendChild(fechas);
+    selectorProgramado(fechas, "salon", function (d, h0, r) {
+      fecha = d; hora = h0; disp = r; err.textContent = "";
+      datos.hidden = !hora;
+      if (!disp) return;
+      cantidad.min = disp.minPersonas; cantidad.max = disp.maxPersonas;
+      if (!cantidad.checkValidity()) cantidad.value = disp.minPersonas;
+      actualizarMonto();
+    });
+    datos.hidden = true; f.appendChild(datos); datos.appendChild(personas);
+    cantidad.addEventListener("input", actualizarMonto);
+    datos.appendChild(campo("nombre", t("nombre"), "text", { max: 60, auto: "name" }));
+    datos.appendChild(campo("telefono", "WhatsApp", "tel", { max: 16, auto: "tel", modo: "tel" }));
+    if (carrito.some(function (l) { return l.alcohol; })) {
+      var edad = h("label", "check"); mayor.type = "checkbox";
+      edad.appendChild(mayor); edad.appendChild(h("span", null, t("mayor"))); datos.appendChild(edad);
+    }
+    datos.appendChild(h("h3", "hoja__sub", t("pagoReserva")));
+    datos.appendChild(montoAdelanto);
+    datos.appendChild(opcionesUI("pagoReserva", metodos.map(function (m) { return { valor: m, texto: m }; }), false, function (v) {
+      pago = v[0]; captura.captura = ""; pintarCobro(cobro, pago, true, captura);
+    }));
+    if (!metodos.length) datos.appendChild(h("p", "hoja__err", t("sinPagoReserva")));
+    datos.appendChild(cobro);
+    var enviar = h("button", "btn-ped", t("enviarReserva")); enviar.type = "submit"; enviar.disabled = !metodos.length;
+    datos.appendChild(enviar); f.appendChild(err); c.appendChild(volver);
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      if (enviar.disabled || cobro.getAttribute("aria-busy") === "true") return;
+      var nombre = String(form.nombre || "").trim(), telefono = celularBarra(form.telefono);
+      err.textContent = !hora ? t("errEligeHora") : !cantidad.value || !cantidad.checkValidity() ? t("errPersonasReserva")
+        : nombre.length < 2 ? t("errNombre") : !telefono ? t("barraErrCel") : mayor.parentNode && !mayor.checked ? t("errMayor")
+        : !pago ? t("errPago") : !captura.captura ? t("adjuntaCaptura") : "";
+      if (err.textContent) return;
+      var cuerpo = { ext: "reserva", op: "crear", fecha: fecha, hora: hora, personas: Number(cantidad.value),
+        nombre: nombre, telefono: telefono, pago: pago, captura: captura.captura, items: itemsPedido() };
+      var huella = huellaReserva(cuerpo);
+      cuerpo.cid = cuerpo.idem = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      try {
+        var pendientes = Object.keys(localStorage).filter(function (k) { return k.indexOf(PREF_PENDIENTE) === 0; })
+          .map(leerJson).filter(function (p) { return p && p.cuerpo && p.cuerpo.ext === "reserva"; });
+        var previa = pendientes.find(function (p) { return huellaReserva(p.cuerpo) === huella; });
+        if (previa) cuerpo = previa.cuerpo;
+        else if (pendientes.length) { err.textContent = t("reservaPendiente"); return; }
+      } catch (e) { err.textContent = t("errEnvio"); return; }
+      var carritoEnviado = huellaEnvio();
+      enviar.disabled = true; fechas.inert = true; datos.disabled = true; volver.disabled = true;
+      enviar.textContent = t("enviando");
+      enviarGuardado(cuerpo, 40000).then(function (r) {
+        if (r.ok && r.r) { exitoReserva(cuerpo, r.r, carritoEnviado === huellaEnvio()); return; }
+        enviar.disabled = false; fechas.inert = false; datos.disabled = false; volver.disabled = false;
+        enviar.textContent = t("enviarReserva");
+        err.textContent = r.pendiente ? t("reservaPendiente") : I.lang === "en" ? t("reservaRechazada") : r.error || t("reservaRechazada");
+      });
+    });
+    abrirHoja(c, t("comerLocal"));
+  }
+  function huellaReserva(c) {
+    return JSON.stringify([c.fecha, c.hora, c.personas, c.nombre, c.telefono, c.pago, c.items]);
+  }
+  function exitoReserva(cuerpo, r, coincide) {
+    var c = h("div", "hoja__cuerpo exito");
+    c.appendChild(h("h3", null, t("reservaRecibida", { n: r.id })));
+    c.appendChild(h("p", null, horarioPedido(cuerpo.fecha, cuerpo.hora)));
+    c.appendChild(h("p", null, t("adelantoReserva", { m: soles(r.adelanto) })));
+    c.appendChild(h("p", null, t("verificarAdelanto")));
+    c.appendChild(boton(t("volver"), "btn-ped btn-ped--linea", cerrarHoja));
+    if (coincide) { recordarCliente(); marcarPedido(); carrito = []; guardar(); pintarBarra(); }
+    abrirHoja(c, t("comerLocal"));
+  }
+
   function formulario(cont) {
     var f = h("form", "form"); f.noValidate = true; f.id = "form-pedido";
     var hp = h("input", "trampa"); hp.name = "web"; hp.tabIndex = -1; hp.autocomplete = "off"; hp.setAttribute("aria-hidden", "true");
@@ -1060,7 +1278,7 @@
       form.comprobante = "";
     } else if (esBarra()) {
       /* Barra: solo nombre y celular; el pago se muestra pero no es obligatorio (ni viene marcado) */
-      form.canal = "recojo"; form.programado = ""; form.programadoFecha = ""; form.programadoTxt = "";
+      form.canal = "recojo"; form.programado = ""; form.programadoFecha = "";
       f.appendChild(h("h3", "hoja__sub", t("tusDatos")));
       f.appendChild(campo("nombre", t("nombre"), "text", { max: 60, auto: "name" }));
       f.appendChild(campo("telefono", t("celular"), "tel", { max: 16, auto: "tel", modo: "tel", ph: "9XX XXX XXX" }));
@@ -1094,52 +1312,36 @@
       f.appendChild(h("h3", "hoja__sub", t("tusDatos")));
       f.appendChild(campo("nombre", t("nombre"), "text", { max: 60, auto: "name" }));
       f.appendChild(campo("telefono", t("celular"), "tel", { max: 16, auto: "tel", modo: "tel", ph: "9XX XXX XXX" }));
-      if (CFG.metodosPago && CFG.metodosPago.length) {
+      if (pagosPublicos.length) {
         var pagoObl = CFG.pagoObligatorio === true;   // por defecto el pago es opcional (Config pago_obligatorio)
         f.appendChild(h("h3", "hoja__sub", t("comoPagar")));
-        if (CFG.metodosPago.indexOf(form.pago) < 0) form.pago = "";
+        if (pagosPublicos.indexOf(form.pago) < 0) form.pago = "";
         cajaCobro = h("div");
-        var lisPago = CFG.metodosPago.map(function (m) { return { valor: m, texto: m, marcado: form.pago === m }; });
+        var lisPago = pagosPublicos.map(function (m) { return { valor: m, texto: m, marcado: form.pago === m }; });
         var alPago = function (v) { form.pago = Array.isArray(v) ? v[0] : v; pintarCobro(cajaCobro, form.pago, true); };
         f.appendChild(pagoObl ? opcionesUI("pago", lisPago, false, alPago) : opcionesOpc("pago", lisPago, alPago));
         f.appendChild(cajaCobro);
         pintarCobro(cajaCobro, form.pago, true);
       }
-      var vent = ventanaPedido();
-      if (vent) {
-        /* Dentro de horario: dos opciones, "Lo antes posible" o "Programar para más tarde" (y solo entonces el selector de hora,
-           que NUNCA incluye "lo antes posible"). Fuera de horario: solo el selector de hora. */
-        var abiertoYa = abiertoAhora();
-        var horas = [{ valor: "", texto: t("eligeHora") }];
-        for (var mm = vent.desde; mm <= vent.hasta; mm += (vent.paso || 15)) horas.push({ valor: hhmm(mm), texto: vent.etiqueta + " · " + fmtHora(mm) });
-        if (window.PG_COMERCIO) horas = PG_COMERCIO.filtrarHoras(horas, vent);   // comercio: quita las franjas sin cupo
-        if (form.programado && !horas.some(function (x) { return x.valor === form.programado; })) form.programado = "";
-        form.programadoFecha = form.programado ? (vent.fecha || "") : "";
-        var wh = h("label", "campo-w");
-        wh.appendChild(h("span", "campo-l", t("paraHoraReq")));
-        var sh = h("select", "campo"); sh.name = "programado"; sh.setAttribute("aria-label", t("paraHoraReq"));
-        horas.forEach(function (x) { var o = h("option", null, x.texto); o.value = x.valor; if (!x.valor) { o.disabled = true; } if (x.valor === (form.programado || "")) o.selected = true; sh.appendChild(o); });
-        sh.addEventListener("change", function () {
-          form.programado = sh.value; form.programadoFecha = sh.value ? (vent.fecha || "") : "";
-          form.programadoTxt = sh.value ? sh.options[sh.selectedIndex].text : "";
-        });
-        wh.appendChild(sh);
-        if (abiertoYa) {
-          if (form.cuando !== "prog") form.cuando = "ya";
-          var wProg = h("div", "prog__cuerpo");
-          var lbP = h("label", "check prog__check"), ckP = h("input"); ckP.type = "checkbox"; ckP.checked = form.cuando === "prog";
-          ckP.addEventListener("change", function () {
-            form.cuando = ckP.checked ? "prog" : "ya";
-            wProg.hidden = !ckP.checked;
-            if (!ckP.checked) { sh.value = ""; form.programado = ""; form.programadoFecha = ""; form.programadoTxt = ""; }
-            else if (!form.programado) { try { sh.focus({ preventScroll: true }); } catch (x) {} }
-          });
-          lbP.appendChild(ckP); lbP.appendChild(h("span", null, t("programarCheck")));
-          f.appendChild(lbP);
-          wProg.appendChild(wh); wProg.hidden = form.cuando !== "prog";
-          f.appendChild(wProg);
-        } else { form.cuando = "prog"; f.appendChild(wh); }
+      var abiertoYa = abiertoAhora();
+      var prog = h("div", "prog");
+      function programar() {
+        form.programado = ""; form.programadoFecha = "";
+        prog.textContent = "";
+        if (form.cuando === "prog") {
+          selectorProgramado(prog, carrito.every(function (l) { return esTienda(productos[l.id]); }) ? "tienda" : "dias",
+            function (fecha, hora) { form.programadoFecha = fecha; form.programado = hora; pintarResumen(); });
+        }
+        pintarResumen();
       }
+      if (abiertoYa && (window.PG_COMERCIO || ventanaPedido())) {
+        var lbP = h("label", "check prog__check"), ckP = h("input");
+        ckP.type = "checkbox"; ckP.checked = form.cuando === "prog";
+        ckP.addEventListener("change", function () { form.cuando = ckP.checked ? "prog" : ""; programar(); });
+        lbP.appendChild(ckP); lbP.appendChild(h("span", null, t("programarCheck"))); f.appendChild(lbP);
+      } else if (!abiertoYa) form.cuando = "prog";
+      f.appendChild(prog);
+      programar();
       f.appendChild(campo("notas", t("comentarios"), "area", { max: 300 }));
       f.appendChild(bloqueComprobante());
       if (carrito.some(function (l) { return l.alcohol; })) {
@@ -1177,7 +1379,17 @@
       quitarMapaDelivery();
       zona.textContent = "";
       if (MODO === "mesa" || form.canal !== "delivery") {
-        if (form.canal === "recojo" && !esBarra()) zona.appendChild(h("p", "hoja__ayuda", t("recogeEn") + C.negocio.direccion + "."));
+        if (form.canal === "recojo" && !esBarra()) {
+          zona.appendChild(h("p", "hoja__ayuda", t("recogeEn") + C.negocio.direccion + "."));
+          // Mapa del local bajo la dirección (10-dic). Toque = abre Google Maps.
+          var locR = (CFG.deliveryTarifas || {}).local || (typeof DEL_DEF !== "undefined" && DEL_DEF.local);
+          if (locR && isFinite(locR.lat) && isFinite(locR.lng)) {
+            var qR = locR.lat + "," + locR.lng, mR = h("a", "minimapa minimapa--recojo");
+            mR.href = "https://www.google.com/maps/search/?api=1&query=" + qR; mR.target = "_blank"; mR.rel = "noopener"; mR.setAttribute("aria-label", t("abrirMapa"));
+            var fR = h("iframe"); fR.src = "https://maps.google.com/maps?q=" + qR + "&z=16&output=embed"; fR.loading = "lazy"; fR.title = t("donde"); fR.tabIndex = -1; fR.setAttribute("aria-hidden", "true"); fR.referrerPolicy = "no-referrer";
+            mR.appendChild(fR); zona.appendChild(mR);
+          }
+        }
         return;
       }
       /* Entrega automática: el cliente da su ubicación (GPS o dirección buscada en el mapa) y el costo se calcula solo. */
@@ -1310,6 +1522,7 @@
       var monto = cajaCobro && cajaCobro.querySelector(".cobro__monto");
       if (monto) pintarMontoCobro(monto);
       var fila = function (a, b, cls) { var d = h("div", cls); d.appendChild(h("span", null, a)); d.appendChild(h("span", null, b)); resumen.appendChild(d); };
+      if (form.programado) resumen.appendChild(h("p", "resumen__aviso", horarioPedido(form.programadoFecha, form.programado)));
       if (!e) { fila(t("total"), soles(total()), "resumen__t"); return; }
       fila(t("subtotal"), soles(total()));
       if (e.ok) {
@@ -1346,6 +1559,11 @@
     }
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();
+      if (enviar.disabled) return;
+      if (MODO !== "mesa" && !esBarra()) {
+        var pendiente = pedidoProgramadoPendiente();
+        if (pendiente && pendiente.cuerpo.idem !== claveIdem()) { err.textContent = t("pedidoPendiente"); return; }
+      }
       if (cajaCobro && cajaCobro.getAttribute("aria-busy") === "true") return;
       var e = validar();
       if (e) {
@@ -1354,7 +1572,7 @@
           var bp = h("button", "btn-ped btn-ped--linea hr-prog", t("hrProgramar")); bp.type = "button";
           bp.addEventListener("click", function () {
             var rp = f.querySelector('.prog__check input'); if (rp && !rp.checked) rp.click();
-            var s0 = f.querySelector("select[name=programado]");
+            var s0 = f.querySelector(".prog-fechas button:not(:disabled), select[name=programado]");
             if (s0) { if (s0.scrollIntoView) s0.scrollIntoView({ block: "center", behavior: "smooth" }); try { s0.focus({ preventScroll: true }); } catch (x) {} }
           });
           err.appendChild(document.createElement("br")); err.appendChild(bp);
@@ -1370,9 +1588,11 @@
         return;
       }
       if (MODO !== "mesa") {
-        if (form.captura) {
+        if (form.captura || form.programado && CFG.api) {
           enviar.disabled = true; enviar.textContent = t("subiendo");
-          enviarConCaptura(hp.value).then(function (r) {
+          if (form.programado) cont.inert = true;
+          (form.programado ? enviarProgramado(hp.value) : enviarConCaptura(hp.value)).then(function (r) {
+            cont.inert = false;
             enviar.disabled = false; enviar.textContent = t("enviarWaDirecto");
             if (r && r.error) err.textContent = r.error;
           });
@@ -1415,13 +1635,15 @@
   }
   /* Cobro: solo lo esencial. Yape/Plin: QR + número (copiar). Transferencia: banco, titular, cuenta y CCI (copiar); en Perú no hay un QR
      estándar de transferencia, así que no se muestra ninguno. Con captura: "Adjunta tu captura". conCaptura = false en la mesa. */
-  function pintarCobro(w, metodo, conCaptura) {
+  function pintarCobro(w, metodo, conCaptura, recibo) {
+    var esReserva = !!recibo;
+    recibo = recibo || form;
     w.textContent = ""; w.className = ""; w.removeAttribute("aria-busy");
     var c = cobroDe(metodo);
-    if (!c) { if (conCaptura) form.captura = ""; return; }
+    if (!c) { if (conCaptura) recibo.captura = ""; return; }
     var transf = /^transf/i.test(metodo) || !!c.transf;
     w.className = "cobro" + (transf ? " cobro--transf" : "");
-    if (conCaptura) {   // en mesa el monto es el de la cuenta (se muestra arriba), no el del carrito
+    if (conCaptura && !esReserva) {   // en mesa el monto es el de la cuenta (se muestra arriba), no el del carrito
       var monto = h("p", "cobro__monto");
       pintarMontoCobro(monto);
       w.appendChild(monto);
@@ -1433,16 +1655,13 @@
       if (c.titular) w.appendChild(filaDato(t("titularCorto"), c.titular));
       if (c.numero) w.appendChild(filaCopiar(t("cuentaNum"), c.numero));
       if (c.cci) w.appendChild(filaCopiar(t("cci"), c.cci));
-    } else {
-      if (c.numero) w.appendChild(filaCopiar(t("numeroA"), c.numero));
-      if (c.titular) w.appendChild(filaDato(t("titularCorto"), c.titular));
     }
     if (c.texto) w.appendChild(h("p", "cobro__banco", c.texto));
     if (!conCaptura) return;
     var lb = h("label", "cobro__subir");
     var inp = h("input"); inp.type = "file"; inp.accept = "image/*";
-    var txt = h("span", null, form.captura ? t("capturaLista") + " · " + t("cambiarCaptura") : t("adjuntaCaptura")); lb.classList.add("con-ico"); lb.appendChild(ico("clip"));
-    var prev = h("img", "cobro__prev"); prev.alt = ""; if (form.captura) prev.src = form.captura; else prev.style.display = "none";
+    var txt = h("span", null, recibo.captura ? t("capturaLista") + " · " + t("cambiarCaptura") : t("adjuntaCaptura")); lb.classList.add("con-ico"); lb.appendChild(ico("clip"));
+    var prev = h("img", "cobro__prev"); prev.alt = ""; if (recibo.captura) prev.src = recibo.captura; else prev.style.display = "none";
     var est = h("span", "hoja__ayuda", "");
     inp.addEventListener("change", function () {
       var file = inp.files && inp.files[0]; if (!file) return;
@@ -1451,12 +1670,12 @@
       comprimirImagen(file).then(function (d) {
         if (!inp.isConnected || inp.files[0] !== file) return;
         w.removeAttribute("aria-busy");
-        form.captura = d; prev.src = d; prev.style.display = "";
+        recibo.captura = d; prev.src = d; prev.style.display = "";
         txt.textContent = t("capturaLista") + " · " + t("cambiarCaptura");
       }).catch(function () {
         if (!inp.isConnected || inp.files[0] !== file) return;
         w.removeAttribute("aria-busy");
-        inp.value = ""; form.captura = ""; prev.style.display = "none";
+        inp.value = ""; recibo.captura = ""; prev.style.display = "none";
         txt.textContent = t("adjuntaCaptura"); est.textContent = t("errCaptura");
       });
     });
@@ -1528,10 +1747,7 @@
     var ents = carrito.map(function (l) { return { it: productos[l.id], sec: seccionDe[l.id] }; });
     var cuando = null;
     if (form.programado) {
-      var vent = ventanaPedido(), fecha = form.programadoFecha || (vent && vent.fecha) || "";
-      var pp = fecha.split("-"), dia = new Date(Date.UTC(+pp[0], +pp[1] - 1, +pp[2])).getUTCDay(), pm = P.minutos(form.programado);
-      if (vent && fecha === vent.fecha && pm < vent.a && pm + 1440 <= vent.c) dia = (dia + 1) % 7;   // pasada la medianoche
-      cuando = { dia: dia, min: pm };
+      cuando = { dia: new Date(form.programadoFecha + "T12:00:00Z").getUTCDay(), min: P.minutos(form.programado) };
     }
     var mal = PG_COMERCIO.revisar(ents, cuando);
     if (!mal.length) return "";
@@ -1568,7 +1784,7 @@
       if (en && en.fuera) return t("fueraZona");
       if (en && !en.ok) return en.falta ? t("errUbic") : en.error;
     }
-    if (CFG.pagoObligatorio === true && CFG.metodosPago && CFG.metodosPago.length && !form.pago) return t("errPago");
+    if (CFG.pagoObligatorio === true && pagosPublicos.length && !form.pago) return t("errPago");
     if (!abiertoAhora() && !form.programado) return t("errHora");
     if (abiertoAhora() && form.cuando === "prog" && !form.programado) return t("errEligeHora");
     var mf = mensajeHorarioProductos(); if (mf) return mf;
@@ -1592,8 +1808,11 @@
   var PREF_PENDIENTE = "pg-pedido-pendiente:", enviosActivos = {}, timerPendientes;
   var idemPed = { f: "", k: "", ref: "" };
   function huellaEnvio() { return JSON.stringify([carrito, MODO, MESA, esBarra()]); }
+  function huellaPedido(huella, datos) {
+    return [huella, datos.canal, datos.programadoFecha || "", datos.programado || ""].join("|");
+  }
   function claveIdem() {
-    var f = huellaEnvio() + "|" + form.canal;
+    var f = huellaPedido(huellaEnvio(), form);
     if (idemPed.f !== f || !idemPed.k) {
       idemPed = { f: f, k: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), ref: codigoCorto() };
     }
@@ -1628,7 +1847,7 @@
         .then(function (r) { return r.json(); });
     }
     enviosActivos[k] = enviar(cuerpo).then(function (r) {
-      if (r && !r.ok && cuerpo.captura && esGrande(r.error)) {
+      if (r && !r.ok && cuerpo.ext !== "reserva" && cuerpo.captura && esGrande(r.error)) {
         delete cuerpo.captura;
         guardarEnvio(cuerpo);
         return enviar(cuerpo).then(function (x) { if (x && x.ok) x.sinCaptura = true; return x; });
@@ -1668,12 +1887,17 @@
       if (enviosActivos[k]) return;
       var p = leerJson(k);
       if (!p || !p.cuerpo) return;
-      if (carrito.length && p.huella === huellaEnvio() && !idemPed.k) {
-        idemPed = { f: p.huella + "|" + form.canal, k: p.cuerpo.idem, ref: p.ref };
+      if (p.cuerpo.ext !== "reserva" && carrito.length && p.huella === huellaEnvio() && !idemPed.k) {
+        idemPed = { f: huellaPedido(p.huella, p.cuerpo), k: p.cuerpo.idem, ref: p.ref };
       }
       var envio = enviarGuardado(p.cuerpo, 40000, false, true);
       envio.then(function (r) {
         if (envio.manual) return;
+        if (p.cuerpo.ext === "reserva") {
+          if (r.ok && r.r) exitoReserva(p.cuerpo, r.r, !!carrito.length && p.huella === huellaEnvio());
+          else if (!r.pendiente) aviso(I.lang === "en" ? t("reservaRechazada") : r.error || t("reservaRechazada"));
+          return;
+        }
         avisoEnvio(r, p.ref);
         if (!r.ok || !carrito.length || idemPed.k !== p.cuerpo.idem || p.huella !== huellaEnvio()) return;
         if (MODO === "mesa") {
@@ -1694,6 +1918,13 @@
       });
     });
   }
+  function itemsPedido() {
+    return carrito.map(function (l) {
+      var it = { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: notaLinea(l), ops: l.ops || {}, mitad: l.mitad || "" };
+      if (l.llevar) it.llevar = true;
+      return it;
+    });
+  }
   function cuerpoPedido(trampa) {
     var cp = {
       canal: MODO === "mesa" ? "mesa" : form.canal, mesa: MESA, codigo: CODIGO, web: trampa || "", idioma: I.lang,
@@ -1706,7 +1937,7 @@
       ua: String((navigator && navigator.userAgent) || "").slice(0, 300),
       sesion: MODO === "mesa" ? QR.sesion || "" : "", dispositivo: MODO === "mesa" && QR.sesion ? QR.disp : "",   // ficha del cliente: desde qué dispositivo pidió
       /* "Para llevar" desde la mesa: llevar:true (el servidor actual lo ignora) y la marca en la nota de la línea, que sí llega a cocina y comanda */
-      items: carrito.map(function (l) { var it = { id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: notaLinea(l), ops: l.ops || {}, mitad: l.mitad || "" }; if (l.llevar) it.llevar = true; return it; })
+      items: itemsPedido()
     };
     cp.idem = claveIdem();
     return window.PG_COMERCIO ? PG_COMERCIO.cuerpo(cp) : cp;   // comercio: origen de barra y sesión de mesa
@@ -1740,7 +1971,7 @@
       if (form.ubicacion) L.push("Ubicación: " + form.ubicacion);
     }
     if (form.pago) L.push("Pago: " + form.pago + (cobroDe(form.pago) ? (form.capturaSubida ? " (ya subí la captura en la web)" : " (te envío la captura por aquí)") : ""));
-    L.push("Para: " + (form.programado ? (form.programadoTxt || "las " + form.programado) : "lo antes posible"));
+    L.push("Para: " + (form.programado ? ("el " + fechaProgramada(form.programadoFecha, false, "es-PE") + " a las " + form.programado) : "lo antes posible"));
     if (form.notas) L.push("Comentarios: " + form.notas);
     if (form.comprobante) {
       L.push("");
@@ -1774,6 +2005,7 @@
     var ex_ = h("div", "exito__ic"); ex_.appendChild(ico("check")); c.appendChild(ex_);
     c.appendChild(h("h3", null, t("abriendoWa")));
     c.appendChild(listaEnviada(carrito));
+    if (form.programado) c.appendChild(h("p", null, horarioPedido(form.programadoFecha, form.programado)));
     c.appendChild(h("p", null, t("soloEnviar", { d: form.canal === "delivery" ? t("conDelivery") : "" })));
     c.appendChild(h("p", "hoja__ayuda", t("codigoPedido") + form.ref));
     var a = h("a", "link-wa", t("noAbrio")); a.href = url; a.target = "_blank"; a.rel = "noopener";
@@ -1806,13 +2038,36 @@
       });
   }
 
+  function pedidoProgramadoPendiente() {
+    try {
+      return Object.keys(localStorage).filter(function (k) { return k.indexOf(PREF_PENDIENTE) === 0; })
+        .map(leerJson).find(function (p) { return p && p.cuerpo && p.cuerpo.programado && p.huella === huellaEnvio(); });
+    } catch (e) { return null; }
+  }
+  function enviarProgramado(trampa) {
+    form.ref = referenciaEnvio();
+    var cuerpo = cuerpoPedido(trampa);
+    if (form.captura) cuerpo.captura = form.captura;
+    var pendiente = pedidoProgramadoPendiente();
+    if (pendiente) cuerpo = pendiente.cuerpo;
+    var huella = huellaEnvio();
+    return enviarGuardado(cuerpo, 40000, true).then(function (r) {
+      if (!r.ok) return { error: r.pendiente ? t("pedidoPendiente") : I.lang === "en" ? t("programadoRechazado") : r.error || t("programadoRechazado") };
+      if (huella !== huellaEnvio()) { aviso(t("recibido", { n: r.numero })); return {}; }
+      Object.assign(form, { canal: cuerpo.canal, programado: cuerpo.programado, programadoFecha: cuerpo.programadoFecha, ref: cuerpo.ref });
+      exitoCaptura(r);
+      return {};
+    });
+  }
   function exitoCaptura(r) {
     form.capturaSubida = !!r.conCaptura;
     var url = mensajeWhatsapp(r.numero, r.total, null);
     var c = h("div", "hoja__cuerpo exito");
     var ex_ = h("div", "exito__ic"); ex_.appendChild(ico("check")); c.appendChild(ex_);
-    c.appendChild(h("h3", null, t("recibidoPago", { n: r.numero })));
-    c.appendChild(h("p", null, !form.capturaSubida ? t("capturaWa") : t("recibidoPagoTxt")));
+    c.appendChild(h("h3", null, t(form.programado && !r.conCaptura ? "recibido" : "recibidoPago", { n: r.numero })));
+    c.appendChild(h("p", null, t(form.capturaSubida ? "recibidoPagoTxt" : form.programado && !form.captura ? "confirmaWa" : "capturaWa")));
+    var horario = horarioPedido(r.programadoFecha || form.programadoFecha, r.programado || form.programado);
+    if (horario) c.appendChild(h("p", null, horario));
     c.appendChild(listaEnviada(carrito));
     c.appendChild(h("p", "hoja__ayuda", t("codigoPedido") + form.ref));
     var a = h("a", "btn-ped btn-ped--wa", t("abrirWa")); a.href = url; a.target = "_blank"; a.rel = "noopener";
@@ -1930,6 +2185,8 @@
     c.appendChild(tl);
     return true;
   }
+  /* espera de horarios: tres puntos que laten (sin texto «Consultando…») */
+  function esperaProg() { var w = h("span", "prog-espera"); w.setAttribute("role", "status"); w.setAttribute("aria-label", t("cargandoHorario")); for (var i = 0; i < 3; i++) w.appendChild(h("i")); return w; }
   /* esqueleto mientras carga la cuenta (filas grises que laten) */
   function esqueletoCuenta() {
     var w = h("div", "esq-cuenta"); w.setAttribute("aria-label", t("cargando")); w.setAttribute("role", "status");

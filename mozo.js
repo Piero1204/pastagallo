@@ -63,7 +63,7 @@
   var EDAD_COLA = 20 * 60000, INTENTOS_COLA = 12, relojCola;
   // Debe quedar dentro de la retención de RecibosEquipo (2 días), con margen para el envío.
   var EDAD_REINTENTO_MANUAL = 2 * 86400000 - EDAD_COLA;
-  var LECT = { estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, pedidoeditar: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
+  var LECT = { l_stock_listar: 1, estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, pedidoeditar: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
     l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_mov_detalle: 1, l_cpe_pendientes: 1, cpe_lista: 1, cpe_previa: 1, l_cobros: 1, l_compdatos: 1, l_cpe_estado: 1,
     l_cpe_datos: 1, l_cpe_pdf: 1, l_comp: 1, l_imp: 1, l_gastos: 1, l_creditos: 1, l_reparto: 1, l_reparto_wa: 1, l_cliente: 1, l_tdatos: 1, l_pedidoed: 1, l_reservas: 1 };
   function esCambio(o) {

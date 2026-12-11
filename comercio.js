@@ -26,12 +26,7 @@
     }
   }
   function minutos(hhmm) { var p = String(hhmm).split(":"); return (+p[0]) * 60 + (+p[1]); }
-  function hhmm(m) { m = ((m % 1440) + 1440) % 1440; return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2); }
   function fmt12(m) { m = ((m % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = ("0" + (m % 60)).slice(-2); return (h % 12 || 12) + ":" + mm + " " + (h >= 12 ? "pm" : "am"); }
-  function sumaDias(iso, n) {
-    var p = iso.split("-"), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)), p2 = function (x) { return ("0" + x).slice(-2); };
-    return d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate());
-  }
   var NOMBRE_DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
   /* ---------- catálogo por horario (misma regla que el servidor) ---------- */
@@ -186,46 +181,27 @@
   }
 
   /* ---------- horas programadas (intervalo, anticipación y cupo configurables) ---------- */
-  var cupos = {};   // fecha -> { t, usados }
-  function ventana(tr) {
-    if (!X.prog || !C.horario) return null;
-    var dias = C.horario.dias || {}, ah = ahora(), paso = X.prog.paso || 15, ant = X.prog.ant;
-    if (ant == null) ant = 30;
-    for (var i = 0; i <= 7; i++) {
-      var d = (ah.dia + i) % 7, r = dias[d]; if (!r) continue;
-      var a = minutos(r[0]), c = minutos(r[1]); if (c <= a) c += 1440;
-      var hasta = Math.floor((c - paso) / paso) * paso, desde = Math.ceil(a / paso) * paso;
-      if (i === 0) {
-        var ya = ah.min; if (c > 1440 && ya < a) ya += 1440;
-        if (ya >= c - paso) continue;
-        desde = Math.max(desde, Math.ceil((ya + ant) / paso) * paso);
-      }
-      if (desde > hasta) continue;
-      var etq = i === 0 ? tr("hoy").toLowerCase() : i === 1 ? tr("manana").trim().replace(/,$/, "").toLowerCase() : tr("el") + tr("dias")[d];
-      return { dias: i, dia: d, a: a, c: c, desde: desde, hasta: hasta, etiqueta: etq.trim(), paso: paso, fecha: sumaDias(ah.fecha, i) };
-    }
-    return null;
-  }
-  function cuposDe(fecha, cb) {
-    var k = cupos[fecha];
-    if (k && Date.now() - k.t < 20000) { if (cb) cb(k.usados); return k.usados; }
-    if (!API || !(X.prog && X.prog.cupo > 0)) return null;
-    try {
-      fetch(API + "?ext=comercio&q=cupos&f=" + encodeURIComponent(fecha)).then(function (r) { return r.json(); }).then(function (r) {
-        if (r && r.ok) { cupos[fecha] = { t: Date.now(), usados: r.usados || {} }; if (cb) cb(r.usados || {}); }
-      }).catch(function () {});
-    } catch (e) {}
-    return k ? k.usados : null;
-  }
-  function llena(usados, valor) { return !!(usados && X.prog && X.prog.cupo > 0 && (usados[valor] || 0) >= X.prog.cupo); }
-  /** Quita las horas que ya no tienen cupo. Si aún no se sabe, las quita en cuanto llegue la respuesta del servidor. */
-  function filtrarHoras(horas, vent) {
-    if (!vent || !vent.fecha || !(X.prog && X.prog.cupo > 0)) return horas;
-    var u = cuposDe(vent.fecha, function (usados) {
-      var s = document.querySelector("select[name=programado]"); if (!s) return;
-      [].slice.call(s.options).forEach(function (op) { if (op.value && !op.selected && llena(usados, op.value)) op.parentNode.removeChild(op); });
+  function consultar(q) {
+    return fetch(API + "?ext=comercio&" + q).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      return r;
     });
-    return horas.filter(function (x, i) { return i === 0 || !llena(u, x.valor); });
+  }
+  function programacion() {
+    return consultar("q=programacion").then(function (r) {
+      if (!r.prog || !Array.isArray(r.prog.dias)) throw new Error("programacion");
+      return r.prog;
+    }).catch(function (e) {
+      if (X.prog && X.prog.desdeFecha === ahora().fecha && Array.isArray(X.prog.dias)) return X.prog;
+      throw e;
+    });
+  }
+  function horasConCupo(fecha, horas, cupo) {
+    if (!(cupo > 0)) return Promise.resolve(horas);
+    return consultar("q=cupos&f=" + encodeURIComponent(fecha)).then(function (r) {
+      if (!r.usados) throw new Error("cupos");
+      return horas.filter(function (hora) { return (r.usados[hora] || 0) < cupo; });
+    });
   }
 
   /* ---------- sesión de mesa (revocación al cerrarse la cuenta) ---------- */
@@ -297,7 +273,7 @@
   filtrarCarta();
   iniciarSesionMesa();
   window.PG_COMERCIO = {
-    barra: BARRA, motivo: motivo, fuera: fuera, aviso: aviso, avisoProd: avisoProd, avisoSec: avisoSec, revisar: revisar, cuando: cuando, ventana: ventana, filtrarHoras: filtrarHoras, cuerpo: cuerpo, resena: resena,
-    _t: { disponibleReg: disponibleReg, ahora: ahora, ventana: ventana, minutosParaCerrar: minutosParaCerrar, filtrarCarta: filtrarCarta, llena: llena, disponible: disponible }
+    barra: BARRA, motivo: motivo, fuera: fuera, aviso: aviso, avisoProd: avisoProd, avisoSec: avisoSec, revisar: revisar, cuando: cuando, programacion: programacion, horasConCupo: horasConCupo, cuerpo: cuerpo, resena: resena,
+    _t: { disponibleReg: disponibleReg, ahora: ahora, minutosParaCerrar: minutosParaCerrar, filtrarCarta: filtrarCarta, disponible: disponible }
   };
 })();
