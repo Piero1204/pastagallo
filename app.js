@@ -260,6 +260,7 @@
     bienvenida.textContent = "";
     var nombre = PED ? PED.primerNombre() : "";
     bienvenida.appendChild(h("h1", null, nombre ? t("benvenutoNombre", { n: nombre }) : t("benvenuto")));
+    bienvenida.appendChild(h("p", "portada__desc", t("descripcionLocal")));   // descripción breve del local, debajo de «Benvenuto» (Piero 12-dic)
   }
 
   /* La barra superior puede ocupar 2 líneas en pantallas angostas: su alto real mueve la barra de secciones pegada debajo */
