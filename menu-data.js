@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-11T16:21:17-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-11T23:34:03-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -222,30 +222,6 @@ window.CARTA = {
     "hastaFecha": "2026-12-25",
     "maxDias": 14,
     "dias": [
-     {
-      "fecha": "2026-12-11",
-      "horas": [
-       "18:30",
-       "18:45",
-       "19:00",
-       "19:15",
-       "19:30",
-       "19:45",
-       "20:00",
-       "20:15",
-       "20:30",
-       "20:45",
-       "21:00",
-       "21:15",
-       "21:30",
-       "21:45",
-       "22:00",
-       "22:15",
-       "22:30",
-       "22:45",
-       "23:00"
-      ]
-     },
      {
       "fecha": "2026-12-12",
       "horas": [
@@ -536,35 +512,6 @@ window.CARTA = {
      }
     ],
     "tienda": [
-     {
-      "fecha": "2026-12-11",
-      "horas": [
-       "17:00",
-       "17:15",
-       "17:30",
-       "17:45",
-       "18:00",
-       "18:15",
-       "18:30",
-       "18:45",
-       "19:00",
-       "19:15",
-       "19:30",
-       "19:45",
-       "20:00",
-       "20:15",
-       "20:30",
-       "20:45",
-       "21:00",
-       "21:15",
-       "21:30",
-       "21:45",
-       "22:00",
-       "22:15",
-       "22:30",
-       "22:45"
-      ]
-     },
      {
       "fecha": "2026-12-12",
       "horas": [
@@ -1204,19 +1151,6 @@ window.CARTA = {
     ],
     "salon": [
      {
-      "fecha": "2026-12-11",
-      "horas": [
-       "18:00",
-       "18:30",
-       "19:00",
-       "19:30",
-       "20:00",
-       "20:30",
-       "21:00",
-       "21:30"
-      ]
-     },
-     {
       "fecha": "2026-12-12",
       "horas": [
        "18:00",
@@ -1560,7 +1494,7 @@ window.CARTA = {
    "Plin": {
     "numero": "948 323 337",
     "titular": "Edit Varela García",
-    "qr": "fotos/pago-plin.jpg"
+    "qr": "fotos/pago-plin-1797050037366.jpg"
    },
    "Transferencia": {
     "transf": true,
@@ -1580,13 +1514,13 @@ window.CARTA = {
    "Factura"
   ],
   "sugerir": {
-   "ticket": 65.16,
+   "ticket": 64,
    "top": [
     "lasagne-lasagna-di-carne",
     "pasta-tris-di-pasta",
     "caffe-acqua",
-    "caffe-maracuya",
     "pizze-hawaiana",
+    "caffe-maracuya",
     "caffe-limonata",
     "pizze-speciale",
     "caffe-ghiaccio"
@@ -5382,5 +5316,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-11T16:21:17-05:00"
+ "publicado": "2026-12-11T23:34:03-05:00"
 };
