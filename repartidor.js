@@ -112,10 +112,10 @@
       c.appendChild(bloqueDireccion(p, false));
       var t = h("div", "rp-vuelto", ""); t.setAttribute("data-hasta", p.ofertaHasta || 0); t.setAttribute("aria-live", "off"); c.appendChild(t);
       var d = h("div", "rp-dos");
-      d.appendChild(btn("✓ Aceptar", "ok", function () { accion("aceptar", { numero: p.numero }, "Pedido aceptado"); }));
+      d.appendChild(btn("Aceptar", "ok", function () { accion("aceptar", { numero: p.numero }, "Pedido aceptado"); }));
       d.appendChild(btn("No puedo", "mal", function () { accion("rechazar", { numero: p.numero }); }));
       c.appendChild(d);
-      if (pendiente(p.numero)) c.appendChild(h("div", "rp-pend", "⏳ Enviando…"));
+      if (pendiente(p.numero)) c.appendChild(h("div", "rp-pend", "Enviando…"));
       return c;
     }
     function tarjetaLibre(p) {
@@ -123,7 +123,7 @@
       c.appendChild(cabecera(p, "Disponible"));
       c.appendChild(bloqueDireccion(p, false));
       c.appendChild(btn("Tomar este pedido", "", function () { accion("aceptar", { numero: p.numero }, "Pedido tomado"); }));
-      if (pendiente(p.numero)) c.appendChild(h("div", "rp-pend", "⏳ Enviando…"));
+      if (pendiente(p.numero)) c.appendChild(h("div", "rp-pend", "Enviando…"));
       return c;
     }
     function bloqueCobro(p) {
@@ -157,25 +157,25 @@
       c.appendChild(h("div", "", (p.cliente || "Cliente") + (p.pago ? " · pago: " + p.pago : "")));
       c.appendChild(bloqueDireccion(p, true));
       if (p.etaHasta) c.appendChild(h("div", "rp-nota", "Entrega prometida: " + new Date(p.etaHasta).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })));
-      if (p.problema) c.appendChild(h("div", "rp-pend", "⚠ Reportado: " + p.problema));
+      if (p.problema) c.appendChild(h("div", "rp-pend", "Reportado: " + p.problema));
       var dos = h("div", "rp-dos"), mapa = urlMapa(p.direccion, p.referencia), tel = urlTel(p.telefono);
-      if (mapa) dos.appendChild(enlace("📍 Mapa", mapa, "sec", true));
-      if (tel) dos.appendChild(enlace("📞 Llamar", tel, "sec"));
+      if (mapa) dos.appendChild(enlace("Mapa", mapa, "sec", true));
+      if (tel) dos.appendChild(enlace("Llamar", tel, "sec"));
       if (dos.children.length) c.appendChild(dos);
       var bloqueado = pendiente(p.numero);
       if (!camino) {
-        var s = btn("🛵 Salgo en camino", "", function () { accion("salir", { numero: p.numero }, "En camino"); }); s.disabled = bloqueado; c.appendChild(s);
+        var s = btn("Salgo en camino", "", function () { accion("salir", { numero: p.numero }, "En camino"); }); s.disabled = bloqueado; c.appendChild(s);
         c.appendChild(btn("Soltar este pedido", "mal", function () { if (confirm("¿Soltar el pedido #" + p.nd + "? Se ofrecerá a otro repartidor.")) accion("soltar", { numero: p.numero }); }));
       } else {
         if (p.cobrar > 0 || p.cobrado) c.appendChild(bloqueCobro(p));
-        var e = btn("✓ Entregado", "ok", function () { accion("entregar", { numero: p.numero }, "¡Entregado!"); });
+        var e = btn("Entregado", "ok", function () { accion("entregar", { numero: p.numero }, "¡Entregado!"); });
         e.disabled = bloqueado || (p.cobrar > 0 && !p.cobrado); c.appendChild(e);
         if (p.cobrar > 0 && !p.cobrado) c.appendChild(h("div", "rp-nota", "Registra el cobro para poder marcar la entrega."));
       }
-      var pr = btn(abierto[p.numero] ? "Cancelar reporte" : "⚠ Reportar problema", "mal", function () { if (abierto[p.numero]) delete abierto[p.numero]; else abierto[p.numero] = true; pintar(); });
+      var pr = btn(abierto[p.numero] ? "Cancelar reporte" : "Reportar problema", "mal", function () { if (abierto[p.numero]) delete abierto[p.numero]; else abierto[p.numero] = true; pintar(); });
       c.appendChild(pr);
       if (abierto[p.numero]) c.appendChild(formProblema(p));
-      if (bloqueado) c.appendChild(h("div", "rp-pend", "⏳ Guardado: se enviará en cuanto haya conexión"));
+      if (bloqueado) c.appendChild(h("div", "rp-pend", "Guardado: se enviará en cuanto haya conexión"));
       return c;
     }
 
@@ -185,7 +185,7 @@
       if (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && raiz.contains(document.activeElement)) return;   // no borres lo que escribe
       raiz.textContent = "";
       var top = h("div", "rp-top"), fila = h("div", "rp-fila");
-      fila.appendChild(h("b", "", "🛵 " + (ctx.mozo && ctx.mozo.nombre || "Repartidor"))); fila.appendChild(h("span", "rp-nota", E && E.perfil && E.perfil.vehiculo || ""));
+      fila.appendChild(h("b", "", "" + (ctx.mozo && ctx.mozo.nombre || "Repartidor"))); fila.appendChild(h("span", "rp-nota", E && E.perfil && E.perfil.vehiculo || ""));
       top.appendChild(fila);
       var est = E && E.perfil ? E.perfil.estado : "";
       var sw = h("div", "rp-sw"), b1 = h("button", est === "descanso" ? "" : "on", "Disponible"), b2 = h("button", est === "descanso" ? "on" : "", "Descanso");
@@ -197,6 +197,11 @@
       if (sinRed || cola.length) top.appendChild(h("div", "rp-aviso", sinRed ? "Sin conexión" + (cola.length ? " · " + cola.length + " acción(es) por enviar (se reintentan solas)" : " · mostrando lo último guardado") : "Enviando…"));
       raiz.appendChild(top);
       if (!E) { raiz.appendChild(PG_SPINNER(h("p", "rp-vacio"))); return; }
+      if (E.saldo) {
+        raiz.appendChild(h("h2", "", "Mi saldo"));
+        raiz.appendChild(h("p", "rp-nota", E.saldo.asignados + " pedidos asignados · Cobrado " + soles(E.saldo.cobrado) +
+          " · Liquidado " + soles(E.saldo.liquidado) + " · Por entregar " + soles(E.saldo.pendiente)));
+      }
       var hay = false;
       if (E.ofrecidos && E.ofrecidos.length) { hay = true; raiz.appendChild(h("h2", "", "Te ofrecieron")); E.ofrecidos.forEach(function (p) { raiz.appendChild(tarjetaOferta(p)); }); }
       if (E.mios && E.mios.length) { hay = true; raiz.appendChild(h("h2", "", "Mis pedidos")); E.mios.forEach(function (p) { raiz.appendChild(tarjetaMia(p)); }); }

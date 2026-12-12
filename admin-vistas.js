@@ -620,7 +620,7 @@
   function formRepartidor(C, x, alGuardar) {
     var no = entrada(C, "text", x ? x.nombre : "", { maxlength: "60", autocomplete: "off" });
     var wa = entrada(C, "tel", x ? x.whatsapp : "", { inputmode: "tel", placeholder: "9xx xxx xxx" });
-    var pr = lista(C, [[1, "Alta"], [2, "Media"], [3, "Baja"]], x && x.prioridad ? x.prioridad : 2);
+    var pr = entrada(C, "number", x && x.prioridad >= 1 ? x.prioridad : "", { min: "1", step: "1", inputmode: "numeric" });
     var ta = entrada(C, "number", x && x.tarifa_base != null ? x.tarifa_base : "", { inputmode: "decimal", min: "0", step: "0.50", placeholder: "Ej. 6" });
     var ac = interruptor(C, "Activo", x ? x.activo !== false : true);
     var pf = interruptor(C, "Preferido (se sugiere primero)", x ? x.preferido : false);
@@ -629,12 +629,15 @@
       var t = wa.value.replace(/\D/g, "");
       if (!no.value.trim()) { err.textContent = "Escribe el nombre."; no.focus(); return; }
       if (t.length < 9) { err.textContent = "Revisa el número de WhatsApp."; wa.focus(); return; }
+      if (pr.value && (!Number.isInteger(Number(pr.value)) || Number(pr.value) < 1)) {
+        err.textContent = "Indica una prioridad entera desde 1."; pr.focus(); return;
+      }
       ok.disabled = true;
-      C.llamar("adminRepartidorGuardar", [{ id: x ? x.id : "", nombre: no.value.trim(), whatsapp: t, prioridad: Number(pr.value), tarifa_base: num(ta.value) >= 0 && ta.value !== "" ? num(ta.value) : null, activo: ac.i.checked, preferido: pf.i.checked }]).then(function () {
+      C.llamar("adminRepartidorGuardar", [{ id: x ? x.id : "", nombre: no.value.trim(), whatsapp: t, prioridad: pr.value === "" ? null : Number(pr.value), tarifa_base: num(ta.value) >= 0 && ta.value !== "" ? num(ta.value) : null, activo: ac.i.checked, preferido: pf.i.checked }]).then(function () {
         w.cerrar(); REPS.d = null; olvidar("adminRepartidores"); C.toast("Guardado"); alGuardar();
       }).catch(function (e) { ok.disabled = false; err.textContent = String(e.message || e); });
     });
-    var w = ventana(C, x ? "Editar repartidor" : "Nuevo repartidor", [campo(C, "Nombre", no), campo(C, "WhatsApp", wa), campo(C, "Prioridad", pr), campo(C, "Pago por servicio (S/)", ta, "Se usa si el pedido no tiene su propia tarifa"), ac.w, pf.w, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
+    var w = ventana(C, x ? "Editar repartidor" : "Nuevo repartidor", [campo(C, "Nombre", no), campo(C, "WhatsApp", wa), campo(C, "Prioridad", pr, "1 es la más alta"), campo(C, "Pago por servicio (S/)", ta, "Se usa si el pedido no tiene su propia tarifa"), ac.w, pf.w, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
   }
   V.repartidores = function (zona, cab, C) {
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
@@ -647,14 +650,21 @@
       var it = d.items || [];
       if (!it.length) { cuerpo.appendChild(vacio(C, "Sin repartidores. Agrega el primero con su WhatsApp.")); return; }
       var g = C.h("div", "rejilla");
+      cuerpo.appendChild(C.h("h2", "", "Saldo de repartidores"));
       it.forEach(function (x) {
         var t = tarj(C, x.nombre, x.activo === false ? chip(C, "Inactivo") : x.preferido ? chip(C, "Preferido", "ok") : null);
         t.appendChild(filaKV(C, "WhatsApp", x.whatsapp || "—"));
-        t.appendChild(filaKV(C, "Prioridad", { 1: "Alta", 2: "Media", 3: "Baja" }[x.prioridad] || "—"));
+        t.appendChild(filaKV(C, "Prioridad", x.prioridad >= 1 ? String(x.prioridad) : "—"));
         t.appendChild(filaKV(C, "Pago por servicio", x.tarifa_base == null ? "—" : C.soles(x.tarifa_base)));
         t.appendChild(filaKV(C, "Calificación", x.calificacion == null ? "—" : x.calificacion.toFixed(1) + " / 5"));
         t.appendChild(filaKV(C, "Servicios (30 días)", x.servicios30 == null ? "—" : String(x.servicios30)));
-        t.appendChild(filaKV(C, "Por pagar", x.deuda == null ? "—" : C.soles(x.deuda), x.deuda > 0 ? "kv--tot" : ""));
+        if (x.saldo) {
+          t.appendChild(filaKV(C, "Pedidos asignados", String(x.saldo.asignados)));
+          t.appendChild(filaKV(C, "Efectivo cobrado", C.soles(x.saldo.cobrado)));
+          t.appendChild(filaKV(C, "Efectivo liquidado", C.soles(x.saldo.liquidado)));
+          t.appendChild(filaKV(C, "Efectivo por entregar", C.soles(x.saldo.pendiente), x.saldo.pendiente > 0 ? "kv--tot" : ""));
+        }
+        t.appendChild(filaKV(C, "Servicios por pagar", x.deuda == null ? "—" : C.soles(x.deuda), x.deuda > 0 ? "kv--tot" : ""));
         var p = C.h("div", "acc");
         if (x.whatsapp) p.appendChild(boton(C, "Escribir", "btn btn--chico", function () { abrirWa(x.whatsapp.length === 9 ? "51" + x.whatsapp : x.whatsapp, ""); }, "wa"));
         p.appendChild(boton(C, "Editar", "btn btn--chico", function () { formRepartidor(C, x, pedir); }));
@@ -1068,7 +1078,7 @@
         (x.cobros || []).forEach(function (c) {
           var l = C.h("label", "chk"); var i = C.h("input"); i.type = "checkbox"; i.checked = true;
           i.addEventListener("change", function () { sel[c.id] = i.checked; suma(); });
-          l.appendChild(i); l.appendChild(C.h("span", null, ddmm(c.dia) + (c.ts ? " " + C.hhmm(c.ts) : "") + " · " + (c.metodo || "") + (c.ref ? " · " + c.ref : ""))); l.appendChild(C.h("b", null, C.soles(c.propina)));
+          l.appendChild(i); l.appendChild(C.h("span", null, ddmm(c.dia) + (c.ts ? " " + C.hhmm(c.ts) : "") + " · " + (c.metodo || "") + (c.ref ? " · " + c.ref : ""))); l.appendChild(C.h("b", null, C.soles(c.propina) + (c.comision > 0 ? " neto (descuento " + C.soles(c.comision) + ")" : "")));
           t.appendChild(l);
         });
         var me = lista(C, [["efectivo", "Efectivo de la caja"], ["yape", "Yape"], ["transferencia", "Transferencia"]], "efectivo"); me.className = "sel"; me.setAttribute("aria-label", "Cómo se paga");
@@ -1369,6 +1379,327 @@
     var f3 = C.h("div", "fila2"); f3.appendChild(campo(C, "Cómo se pagó", me)); f3.appendChild(campo(C, "Negocio", li));
     var w = ventana(C, g ? "Editar gasto" : "Nuevo gasto del mes", [f1, f2, f3, campo(C, "Proveedor", pv), pa.w, re.w, err], [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), ok]);
   }
+  function finDetalle(C, r) {
+    var d = C.h("details", "fin-rubro");
+    var s = C.h("summary");
+    s.appendChild(filaKV(C, r.nombre, sol(C, r.monto)));
+    d.appendChild(s);
+    if (r.nota) d.appendChild(C.h("p", "nota", r.nota));
+    // Crea las filas al abrir para mantener ágil el estado de resultados.
+    d.addEventListener("toggle", function pintar() {
+      if (!d.open) return;
+      d.removeEventListener("toggle", pintar);
+      (r.grupos || []).forEach(function (g) { d.appendChild(finDetalle(C, g)); });
+      (r.detalle || []).forEach(function (x) {
+        d.appendChild(filaKV(C, [ddmm(x.dia), x.concepto].filter(Boolean).join(" · "), sol(C, x.monto)));
+      });
+      if (!(r.detalle || []).length && !(r.grupos || []).length && !r.nota) d.appendChild(C.h("p", "nota", "Sin movimientos"));
+    });
+    return d;
+  }
+
+  function finCampoConfig(C, clave, etiqueta, valor, opciones, alGuardar) {
+    var form = C.h("form", "fin-config");
+    var input = C.h(opciones ? "select" : "input");
+    if (opciones) {
+      opciones.forEach(function (x) {
+        var op = C.h("option", null, x[1]); op.value = x[0]; input.appendChild(op);
+      });
+    } else {
+      input.type = "number"; input.step = "any"; input.min = "0"; input.required = true;
+    }
+    input.value = valor == null ? "" : valor;
+    form.appendChild(campo(C, etiqueta, input));
+    var guardar = boton(C, "Guardar", "btn", function () {});
+    guardar.type = "submit";
+    form.appendChild(guardar);
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      guardar.disabled = true;
+      var tok = C.token();
+      C.enviar("finanzasPanel", [{ accion: "supuestoGuardar", clave: clave, valor: input.value }], {
+        invalidar: ["finanzasPanel"],
+        alListo: function () { if (C.vigente(tok)) { C.toast("Configuración guardada"); alGuardar(); } },
+        alFallar: function () { guardar.disabled = false; }
+      });
+    });
+    return form;
+  }
+
+  function finConfig(C, configuracion, pl, alGuardar) {
+    var d = C.h("details", "fin-rubro");
+    d.appendChild(C.h("summary", null, "Configuración de resultados"));
+    var valores = Object.create(null);
+    (configuracion || []).forEach(function (x) { valores[x.clave] = x.valor; });
+    var anio = (pl.mes || hoyOp()).slice(0, 4);
+    [["comision_tarjeta_pct", "Comisión POS (%)"], ["comision_banco_pct", "Comisión del banco (%)"],
+      ["comision_tarjeta_modo", "Cálculo del banco", [["sucesiva", "Sobre el saldo después del POS"], ["bruto", "Sobre el bruto"]]],
+      ["depreciacion_mes", "Depreciación y amortización mensual (S/)"], ["equilibrio_dias", "Días efectivos (0 usa días con ventas)"],
+      ["uit:" + anio, "UIT de " + anio + " (S/)"], ["renta_tramo_pct", "Tasa hasta 15 UIT (%)"], ["renta_exceso_pct", "Tasa sobre el exceso (%)"]]
+      .forEach(function (x) {
+        d.appendChild(finCampoConfig(C, x[0], x[1], x[0] === "uit:" + anio ? pl.uit : valores[x[0]], x[2], alGuardar));
+      });
+    return d;
+  }
+
+  function finTarjetasVista(C, tarjetas) {
+    var t = tarj(C, "Cobros con tarjeta");
+    [["venta", "Ventas"], ["propina", "Propinas del personal"]].forEach(function (x) {
+      var k = x[0], a = tarjetas[k];
+      var d = finDetalle(C, { nombre: x[1] + " · neto", monto: a.neto,
+        nota: k === "propina" ? "Neto calculado con las tasas vigentes. La liquidación del panel descuenta la comisión de la propina." : "",
+        detalle: [["Bruto", a.bruto], ["Comisión POS", a.pos], ["Comisión bancaria", a.banco], ["Comisión total", a.total], ["Neto", a.neto]]
+          .map(function (v) { return { concepto: v[0], monto: v[1] }; }) });
+      var movs = tarjetas.movimientos.filter(function (m) { return m[k].bruto > 0; });
+      var porOperacion = C.h("details", "fin-rubro");
+      porOperacion.appendChild(C.h("summary", null, "Por operación (" + movs.length + ")"));
+      porOperacion.addEventListener("toggle", function pintar() {
+        if (!porOperacion.open) return;
+        porOperacion.removeEventListener("toggle", pintar);
+        movs.forEach(function (m) {
+          var v = m[k];
+          porOperacion.appendChild(finDetalle(C, { nombre: ddmm(m.dia) + " · " + m.ref, monto: v.neto,
+            detalle: [["Bruto", v.bruto], ["POS", v.pos], ["Banco", v.banco], ["Comisión total", v.total], ["Neto", v.neto]]
+              .map(function (f) { return { concepto: f[0], monto: f[1] }; }) }));
+        });
+      });
+      t.appendChild(d); t.appendChild(porOperacion);
+    });
+    return t;
+  }
+
+  function finEquilibrioVista(C, e) {
+    var t = tarj(C, "Punto de equilibrio");
+    [["Costos fijos del mes", sol(C, e.fijos)], ["Costos variables del período", sol(C, e.variables)],
+      ["Margen de contribución", pct(e.mcPct)], ["Días efectivos", e.diasEfectivos == null ? "—" : String(e.diasEfectivos)],
+      ["Ventas netas necesarias al mes", sol(C, e.ventasNetas)], ["Por semana", sol(C, e.semanal)], ["Por día", sol(C, e.diario)],
+      ["Falta vender", sol(C, e.falta)], ["Posición", e.estado ? e.estado + " · " + C.soles(Math.abs(e.diferencia)) : "Sin margen positivo"]]
+      .forEach(function (x) { t.appendChild(filaKV(C, x[0], x[1])); });
+    return t;
+  }
+
+  function finMetasVista(C, cuerpo, nota) {
+    function pedir() {
+      cargar(C, cuerpo, "finanzasPanel", [{ accion: "metas" }], function (d) {
+        cuerpo.textContent = "";
+        if (!d.diaria || !d.semanal) { cuerpo.appendChild(vacio(C, "Metas no disponibles")); return; }
+        var g = C.h("div", "rejilla rejilla--2"), p = d.porcentajes || {};
+        [["Meta diaria", d.diaria, p.avanceDiarioPct, "meta_dia:" + d.dia],
+          ["Meta semanal", d.semanal, p.avanceSemanalPct, "meta_semana:" + d.lunes]].forEach(function (x) {
+          var a = x[1], t = tarj(C, x[0], pct(x[2]));
+          [["Objetivo", a.objetivo], ["Alcanzado", a.alcanzado], ["Restante", a.restante]]
+            .forEach(function (f) { t.appendChild(filaKV(C, f[0], sol(C, f[1]))); });
+          t.appendChild(finCampoConfig(C, x[3], "Meta manual (S/, 0 usa la automática)", a.manual, null, pedir));
+          g.appendChild(t);
+        });
+        cuerpo.appendChild(g);
+        var comp = tarj(C, "Comparaciones", ddmm(d.dia));
+        [["Ayer a la misma hora", d.ayerMismaHora, p.vsAyerMismaHoraPct],
+          ["Mismo día de la semana pasada a la misma hora", d.mismoDiaSemanaPasadaMismaHora, p.vsSemanaPasadaMismaHoraPct],
+          ["Semana pasada al mismo corte", d.semanaPasadaEquivalente, d.vsSemanaEquivalentePct]]
+          .forEach(function (x) { comp.appendChild(filaKV(C, x[0], sol(C, x[1]) + " · " + pct(x[2]))); });
+        cuerpo.appendChild(comp);
+        var ev = tarj(C, "Evolución semanal");
+        (d.evolucion || []).forEach(function (x) { ev.appendChild(filaKV(C, diaSem(x.dia) + " " + ddmm(x.dia), sol(C, x.alcanzado) + " de " + sol(C, x.objetivo))); });
+        cuerpo.appendChild(ev);
+        var cfg = C.h("details", "fin-rubro");
+        cfg.appendChild(C.h("summary", null, "Configuración de metas automáticas"));
+        cfg.appendChild(C.h("p", "nota", "Promedio del mismo día de la semana en el historial de pedidos del restaurante."));
+        cfg.appendChild(finCampoConfig(C, "meta_semanas", "Semanas de historial (4 a 8)", d.semanas, null, pedir));
+        cfg.appendChild(finCampoConfig(C, "meta_crecimiento_pct", "Incremento (%)", d.crecimientoPct, null, pedir));
+        cuerpo.appendChild(cfg);
+      }, { nota: nota });
+    }
+    pedir();
+  }
+
+  V.remuneraciones = function (zona, cab, C) {
+    var nombres = { pago: "Pago de sueldo", adelanto: "Adelanto", bonificacion: "Bonificación", descuento: "Descuento" };
+    var mes = entrada(C, "month", hoyOp().slice(0, 7), { "aria-label": "Mes", max: hoyOp().slice(0, 7) });
+    var cuerpo = C.h("div"), filtros = C.h("div", "rango"), datos, sec = 0;
+    var F = estado("remuneraciones", { vista: "saldos" });
+    var token = C.token();
+    function pintarFiltros() {
+      filtros.replaceChildren(mes, segmentos(C, [["saldos", "Saldos"], ["equipo", "Trabajadores y sueldos"], ["historial", "Historial"]], F.vista,
+        function (v) { F.vista = v; F.guardar(); pintarFiltros(); if (datos) pintar(); }, "Remuneraciones"));
+    }
+    pintarFiltros();
+    zona.appendChild(filtros); zona.appendChild(cuerpo);
+    mes.addEventListener("change", pedir);
+    function pedir() {
+      if (!mes.value || !C.vigente(token)) return;
+      var n = ++sec;
+      datos = null; esqueleto(C, cuerpo, 3);
+      C.llamar("adminRemuneraciones", [mes.value]).then(function (r) {
+        if (n !== sec || !C.vigente(token)) return;
+        datos = r; mes.max = r.hoy.slice(0, 7); pintar();
+      }).catch(function (e) {
+        if (n !== sec || !C.vigente(token)) return;
+        cuerpo.textContent = "";
+        cuerpo.appendChild(C.h("p", "err", e.message));
+        cuerpo.appendChild(boton(C, "Reintentar", "btn", pedir));
+      });
+    }
+    function guardar(o, b, err, w) {
+      b.disabled = true; err.textContent = "";
+      C.llamar("adminRemuneracionGuardar", [o]).then(function () {
+        if (w) w.cerrar();
+        olvidar("finanzasPanel"); olvidar("adminDashboard"); olvidar("adminCajaDia"); olvidar("cajaEstado");
+        C.toast("Guardado"); pedir();
+      }).catch(function (e) {
+        b.disabled = false; err.textContent = e.message;
+      });
+    }
+    function dialogo(titulo, campos, armar) {
+      var err = C.h("p", "err"); err.setAttribute("role", "alert");
+      var b = boton(C, "Guardar", "btn btn--p", function () {
+        var o = armar();
+        if (o) guardar(o, b, err, w);
+        else err.textContent = "Revisa los campos.";
+      });
+      var w = ventana(C, titulo, campos.concat(err), [boton(C, "Cancelar", "btn", function () { w.cerrar(); }), b]);
+    }
+    function ficha(p, trabajador) {
+      p = p || {};
+      var cat = datos.catalogos;
+      var trabajadores = [["", "Sin vínculo"]].concat(datos.equipo.map(function (m) { return [m.id, m.nombre]; }));
+      var vinculo = lista(C, trabajadores, p.persona_id || (trabajador && trabajador.id) || "");
+      var nombre = entrada(C, "text", p.persona || (trabajador && trabajador.nombre) || "", { maxlength: "60" });
+      var cargo = entrada(C, "text", p.cargo || (trabajador && trabajador.rol) || "", { maxlength: "40" });
+      vinculo.addEventListener("change", function () {
+        var m = datos.equipo.find(function (x) { return x.id === vinculo.value; });
+        if (m) { nombre.value = m.nombre; cargo.value = m.rol; }
+      });
+      var linea = lista(C, Object.keys(cat.lineas).map(function (k) { return [k, cat.lineas[k]]; }), p.linea || "general");
+      var modalidad = lista(C, cat.modalidades.map(function (m) { return [m, m === "hora" ? "Por hora" : m]; }),
+        p.modalidad || (trabajador && trabajador.pagoHora > 0 ? "hora" : "mensual"));
+      var monto = entrada(C, "number", p.monto == null ? (trabajador && trabajador.pagoHora) : p.monto, { min: "0", step: "0.01" });
+      var beneficios = entrada(C, "number", p.beneficios_pct, { min: "0", max: "100", step: "0.01" });
+      var horas = entrada(C, "number", p.horas_mes, { min: "0", max: "400", step: "0.01" });
+      var dias = entrada(C, "number", p.dias_mes, { min: "0", max: "31", step: "0.01" });
+      var desde = entrada(C, "date", p.id ? p.desde : datos.hoy), hasta = entrada(C, "date", p.hasta);
+      var notas = entrada(C, "text", p.notas, { maxlength: "120" });
+      dialogo(p.id ? "Editar sueldo" : "Configurar sueldo", [
+        campo(C, "Trabajador vinculado", vinculo), campo(C, "Nombre", nombre), campo(C, "Cargo", cargo), campo(C, "Negocio", linea),
+        campo(C, "Modalidad", modalidad), campo(C, "Tarifa (S/)", monto), campo(C, "Beneficios (%)", beneficios, "Vacío usa el porcentaje de Finanzas."),
+        campo(C, "Horas estimadas al mes", horas), campo(C, "Días estimados al mes", dias),
+        campo(C, "Desde", desde), campo(C, "Hasta", hasta), campo(C, "Notas", notas)
+      ], function () {
+        if (!nombre.value.trim() || monto.value === "" || !monto.checkValidity()) return null;
+        return { tipo: "sueldo", persona: { id: p.id, persona_id: vinculo.value, persona: nombre.value, cargo: cargo.value,
+          linea: linea.value, modalidad: modalidad.value, monto: monto.value, beneficios_pct: beneficios.value,
+          horas_mes: horas.value, dias_mes: dias.value, desde: desde.value, hasta: hasta.value, notas: notas.value } };
+      });
+    }
+    function movimiento(p, inicial, retiro) {
+      var d = datos, cid = solicitud();
+      var tipos = inicial === "pago" ? ["pago"] : ["adelanto", "bonificacion", "descuento"];
+      var tipo = lista(C, tipos.map(function (k) { return [k, nombres[k]]; }), inicial);
+      var importe = entrada(C, "number", inicial === "pago" ? p.saldo : "", { min: "0.01", step: "0.01" });
+      var metodo = lista(C, d.catalogos.metodos.map(function (m) { return [m, m]; }), "Transferencia");
+      var caja = lista(C, [["", "Fuera de caja"], ["chica", "Caja chica"], ["grande", "Caja grande"]], "");
+      var fecha = entrada(C, "date", d.hoy, { max: d.hoy });
+      var nota = entrada(C, "text", "", { maxlength: "120" });
+      var persona = retiro && lista(C, [["", "Seleccionar"]].concat(d.personas.filter(function (x) {
+        return !x.enProceso;
+      }).map(function (x) { return [x.id, x.persona]; })), "");
+      var fm = campo(C, "Método", metodo), fc = campo(C, "Origen", caja), ff = campo(C, "Fecha de salida", fecha);
+      function mostrar() {
+        var egreso = tipo.value === "pago" || tipo.value === "adelanto";
+        fm.style.display = egreso ? "" : "none"; fc.hidden = !egreso || metodo.value !== "Efectivo";
+        fc.style.display = fc.hidden ? "none" : "";
+        if (fc.hidden) caja.value = "";
+        ff.hidden = !egreso || !!caja.value; ff.style.display = ff.hidden ? "none" : "";
+        if (caja.value) fecha.value = d.hoy;
+      }
+      [tipo, metodo, caja].forEach(function (x) { x.addEventListener("change", mostrar); }); mostrar();
+      dialogo(retiro ? "Vincular adelanto" : (inicial === "pago" ? "Registrar pago de sueldo" : "Registrar movimiento"),
+        retiro ? [C.h("p", null, retiro.retiro + " · " + sol(C, retiro.monto) + " · " + retiro.nota), campo(C, "Trabajador", persona)] :
+          [C.h("p", null, p.persona + " · " + mesNombre(d.mes)), tipos.length > 1 && campo(C, "Tipo", tipo),
+            campo(C, "Monto (S/)", importe), fm, fc, ff, campo(C, "Nota", nota)],
+        function () {
+          var x = retiro ? d.personas.find(function (a) { return a.id === persona.value; }) : p;
+          if (!x || (!retiro && (!importe.value || !importe.checkValidity() || (!ff.hidden && (!fecha.value || !fecha.checkValidity()))))) return null;
+          return { tipo: retiro ? "vincular" : tipo.value, solicitudId: cid, sueldoId: x.id, revision: x.revision, mes: d.mes,
+            retiro: retiro ? retiro.retiro : "", monto: importe.value, metodo: metodo.value, caja: caja.value, fecha: fecha.value, nota: nota.value };
+        });
+    }
+    function pintar() {
+      var d = datos;
+      cuerpo.textContent = "";
+      if (F.vista === "equipo") {
+        var t = tarj(C, "Sueldos", boton(C, "Configurar sueldo", "btn btn--chico", function () { ficha(); }));
+        d.fichas.forEach(function (p) {
+          var f = filaKV(C, p.persona + (p.cargo ? " · " + p.cargo : ""), sol(C, p.monto) + " · " + p.modalidad +
+            (!noPagado(p.activo) ? (p.hasta ? " · Hasta " + p.hasta : "") : " · Inactivo"));
+          f.appendChild(boton(C, "Editar sueldo", "btn btn--chico", function () { ficha(p); })); t.appendChild(f);
+        });
+        d.equipo.filter(function (m) {
+          return !d.fichas.some(function (p) { return p.persona_id === m.id; });
+        }).forEach(function (m) {
+          var f = filaKV(C, m.nombre + " · " + m.rol, m.pagoHora > 0 ? sol(C, m.pagoHora) + " por hora" : "Sin sueldo configurado");
+          f.appendChild(boton(C, "Configurar sueldo", "btn btn--chico", function () { ficha(null, m); })); t.appendChild(f);
+        });
+        t.appendChild(boton(C, "Gestionar personal", "btn btn--chico", function () { C.ir("equipo", false, "personal"); }));
+        cuerpo.appendChild(t); return;
+      }
+      var pendientes = d.movimientos.filter(function (m) { return m.tipo === "adelanto" && !m.sueldoId && m.estado === "Registrado"; });
+      if (pendientes.length) {
+        var a = tarj(C, "Adelantos de caja por vincular");
+        pendientes.forEach(function (m) {
+          var f = filaKV(C, m.fecha + " · " + m.retiro + " · " + m.nota, sol(C, m.monto));
+          if (d.personas.length) f.appendChild(boton(C, "Vincular al mes", "btn btn--chico", function () { movimiento(null, "", m); }));
+          a.appendChild(f);
+        });
+        cuerpo.appendChild(a);
+      }
+      if (F.vista === "historial") {
+        var exportar = boton(C, "Exportar CSV", "btn btn--chico", function () {
+          exportar.disabled = true;
+          C.llamar("finanzasPanel", [{ accion: "exportar", tabla: "remuneraciones", mes: d.mes }]).then(function (r) {
+            var a = C.h("a"), url = URL.createObjectURL(new Blob([r.csv], { type: "text/csv;charset=utf-8" }));
+            a.href = url; a.download = r.nombre; a.click();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          }).catch(function (e) { C.toast(e.message, true); }).finally(function () { exportar.disabled = false; });
+        });
+        var h = tarj(C, "Historial del mes", exportar);
+        d.movimientos.filter(function (m) { return m.mes === d.mes && pendientes.indexOf(m) < 0; }).forEach(function (m) {
+          var f = filaKV(C, [m.fecha, m.persona, nombres[m.tipo], m.metodo, m.retiro, m.nota].filter(Boolean).join(" · "),
+            sol(C, m.monto) + (m.estado === "Registrado" ? "" : " · " + m.estado));
+          if (m.estado === "En proceso") {
+            var err = C.h("p", "err");
+            var b = boton(C, "Reanudar", "btn btn--chico", function () { guardar({ solicitudId: m.id.slice(4) }, b, err); });
+            f.appendChild(b); h.appendChild(f); h.appendChild(err);
+          } else h.appendChild(f);
+        });
+        if (h.children.length === 1) h.appendChild(vacio(C, "Sin movimientos registrados"));
+        cuerpo.appendChild(h); return;
+      }
+      var k = C.h("div", "kpis kpis--3");
+      [["Pendiente", "saldo"], ["Sueldos pagados", "pagado"], ["Adelantos aplicados", "adelantos"]].forEach(function (x) {
+        k.appendChild(kpi(C, x[0], sol(C, d.personas.reduce(function (s, p) { return s + Math.max(0, p[x[1]]); }, 0))));
+      });
+      cuerpo.appendChild(k);
+      if (!d.personas.length) cuerpo.appendChild(vacio(C, "Sin sueldos para este mes"));
+      d.personas.forEach(function (p) {
+        var t = tarj(C, p.persona, p.cargo || "");
+        [["Sueldo devengado", p.base], ["Bonificaciones", p.bonos], ["Descuentos", p.descuentos],
+          ["Adelantos", p.adelantos], ["Pagado", p.pagado], [p.saldo < 0 ? "A favor del negocio" : "Pendiente", Math.abs(p.saldo)]].forEach(function (x) {
+          t.appendChild(filaKV(C, x[0], sol(C, x[1])));
+        });
+        if (p.enProceso) t.appendChild(C.h("p", "nota", "Hay un retiro por completar. Puedes reanudarlo desde Historial."));
+        else {
+          var acc = C.h("div", "rango");
+          if (p.saldo > 0) acc.appendChild(boton(C, "Registrar pago", "btn btn--p", function () { movimiento(p, "pago"); }));
+          acc.appendChild(boton(C, "Adelanto, bono o descuento", "btn btn--chico", function () { movimiento(p, "adelanto"); }));
+          t.appendChild(acc);
+        }
+        cuerpo.appendChild(t);
+      });
+    }
+    pedir();
+  };
+
   V.resultados = function (zona, cab, C) {
     var F = estado("resultados", { mes: "", vista: "pl" }); if (!F.mes) F.mes = hoyOp().slice(0, 7);
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
@@ -1383,9 +1714,14 @@
       var b = boton(C, "", "btn btn--ico", function () { F.mes = mesSuma(F.mes, 1); F.guardar(); pintarFiltros(); pedir(); }, "derecha"); b.setAttribute("aria-label", "Mes siguiente");
       b.disabled = F.mes >= hoyOp().slice(0, 7);
       sm.appendChild(a); sm.appendChild(C.h("b", null, mesNombre(F.mes))); sm.appendChild(b); filtros.appendChild(sm);
-      filtros.appendChild(segmentos(C, [["pl", "Resultado"], ["gastos", "Gastos"], ["planilla", "Planilla"]], F.vista, function (v) { F.vista = v; F.guardar(); pintarFiltros(); if (datos) pintarR(datos); }, "Vista"));
+      filtros.appendChild(segmentos(C, [["pl", "Resultado"], ["metas", "Metas"], ["gastos", "Gastos"], ["planilla", "Planilla"]], F.vista, function (v) { F.vista = v; F.guardar(); pintarFiltros(); pedir(); }, "Vista"));
     }
-    function pedir() { cargar(C, cuerpo, "finanzasPanel", [{ accion: "inicio", mes: F.mes, periodo: "mes" }], function (d) { datos = d; pintarR(d); }, { nota: nota, filas: 8 }); }
+    function pedir() {
+      nuevo.hidden = F.vista === "metas";
+      if (F.vista === "metas") { finMetasVista(C, cuerpo, nota); return; }
+      cargar(C, cuerpo, "finanzasPanel", [{ accion: "inicio", mes: F.mes, periodo: "mes" }],
+        function (d) { datos = d; pintarR(d); }, { nota: nota, filas: 8 });
+    }
     function pintarR(d) {
       cuerpo.textContent = "";
       var pl = d.pl || {}, T = pl.total || {}, prev = (d.plAnterior && d.plAnterior.total) || {};
@@ -1394,11 +1730,12 @@
       k.appendChild(kpi(C, "Ventas sin IGV", sol(C, T.ingresos), va(T.ingresos, prev.ingresos)));
       k.appendChild(kpi(C, "Costo de insumos", sol(C, T.costo), T.costoPct != null ? pct(T.costoPct) + " de las ventas" + (T.costoEstimado ? " · estimado" : "") : ""));
       k.appendChild(kpi(C, "Planilla y gastos", sol(C, T.gastos), T.planilla != null ? "Planilla " + C.soles(T.planilla) : ""));
-      k.appendChild(kpi(C, "Ganancia", sol(C, T.resultado), T.resultadoPct != null ? pct(T.resultadoPct) + " de las ventas" : "", T.resultado < 0 ? "kpi--mal" : "kpi--ok"));
+      var utilidad = T.utilidadNeta === undefined ? T.resultado : T.utilidadNeta;
+      k.appendChild(kpi(C, "Utilidad neta", sol(C, utilidad), "", utilidad < 0 ? "kpi--mal" : "kpi--ok"));
       cuerpo.appendChild(k);
       if (pl.enCurso && pl.proyeccion) {
         var pr = C.h("div", "aviso-info");
-        pr.appendChild(C.h("span", null, "Si el mes sigue igual, cerraría con una ganancia de "));
+        pr.appendChild(C.h("span", null, "Resultado antes de impuestos proyectado: "));
         pr.appendChild(C.h("b", null, C.soles(pl.proyeccion.resultado)));
         pr.appendChild(C.h("span", null, " sobre " + C.soles(pl.proyeccion.ingresos) + " de ventas. Día " + pl.diasTranscurridos + " de " + pl.diasMes + "."));
         cuerpo.appendChild(pr);
@@ -1406,19 +1743,28 @@
       if (F.vista === "pl") {
         var g = C.h("div", "rejilla rejilla--2");
         var t1 = tarj(C, "Estado de resultados");
-        [["Ventas sin IGV", T.ingresos], ["Costo de insumos", -T.costo], ["Margen bruto", T.margen, "kv--fuerte"], ["Planilla", -T.planilla], ["Gastos fijos", -T.fijos], ["Gastos variables", -T.variables],
-         ["Comisiones", -T.comisiones], ["Reparto", -T.reparto], ["Ganancia", T.resultado, "kv--fuerte"]].forEach(function (x) { if (x[1] == null || (x[1] === 0 && !x[2])) return; t1.appendChild(filaKV(C, x[0], C.soles(x[1]), x[2])); });
-        if (pl.igv) t1.appendChild(filaKV(C, "IGV por pagar (estimado)", C.soles(pl.igv.porPagar)));
-        if (pl.equilibrio && pl.equilibrio.ventasConIgv != null) t1.appendChild(filaKV(C, "Ventas para no perder (con IGV)", C.soles(pl.equilibrio.ventasConIgv)));
+        var rubros = pl.estadoResultados || [
+          { nombre: "Ventas netas", monto: T.ingresos }, { nombre: "Costo de ventas", monto: -T.costo },
+          { nombre: "Gastos financieros", monto: -T.comisiones }, { nombre: "Resultado antes de impuestos", monto: T.resultado }
+        ];
+        rubros.forEach(function (r) { t1.appendChild(finDetalle(C, r)); });
         g.appendChild(t1);
-        var t2 = tarj(C, "Por negocio");
+        var der = C.h("div", "fin-lateral");
+        if (pl.tarjetas) der.appendChild(finTarjetasVista(C, pl.tarjetas));
+        if (pl.equilibrio) der.appendChild(finEquilibrioVista(C, pl.equilibrio));
+        if (d.supuestos) der.appendChild(finConfig(C, d.supuestos, pl, pedir));
         var ls = (pl.lineas || []).filter(function (l) { return l.ingresos || l.resultado; });
-        if (!ls.length) t2.appendChild(vacio(C, "Sin ventas este mes"));
-        ls.forEach(function (l) { t2.appendChild(filaKV(C, ((d.catalogos && d.catalogos.lineaNombre) || {})[l.linea || l.k] || l.nombre || l.linea || "", C.soles(l.resultado) + (l.resultadoPct != null ? " · " + pct(l.resultadoPct) : ""))); });
-        g.appendChild(t2); cuerpo.appendChild(g);
+        if (ls.length) {
+          var negocios = tarj(C, "Resultado antes de impuestos por negocio");
+          ls.forEach(function (l) {
+            negocios.appendChild(filaKV(C, ((d.catalogos && d.catalogos.lineaNombre) || {})[l.linea] || l.nombre || l.linea, sol(C, l.resultado)));
+          });
+          der.appendChild(negocios);
+        }
+        g.appendChild(der); cuerpo.appendChild(g);
         var se = (d.serie12 || []).filter(function (x) { return x.ventas != null; });
         if (se.length > 1) {
-          var t3 = tarj(C, "Ganancia por mes");
+          var t3 = tarj(C, "Resultado antes de impuestos por mes");
           t3.appendChild(columnas(C, se.map(function (x) { return [mesNombre(x.mes), Math.max(0, x.resultado || 0)]; }), function (n) { return C.soles(n); }, function (f) { return f[0].slice(0, 3); }));
           var neg = se.filter(function (x) { return x.resultado < 0; });
           if (neg.length) t3.appendChild(C.h("p", "nota", "Meses en pérdida: " + neg.map(function (x) { return mesNombre(x.mes) + " (" + C.soles(x.resultado) + ")"; }).join(", ")));
@@ -1466,7 +1812,11 @@
         });
         if (!(P.personas || []).length) tp.appendChild(vacio(C, "Sin personas en planilla"));
         tp.appendChild(up);
-        tp.appendChild(boton(C, "Editar personal y sueldos", "btn btn--chico", function () { C.ir("equipo", false, "personal"); }, "equipo"));
+        tp.appendChild(boton(C, "Editar personal y sueldos", "btn btn--chico", function () {
+          var r = estado("remuneraciones", { vista: "saldos" });
+          r.vista = "equipo"; r.guardar();
+          C.ir("equipo", false, "remuneraciones");
+        }, "equipo"));
         cuerpo.appendChild(tp);
       }
     }

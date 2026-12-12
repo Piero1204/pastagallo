@@ -439,6 +439,18 @@
       pintarTop();
       cols.innerHTML = "";
       if (!S.d) { cols.appendChild(S.offline ? h("p", "ck-vacio", "Sin conexión") : PG_SPINNER(h("p", "ck-vacio"))); return; }
+      var reservas = (S.d.reservas || []).filter(function (r) { return S.tab === "todas" || S.tab === r.area; });
+      if (reservas.length) {
+        var prev = h("div", "ck-col"); prev.appendChild(h("h2", "", "Preparación reservada"));
+        reservas.forEach(function (r) {
+          var aviso = h("article", "ck-card");
+          var hora = new Date(r.empezar).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit" });
+          aviso.appendChild(h("h3", "", nombreArea(r.area) + " · " + (r.empezarAhora ? "Empezar ahora" : "Empezar a las " + hora)));
+          r.platos.forEach(function (plato) { aviso.appendChild(h("p", "ck-d", plato)); });
+          prev.appendChild(aviso);
+        });
+        cols.appendChild(prev);
+      }
       var cs = L.tarjetas(S.d.pedidos, S.tab);
       ORDEN_EST.forEach(function (e) {
         var col = h("div", "ck-col"), hd = h("h2", "", e); hd.appendChild(h("span", "", String(cs[e].length)));

@@ -169,6 +169,7 @@ body.buscando .sec__cuerpo{padding-top:14px;padding-bottom:10px}
 .gracias .gr{font-family:var(--script);font-size:clamp(3.6rem,16vw,5.6rem);color:var(--oro-claro);line-height:1}
 .gracias h2{color:var(--crema);font-size:clamp(1.6rem,6vw,2.2rem);font-weight:500;margin:8px 0 14px}
 .gracias p{font-style:italic;font-size:1.2rem;max-width:36ch;margin:0 auto;color:#e6d6b6}
+.gracias .gracias__local{font-size:.95rem;line-height:1.4;max-width:46ch;text-wrap:balance}
 .datos{margin:34px auto 0;display:grid;gap:18px;max-width:360px}
 .datos h3{font:700 .68rem/1 var(--sans);letter-spacing:.28em;text-transform:uppercase;color:var(--oro-claro);margin-bottom:6px}
 .datos p{font-style:normal;font-size:1.1rem;color:var(--crema);max-width:none}

@@ -516,3 +516,71 @@ details.lc-cu--elim{margin-top:12px;padding:10px 14px}details.lc-cu--elim summar
 .lc-stock__ctl{display:flex;align-items:center;gap:4px}.lc-stock__ctl .campo{width:72px;text-align:center;font-size:17px}
 .lc-stock__ctl .btn{min-width:40px;height:40px;font-size:18px}
 @media (max-width:760px){.lc-stock__f{grid-template-columns:1fr 56px;align-items:center}.lc-stock__in,.lc-stock__f>.btn{grid-column:1/-1}}
+
+/* Stock restante (12-dic) */
+.lc-stock__rest { margin-bottom: .75rem; }
+.lc-stock__rest h3, .lc-stock__tit { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gris, #6f5f57); margin: 0 0 .5rem; }
+.lc-stock__rg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .4rem; }
+.lc-stock__rc { display: flex; justify-content: space-between; align-items: center; gap: .4rem; padding: .45rem .6rem; border-radius: 10px; background: #fff; border: 1px solid var(--linea, #dccdb0); font-size: .9rem; }
+.lc-stock__rc b { font-size: 1.05rem; }
+.lc-stock__rc.bajo { border-color: var(--rojo, #b6232a); color: var(--rojo, #b6232a); }
+.lc-conteo--fijo { background: #fff; border: 1px solid var(--linea, #dccdb0); border-radius: 12px; padding: .6rem; }
+
+/* Metas del local (12-dic): solo porcentajes */
+.lc-metas:empty { display: none; }
+.lc-metas { display: grid; gap: .45rem; margin-bottom: .75rem; }
+.lc-metas__f { display: grid; gap: .25rem; font-weight: 700; font-size: .92rem; }
+.lc-metas__bar { display: block; height: 8px; border-radius: 99px; background: var(--crema-2, #e6dac0); overflow: hidden; }
+.lc-metas__bar i { display: block; height: 100%; background: var(--oro, #a9803f); border-radius: 99px; transition: width .4s; }
+.lc-metas__bar i.ok { background: var(--verde, #2f7a3a); }
+.lc-metas__c { margin: 0; font-size: .9rem; }
+.lc-metas__c.pos { color: var(--verde, #2f7a3a); } .lc-metas__c.neg { color: var(--rojo, #b6232a); }
+
+/* Tienda 12-dic */
+html.local .lc-tienda-venta .cj { background: transparent; min-height: 0; padding: 0; }
+html.local .lc-tienda-venta .lc-tienda-carta { height: min(72dvh, 850px); min-height: 440px; grid-template-columns: minmax(122px, 1fr) minmax(0, 4fr) minmax(230px, 2fr); }
+.lc-tienda-venta .cj > :empty:first-child { display: none; }
+.lc-tienda-venta .cj-body.prods { min-width: 0; width: 100%; padding: 0 10px 12px; }
+.lc-tienda-venta .cj-bus { position: sticky; top: 0; z-index: 1; background: var(--crema); }
+.lc-tienda-venta .cj-bus input { min-width: 0; }
+.lc-tienda-venta .cj-bus .cj-mic { width: auto; min-width: 0; padding: 0 12px; font-size: 14px; background: var(--vino); }
+html.local .lc-tienda-venta .cj .cj-cart.orden { position: static; width: auto; border: 0; border-left: 1px solid var(--linea); box-shadow: none; min-width: 0; }
+.lc-tienda-venta .cj-cart .cj-lineas { flex: 1; max-height: none; min-height: 0; }
+.lc-tienda-venta .cj-cart .cj-tot { position: static; flex-wrap: wrap; }
+.lc-tienda-venta .cj-tot .cj-exacto { flex-basis: 100%; min-height: 44px; }
+.lc-tienda-venta button:disabled, .lc-tienda-dialog button:disabled { opacity: .5; }
+.lc-tienda-dialog.cj-vel { --vino: #4a1519; --vino-2: #70262b; --verde: #2f7a3a; }
+.lc-tienda-dialog .cj-pres1 button { height: auto; min-height: 60px; padding: 8px; }
+.lc-tienda-dialog .cj-pres1 small { display: block; font-size: 12px; }
+@media (max-width: 959px) {
+  html.local .lc-tienda-venta .lc-tienda-carta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 40%); height: auto; min-height: 0; }
+  .lc-tienda-venta .secs { grid-column: 1 / -1; display: flex; overflow-x: auto; }
+  .lc-tienda-venta .secs button { width: auto; white-space: nowrap; }
+  .lc-tienda-venta .cj-body.prods { min-height: 17rem; max-height: 68dvh; }
+  .lc-tienda-venta .cj-cart .cj-lineas { max-height: 54dvh; }
+}
+@media (max-width: 680px) {
+  html.local .lc-tienda-venta .lc-tienda-carta { grid-template-columns: minmax(0, 1fr); }
+  .lc-tienda-venta .cj-body.prods { min-height: 0; max-height: 48dvh; padding-inline: 4px; }
+  html.local .lc-tienda-venta .cj .cj-cart.orden { border-left: 0; border-top: 1px solid var(--linea); }
+  .lc-tienda-venta .cj-cart .cj-lineas { max-height: 22dvh; }
+  .lc-tienda-venta .cj-tot .cj-exacto { flex-basis: auto; }
+}
+
+/* ---------- Reservas ---------- */
+.lc-res{display:grid;gap:16px}
+.lc-res__fila{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.lc-res__fila .campo{width:auto;max-width:100%;min-width:0}
+.lc-res__fila input[type=search]{flex:1 1 220px}
+.lc-res__titulo,.lc-res__tarjeta h3{color:var(--vino);font:600 26px/1.1 var(--serif)}
+.lc-res__titulo{margin-top:6px}
+.lc-res__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.lc-res__tarjeta{display:grid;gap:8px;align-content:start;min-width:0;padding:14px 16px;background:#fff;border:1px solid var(--linea);border-radius:14px;box-shadow:var(--sombra);overflow-wrap:anywhere}
+.lc-res__tarjeta>header{justify-content:space-between}
+.lc-res__estado{border-radius:999px;padding:4px 9px;background:var(--oliva-2);color:var(--oliva);font-size:13px;font-weight:800}
+.lc-res__detalle{color:var(--gris);font-size:14px}
+.lc-res__error{color:var(--rojo)}
+.lc-res__montos{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:8px 10px;border-radius:8px;background:var(--crema)}
+.lc-res__montos dt{color:var(--gris);font-size:13px}
+.lc-res__montos dd{margin:0;color:var(--vino);font-weight:800;font-variant-numeric:tabular-nums}
+.lc-res__acciones{margin-top:2px}

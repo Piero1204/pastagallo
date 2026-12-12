@@ -1,0 +1,27 @@
+.pg-reservas main{max-width:780px;margin:auto;padding:clamp(18px,5vw,52px)}
+.pg-reservas nav,.pg-reservas .fila{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pg-reservas nav,.pg-reservas footer{font:500 .9rem var(--sans);text-underline-offset:4px}
+.pg-reservas header{margin:36px 0 24px}
+.pg-reservas h1{font-size:clamp(2.7rem,8vw,5rem);line-height:.96;color:var(--vino)}
+.pg-reservas h2{margin-bottom:12px;color:var(--vino);font-size:1.7rem}
+.pg-reservas article,.pg-reservas form,.pg-reservas .tarjeta{padding:20px;margin:14px 0;border:1px solid var(--crema-2);border-radius:12px;background:var(--crema-3)}
+.pg-reservas label,.pg-reservas input,.pg-reservas select,.pg-reservas button,.pg-reservas .accion{font:500 .95rem var(--sans)}
+.pg-reservas label{display:grid;gap:6px;margin:9px 0}
+.pg-reservas input,.pg-reservas select,.pg-reservas textarea{min-width:0;max-width:100%;color:var(--tinta);background:white;border:1px solid var(--oro);border-radius:6px;padding:9px}
+.pg-reservas input[type=checkbox]{accent-color:var(--vino)}
+.pg-reservas button,.pg-reservas .accion{background:var(--vino);color:white;border:1px solid var(--vino);border-radius:6px;padding:9px 13px;text-decoration:none}
+.pg-reservas button[aria-pressed=false]{background:transparent;color:var(--vino)}
+.pg-reservas button:disabled{opacity:.55;cursor:wait}
+.pg-reservas .franjas{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.pg-reservas .plano{position:relative;width:100%;min-height:185px;border:1px dashed var(--oro);border-radius:10px;background:var(--crema)}
+.pg-reservas .mesa{position:absolute;min-width:34px;text-align:center;transform:translate(-50%,-50%);color:white;background:var(--oliva);border-radius:7px;padding:3px 8px}
+.pg-reservas .mesa[data-forma=redonda]{border-radius:50%}
+.pg-reservas .mesa[data-forma=larga]{min-width:54px}
+.pg-reservas .pedido{list-style:none;margin:12px 0}
+.pg-reservas .pedido li{padding:8px 0;border-bottom:1px solid var(--crema-2)}
+.pg-reservas #estado{color:var(--vino);font:500 .95rem var(--sans);min-height:1.2em}
+.pg-reservas .qr-pago{width:170px;margin:10px 0}
+.pg-reservas .condiciones p{margin:12px 0}
+.pg-reservas .mesa[data-elegida=false]{background:var(--crema-2);color:var(--tinta)}
+.pg-reservas .mesa[data-elegida=true]{outline:2px solid var(--oro);outline-offset:2px}
+.pg-reservas [hidden]{display:none}

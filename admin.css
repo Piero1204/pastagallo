@@ -566,3 +566,12 @@ body.modo-emb .cab{margin-bottom:0}
 .tp__tabla td.mal{color:var(--mal);font-weight:700}.tp__tabla td.ok{color:var(--ok);font-weight:700}
 @media (max-width:600px){.tp__grid{grid-template-columns:1fr}}
 .igv__g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media (max-width:900px){.igv__g{grid-template-columns:1fr}}
+
+/* Resultados y metas */
+.fin-rubro { padding: .35rem 0; }
+.fin-rubro > summary { cursor: pointer; padding: .25rem 0; }
+.fin-rubro > summary .kv { display: inline-flex; width: calc(100% - 1.4rem); align-items: baseline; gap: .6rem; }
+.fin-rubro > .kv, .fin-rubro > .fin-rubro { margin-inline-start: 1rem; }
+.fin-lateral { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.fin-config { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-block: .6rem; }
+.fin-config .campo { flex: 1 1 12rem; min-width: 0; }

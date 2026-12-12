@@ -218,7 +218,9 @@
     function pitar() { try { if (root.navigator.vibrate) root.navigator.vibrate(120); } catch (e) {} }
     /* Modo RESTRINGIDO (panel de la computadora del local, rol local): solo "Vender"; sin totales de caja, cierre, anulaciones, efectivo
        ni etiquetas; la venta pasa por ctx.llamarTienda (mz l_tienda, que el servidor limita a productos y venta). */
-    var RESTR = !!ctx.restringido;
+    var RESTR = !!ctx.restringido, LOCAL = !!ctx.cartaLocal;
+    var K_FREQ = "pg-local-tienda-frecuentes";
+    var frecuentes = LOCAL ? leer(K_FREQ, {}) : {};
     function llamar(o) { o.ext = "tienda"; o.t = TOKEN; return ctx.llamarTienda ? ctx.llamarTienda(o) : api(o); }
 
     var S = { prods: [], metodos: ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"], descMax: null, anularCajero: true, negocio: {}, q: "", vista: "vender",
@@ -233,10 +235,13 @@
     function enEspanol(lista) { (lista || []).forEach(function (p) {
         if (NOMBRE_ES[p.id]) p.nombre = NOMBRE_ES[p.id];
         // pastas sin presentación: paquete de 500 g para poder escribir los kilos (el servidor cobra el precio del producto)
-        if (p.seccion === "tienda" && p.unidad === "unid" && !(p.tam && p.tam.length) && p.precio != null && /ravio|fettu|espague|spaghe|tortell|masa/i.test(p.id + " " + p.nombre)) p.tam = [["1/2 kg", p.precio]];
+        if (p.seccion === "tienda" && p.unidad === "unid" && !(p.tam && p.tam.length) && p.precio != null && /ravio|fettu|espague|spaghe|tortell|masa/i.test(p.id + " " + p.nombre)) {
+          p.tam = [["1/2 kg", p.precio]];
+          if (LOCAL && p.stock && Object.hasOwn(p.stock, "")) p.stock["1/2 kg"] = p.stock[""];
+        }
       }); S.carro.forEach(function (l) { if (NOMBRE_ES[l.id]) l.nombre = NOMBRE_ES[l.id]; }); return lista; }
     /* última lista de productos guardada en este equipo: se muestra al instante al abrir y se refresca por detrás */
-    var K_PRODS = "pg-cajero-prods" + (RESTR ? "-local" : "");
+    var K_PRODS = "pg-cajero-prods" + (LOCAL ? "-local-venta" : RESTR ? "-local" : "");
     S.cargando = false; S.cargaOk = false;
     (function () {
       var c = leer(K_PRODS, null);
@@ -330,7 +335,7 @@
     function cerrarHoja() { if (hojaAct) { hojaAct.remove(); hojaAct = null; } if (onCerrar) { var f = onCerrar; onCerrar = null; f(); } }
     function abrirHoja(titulo, nodos, botones, alCerrar) {
       cerrarHoja();
-      var v = h("div", "cj-vel"), c = h("div", "cj-hoja");
+      var v = h("div", "cj-vel" + (LOCAL ? " lc-tienda-dialog" : "")), c = h("div", "cj-hoja");
       v.addEventListener("click", function (e) { if (e.target === v) cerrarHoja(); });
       c.setAttribute("role", "dialog"); c.setAttribute("aria-label", titulo);
       c.appendChild(h("h2", "", titulo));
@@ -348,7 +353,11 @@
       return llamar({ op: "productos" }).then(function (r) {
         if (!r || !r.ok) { S.error = (r && r.error) || "No se pudo cargar."; return; }
         var antes = JSON.stringify([S.prods, S.metodos]);
-        S.prods = enEspanol(r.productos || []); S.metodos = r.metodos || S.metodos; S.descMax = r.descuentoMax; S.anularCajero = r.anularCajero !== false;
+        var productos = r.productos || [];
+        if (LOCAL) productos = productos.filter(function (p) {
+          return p.cocina === false || (p.cocina == null && p.seccion === "tienda");
+        });
+        S.prods = enEspanol(productos); S.metodos = r.metodos || S.metodos; S.descMax = r.descuentoMax; S.anularCajero = r.anularCajero !== false;
         S.negocio = r.negocio || {}; S.cargado = true; S.cargaOk = true; S.error = "";
         S.sinCambio = antes === JSON.stringify([S.prods, S.metodos]);
         guardar(K_PRODS, { prods: S.prods, metodos: S.metodos, descMax: S.descMax, anularCajero: S.anularCajero, negocio: S.negocio, ts: Date.now() });
@@ -384,10 +393,13 @@
     if (!RESTR) raiz.appendChild(top);
     var mapaHost = h("div"); raiz.appendChild(mapaHost);
     if (ctx.mapaSalon && !RESTR) ctx.mapaSalon(mapaHost, { onMesa: verMesa });   // mapa del salón desplegable (solo mira; el cobro de mesas lo hace el mozo)
-    raiz.appendChild(tabs); raiz.appendChild(cuerpo); raiz.appendChild(carrito); app.appendChild(raiz);
+    var categoriasLocal = LOCAL ? ctx.cartaLocal(raiz, cuerpo, carrito) : null;
+    if (!LOCAL) { raiz.appendChild(tabs); raiz.appendChild(cuerpo); raiz.appendChild(carrito); }
+    app.appendChild(raiz);
 
     function pintarTabs() {
       tabs.innerHTML = "";
+      if (categoriasLocal) categoriasLocal.replaceChildren();
       raiz.className = "cj" + (S.vista === "vender" ? " vende" : "") + (RESTR ? " restr" : "");
       if (RESTR) { S.vista = "vender"; tabs.style.display = "none"; return; }
       [["vender", "Vender"], ["recoger", "Por recoger"], ["hoy", "Hoy"], ["clientes", "Clientes"]].forEach(function (t) {
@@ -421,7 +433,7 @@
       inBus.addEventListener("input", function () { S.q = inBus.value; pintarProds(); });
       f.appendChild(inBus);
       var SRc = root.SpeechRecognition || root.webkitSpeechRecognition;
-      if (SRc && !RESTR) { var mic = btn(S.oyendo ? "■ Detener" : "Dictar", "cj-mic" + (S.oyendo ? " on" : ""), function () { dictar(SRc, mic); }); mic.title = "Di el pedido: «un kilo de ravioles de carne y medio de salsa de carne»"; f.appendChild(mic); }
+      if (SRc && (!RESTR || LOCAL)) { var mic = btn(S.oyendo ? "Detener" : "Dictar", "cj-mic" + (S.oyendo ? " on" : ""), function () { dictar(SRc, mic); }); mic.title = "Di el pedido: «un kilo de ravioles de carne y medio de salsa de carne»"; f.appendChild(mic); }
       cuerpo.appendChild(f);
       if (!S.prods.length) {
         // «no hay productos» SOLO si una carga terminó bien y trajo 0; mientras carga, esqueletos
@@ -429,15 +441,19 @@
         else cuerpo.appendChild(esqueletos());
         return;
       }
-      var cats = h("nav", "cj-cats"), secs = {}, wrap = h("div", "cj-carta");
+      var cats = categoriasLocal || h("nav", "cj-cats"), secs = {}, wrap = h("div", "cj-carta");
       S.prods.forEach(function (p) { var k = catDe(p), o = CAT_ORDEN.indexOf(k), pr = o >= 0 ? o : 10 + L.prioridad(p.seccion); secs[k] = secs[k] == null ? pr : Math.min(secs[k], pr); });
       var orden = Object.keys(secs).sort(function (a, b) { return secs[a] - secs[b] || (a < b ? -1 : 1); });
-      if (orden.length > 1) {
+      if (orden.length > 1 || LOCAL) {
         [""].concat(orden).forEach(function (k) {
           var b = btn(k || "Todo", k === S.cat ? "on" : "", function () { S.cat = k; Array.prototype.forEach.call(cats.children, function (x) { x.classList.toggle("on", x === b); }); pintarProds(); });
+          b.setAttribute("aria-pressed", String(k === S.cat));
+          b.addEventListener("click", function () {
+            Array.from(cats.children).forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+          });
           cats.appendChild(b);
         });
-        wrap.appendChild(cats);
+        if (!LOCAL) wrap.appendChild(cats);
       }
       zonaProds = h("div", "cj-prods"); wrap.appendChild(zonaProds); cuerpo.appendChild(wrap);
       pintarProds();
@@ -449,7 +465,7 @@
       var r; try { r = new SRc(); } catch (e) { toast("No se pudo activar el micrófono.", "mal"); return; }
       recT = r; r.lang = "es-PE"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 3;
       var fin = "", alts = [];
-      S.oyendo = true; mic.textContent = "■ Detener"; mic.classList.add("on"); inBus.value = ""; inBus.placeholder = "Escuchando… habla ahora";
+      S.oyendo = true; mic.textContent = "Detener"; mic.classList.add("on"); inBus.value = ""; inBus.placeholder = "Escuchando… habla ahora";
       r.onresult = function (ev) {
         var int = "";
         for (var i = ev.resultIndex; i < ev.results.length; i++) {
@@ -485,6 +501,7 @@
     function vozProducto(pal) {
       var mejor = null, pm = 0;
       S.prods.forEach(function (p) {
+        if (LOCAL && agotado(p)) return;
         var tp = vozNorm(p.nombre).split(" ").filter(function (w) { return w && !VOZ_STOP[w]; }); if (!tp.length) return;
         var hit = 0; tp.forEach(function (w) { if (pal.some(function (q) { return vozParecido(q, w); })) hit++; });
         var extra = pal.filter(function (q) { return !tp.some(function (w) { return vozParecido(q, w); }); }).length;
@@ -553,12 +570,32 @@
     function tituloSec(id) { return L.nombreSeccion(id) || (id || "Otros"); }
     var CAT_ORDEN = ["Tienda", "Productos de Italia", "Dulces", "Bebidas", "Vinos"];
     function catDe(p) { return String(p.cat || "").trim() || tituloSec(p.seccion); }   // categoría en español que manda el servidor (o la de la sección)
+    function stockDe(p, tam) {
+      if (!p || !p.stock || !Object.hasOwn(p.stock, tam || "")) return null;
+      return p.stock[tam || ""];
+    }
+    function agotado(p) {
+      if (p.agotado) return true;
+      if (!LOCAL) return false;
+      return (p.tam.length ? p.tam.map(function (t) { return t[0]; }) : [""]).every(function (tam) {
+        var stock = stockDe(p, tam); return stock != null && stock <= 0;
+      });
+    }
+    function textoStock(p, tam) {
+      var stock = stockDe(p, tam);
+      var unidad = tam ? "unid" : p.unidad;
+      return stock == null ? "Sin conteo" : stock <= 0 ? "Agotado" :
+        "Stock " + L.fmtCant(stock, unidad) + (unidad === "unid" ? " unid." : "");
+    }
     function pintarProds() {
       if (!zonaProds) return;
       zonaProds.innerHTML = "";
       var base = S.cat && !S.q ? S.prods.filter(function (p) { return catDe(p) === S.cat; }) : S.prods;
-      var lista = L.buscar(base, S.q, 80);
-      if (!S.q && !S.cat) lista = lista.slice().sort(function (a, b) { return L.prioridad(a.seccion) - L.prioridad(b.seccion); });
+      if (LOCAL) base = base.slice().sort(function (a, b) {
+        return Number(agotado(a)) - Number(agotado(b)) || (frecuentes[b.id] || 0) - (frecuentes[a.id] || 0);
+      });
+      var lista = L.buscar(base, S.q, LOCAL ? base.length : 80);
+      if (!LOCAL && !S.q && !S.cat) lista = lista.slice().sort(function (a, b) { return L.prioridad(a.seccion) - L.prioridad(b.seccion); });
       if (!lista.length && S.prods.length) { zonaProds.appendChild(h("p", "cj-vacio", "No hay productos con \"" + S.q + "\".")); return; }
       var grid = h("div", "grid"); zonaProds.appendChild(grid);
       lista.forEach(function (p) {
@@ -576,7 +613,11 @@
           tx.appendChild(h("span", "p", t0 ? L.soles(precioTam(p, t0)) + " · " + presTxt(t0) : L.soles(p.precio)));
         } else tx.appendChild(h("span", "op", p.tam.map(function (x) { return presTxt(x[0]) + " " + L.soles(x[1]); }).join(" · ")));
         b.appendChild(tx);
-        if (p.agotado) { b.classList.add("agot"); b.disabled = true; tx.appendChild(h("span", "ag", "No disponible")); }
+        if (LOCAL && !agotado(p)) {
+          var inventario = p.tam.length ? p.tam.map(function (t) { return presTxt(t[0]) + " · " + textoStock(p, t[0]); }).join(" / ") : textoStock(p, "");
+          tx.appendChild(h("span", "g", inventario));
+        }
+        if (agotado(p)) { b.classList.add("agot"); b.disabled = true; tx.appendChild(h("span", "ag", "No disponible")); }
         else b.addEventListener("click", function () { agregar(p); });
         grid.appendChild(b);
       });
@@ -636,16 +677,22 @@
     }
     /* ---------- agregar al carrito ---------- */
     var enfocarKg = null;
-    function variasPresentaciones(p) { return !!(p && p.seccion === "tienda" && p.tam && p.tam.length > 1); }
+    function variasPresentaciones(p) { return !!(p && (LOCAL || p.seccion === "tienda") && p.tam && p.tam.length > 1); }
     function elegirPresentacion(p) {
       var chips = h("div", "cj-chips cj-pres1");
       p.tam.forEach(function (x) {
         var tam = x[0], precio = Number(x[1]);
-        chips.appendChild(btn(presTxt(tam) + " · S/ " + (Number.isInteger(precio) ? precio : precio.toFixed(2)), "", function () {
+        var opcion = btn(presTxt(tam) + " · " + L.soles(precio), "", function () {
           cerrarHoja();
           var actual = S.carro.find(function (l) { return l.id === p.id && l.tam === tam; });
           ponerLinea(p, tam, Math.min(999, (actual ? actual.cant : 0) + 1)); cambioCarro();   // un toque = +1; la cantidad se ajusta en el carrito
-        }));
+        });
+        if (LOCAL) {
+          opcion.appendChild(h("small", "", textoStock(p, tam)));
+          var stock = stockDe(p, tam);
+          opcion.disabled = stock != null && stock <= 0;
+        }
+        chips.appendChild(opcion);
       });
       abrirHoja(p.nombre, [chips], [btn("Cancelar", "", cerrarHoja)]);
     }
@@ -657,6 +704,7 @@
       return fmtKg(kg) + " kg";
     }
     function agregar(p, tam) {
+      if (LOCAL && agotado(p)) return;
       if (!tam && variasPresentaciones(p)) { elegirPresentacion(p); return; }
       if (!tam) tam = tamDefecto(p);
       var unit = p.precio;
@@ -696,7 +744,7 @@
         e.preventDefault();
         var q = inBus.value.trim(); if (!q) return;
         var r = L.buscar(S.prods, q, 2);
-        if (r.length === 1) { S.q = ""; inBus.value = ""; agregar(r[0]); pintarProds(); } else if (!r.length) { pitar(); toast("No hay productos con \"" + q + "\".", "mal"); }
+        if (r.length === 1 && (!LOCAL || !agotado(r[0]))) { S.q = ""; inBus.value = ""; agregar(r[0]); pintarProds(); } else if (!r.length) { pitar(); toast("No hay productos con \"" + q + "\".", "mal"); }
       }
     });
 
@@ -771,6 +819,17 @@
           gw.appendChild(gi); gw.appendChild(h("span", "", l.unidad)); ed.appendChild(gw);
           if (enfocarKg === l) { enfocarKg = null; setTimeout(function () { gi.focus(); gi.select(); }, 30); }
         }
+        if (LOCAL) {
+          var atajos = l.unidad === "unid" ? [1, 3, 6] : l.unidad === "g" ? [250, 500, 1000] : [0.25, 0.5, 1];
+          atajos.forEach(function (n) {
+            var etiqueta = L.fmtCant(n, l.unidad);
+            var b = btn(etiqueta, "peso", function () { l.cant = n; cambioCarro(); });
+            b.setAttribute("aria-label", "Fijar " + etiqueta + " de " + l.nombre);
+            var stock = stockDe(pr0, l.tam);
+            b.disabled = stock != null && n > stock;
+            ed.appendChild(b);
+          });
+        }
         f.appendChild(t);
         f.appendChild(ed);
         f.appendChild(h("div", "s", L.soles(L.r2(sub))));
@@ -787,7 +846,18 @@
       if (u && !RESTR) tot.appendChild(btn("Vaciar", "", function () { if (root.confirm("¿Vaciar la venta?")) { S.carro = []; cambioCarro(); } }));
       if (u && !RESTR) tot.appendChild(btn("Es delivery", "cj-del-b", abrirDelivery));
       /* REGLA R34: primero «🖨 Imprimir comprobante» (grande); recién impreso ESE carrito aparece «Cobrar». Si el carrito cambia, se vuelve a imprimir. */
-      if (RESTR) {   // panel del local (Piero 4-dic): «Registrar» directo, sin gastar papel; imprimir queda como opción
+      if (LOCAL) {
+        var cobrar = btn("Cobrar", "cj-go", abrirCobro);
+        cobrar.disabled = !u || !S.cargado;
+        tot.appendChild(cobrar);
+        if (S.metodos.indexOf("Efectivo") >= 0) {
+          var exacto = btn("Efectivo exacto", "btn cj-exacto", function () {
+            registrarLocal({ op: "venta", items: itemsVenta(), metodo: "Efectivo", totalMostrado: L.totalCarro(S.carro), sinTicket: true }, exacto);
+          });
+          exacto.disabled = cobrar.disabled;
+          tot.appendChild(exacto);
+        }
+      } else if (RESTR) {   // panel del local (Piero 4-dic): «Registrar» directo, sin gastar papel; imprimir queda como opción
         var gr = btn("✓ Registrar", "cj-go cj-go--fijo", abrirCobro); gr.disabled = !u; tot.appendChild(gr);   // un solo botón fijo; imprimir es una casilla al registrar
       } else if (u && !carroImpreso()) {
         var bi = btn(S.imprimiendo ? "Imprimiendo…" : "Imprimir comprobante", "cj-go cj-imp", imprimirComprobante); bi.disabled = !!S.imprimiendo; tot.appendChild(bi);
@@ -806,10 +876,56 @@
     }
     function celular(v) { return String(v || "").replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, ""); }
     /* ---------- cobrar: método (4 botones) + comprobante en el mismo paso. Sin montos ni vuelto: el servidor calcula el total y arma el pago. ---------- */
+    function itemsVenta() {
+      return S.carro.map(function (l) {
+        var it = { id: l.id, cant: l.cant };
+        if (l.tam) it.tam = l.tam;
+        return it;
+      });
+    }
+    function registrarLocal(carga, boton) {
+      var invalida = carga.items.find(function (l) {
+        var p = prodDe(l.id), stock = stockDe(p, l.tam);
+        return !p || agotado(p) || (stock != null && l.cant > stock);
+      });
+      if (invalida) { toast("Revisa la disponibilidad de " + ((prodDe(invalida.id) || {}).nombre || invalida.id) + ".", "mal"); return; }
+      if (!(carga.totalMostrado > 0)) { toast("El total debe ser mayor que cero.", "mal"); return; }
+
+      // Si la caja anterior ya intentó enviar este carrito, conserva su identificador.
+      var previa = leer("pg-cajero-pend", null);
+      var anterior;
+      if (previa) {
+        try { anterior = JSON.parse(previa.firma); } catch (e) { /* formato anterior ilegible */ }
+      }
+      carga.cid = anterior && JSON.stringify(anterior.items) === JSON.stringify(carga.items) ? previa.cid : L.nuevoCid();
+      boton.disabled = true;
+      ctx.cobrarLocal(carga, function () {
+        S.carro = []; guardarCarro(); S.pend = null; guardar("pg-cajero-pend", null);
+        S.q = ""; S.cliente = null; guardar("pg-cajero-cliente", null);
+        S.impFirma = ""; guardar(K_IMP_T, "");
+        cerrarHoja(); pintar();
+      }).then(function (r) {
+        if (!r || !r.ok) { boton.disabled = false; toast((r && r.error) || "Revisa la venta en la cola.", "mal"); return; }
+        if (!r.repetida && !r.repetido) {
+          new Set(carga.items.map(function (l) { return l.id; })).forEach(function (id) {
+            frecuentes[id] = (frecuentes[id] || 0) + 1;
+          });
+          guardar(K_FREQ, frecuentes);
+        }
+        var avisos = avisosComp(r, !!carga.comp), fallo = avisos.find(function (a) { return !a.ok; });
+        var detalle = fallo || avisos[0];
+        var vuelto = r.venta && r.venta.vuelto > 0 ? " · Vuelto " + L.soles(r.venta.vuelto) : "";
+        toast("Venta registrada" + vuelto + (detalle ? " · " + detalle.texto : ""), fallo ? "mal" : "ok");
+        cargar().then(trasCarga);
+      }).catch(function (e) {
+        boton.disabled = false;
+        toast(e.message || "Revisa la venta en la cola.", "mal");
+      });
+    }
     function abrirCobro() {
       var sub = L.totalCarro(S.carro), dTipo = "", dVal = null, dMot = null, metodo = "", compTipo = "", compToco = false, compAuto = false;
       var cuerpoH = [], err = h("div", "cj-err"), totalTxt = h("div", "cj-res ok");
-      var ok = btn(RESTR ? "✓ Registrar venta" : "Confirmar venta", "ok", enviar);
+      var ok = btn(RESTR && !LOCAL ? "✓ Registrar venta" : "Confirmar venta", "ok", enviar);
       var chkImp = null;
       if (RESTR && !carroImpreso()) { chkImp = h("input"); chkImp.type = "checkbox"; }
       var bloqueDesc = h("div"), btnDesc = btn("＋ Descuento", "", function () { mostrarDesc(true); btnDesc.remove(); });
@@ -838,14 +954,22 @@
       var credito = ctx.camposCredito ? ctx.camposCredito() : null;
       S.metodos.concat(credito ? ["Crédito"] : []).forEach(function (m) {
         var b = btn(m, "cj-met", function () {
-          metodo = m; if (credito) credito.nodo.hidden = m !== "Crédito"; Array.prototype.forEach.call(grilla.children, function (x) { x.classList.toggle("on", x === b); });
+          metodo = m; if (credito) credito.nodo.hidden = m !== "Crédito"; Array.prototype.forEach.call(grilla.children, function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
           // con tarjeta va comprobante (Piero 5-dic): se marca Boleta si aún no eligió; se puede cambiar
           if (/tarjeta/i.test(m) && !compTipo && !compToco && cChips && cChips.children[1]) { compAuto = true; cChips.children[1].click(); compAuto = false; }
           recalcular();
         });
         b.setAttribute("aria-pressed", "false"); grilla.appendChild(b);
       });
+      var recibido = entrada("text", "Efectivo exacto si se deja vacío");
+      recibido.inputMode = "decimal";
+      recibido.setAttribute("aria-label", "Efectivo recibido");
+      recibido.addEventListener("input", recalcular);
+      var vueltoTxt = h("output");
+      var vueltoCampo = campo("Efectivo recibido", recibido);
+      vueltoCampo.appendChild(vueltoTxt);
       pag.appendChild(grilla);
+      if (LOCAL) pag.appendChild(vueltoCampo);
       if (credito) pag.appendChild(credito.nodo);
       /* comprobante */
       var cliSel = null, fTel = entrada("tel", "Celular del cliente (opcional, 9 dígitos)"); fTel.setAttribute("inputmode", "numeric"); fTel.setAttribute("maxlength", "11");
@@ -895,8 +1019,13 @@
         var total = t.ok ? t.total : (t.d && t.d.ok ? t.d.total : sub);
         totalTxt.textContent = "TOTAL " + L.soles(total) + (t.desc ? "  (descuento " + L.soles(t.desc) + ")" : "");
         var v = L.validarComp(datosComp(), total);
-        ok.disabled = !(t.ok && metodo && v.ok);
-        err.textContent = !t.ok ? t.error : !v.ok ? v.error : "";
+        var efectivo = LOCAL && metodo === "Efectivo";
+        vueltoCampo.hidden = !efectivo;
+        var monto = recibido.value.trim() ? Number(recibido.value.replace(",", ".")) : total;
+        var pagoOk = !efectivo || (Number.isFinite(monto) && monto <= 200000 && L.r2(monto) >= total);
+        vueltoTxt.textContent = efectivo && pagoOk ? "Vuelto " + L.soles(L.r2(monto - total)) : "";
+        ok.disabled = !(t.ok && metodo && v.ok && pagoOk);
+        err.textContent = !t.ok ? t.error : !v.ok ? v.error : !pagoOk ? "Revisa el efectivo recibido." : "";
         return { t: t, total: total };
       }
       cuerpoH.push(totalTxt); if (!RESTR) cuerpoH.push(btnDesc, bloqueDesc); cuerpoH.push(pag, bc, cb);
@@ -904,12 +1033,12 @@
       var bDel = RESTR ? btn("Es delivery (cambiar a pedido con dirección)", "cj-del-b cj-del-op", function () { if (ok.disabled && ok.textContent === "Guardando…") return; cerrarHoja(); abrirDelivery(); }) : null;
       if (bDel) cuerpoH.push(bDel);
       cuerpoH.push(err);
-      abrirHoja((RESTR ? "Registrar · " : "Cobrar · ") + L.soles(sub), cuerpoH, [btn("Volver", "", cerrarHoja), ok]);
+      abrirHoja((RESTR && !LOCAL ? "Registrar · " : "Cobrar · ") + L.soles(sub), cuerpoH, [btn("Volver", "", cerrarHoja), ok]);
       recalcular();
 
       function enviar() {
-        recalcular(); if (ok.disabled) return;
-        var carga = { op: "venta", items: S.carro.map(function (l) { var o = { id: l.id, cant: l.cant }; if (l.tam) o.tam = l.tam; return o; }), metodo: metodo };
+        var calculo = recalcular(); if (ok.disabled) return;
+        var carga = { op: "venta", items: itemsVenta(), metodo: metodo };
         if (metodo === "Crédito") {
           carga.credito = credito && credito.leer();
           if (!carga.credito) { err.textContent = "Completa los datos del crédito."; return; }
@@ -923,6 +1052,14 @@
           carga.cliente = { tel: /^9\d{8}$/.test(tel) ? tel : celular(cliSel && cliSel.tel), nombre: (cliSel && cliSel.nombre) || (compTipo !== "Factura" ? fNom.value.trim() : "") || "",
             correo: fMail.value.trim() || (cliSel && cliSel.correo) || "", doc: fDoc.value.replace(/\D/g, "") || (cliSel && cliSel.doc) || "",
             razon: compTipo === "Factura" ? fNom.value.trim() : (cliSel && cliSel.razon) || "", dir_fiscal: fDir.value.trim() || (cliSel && cliSel.dir_fiscal) || "" };
+        }
+        if (LOCAL) {
+          carga.totalMostrado = calculo.total;
+          if (metodo === "Efectivo" && recibido.value.trim()) {
+            carga.pagos = [{ metodo: metodo, monto: L.r2(Number(recibido.value.replace(",", "."))) }];
+          }
+          registrarLocal(carga, ok);
+          return;
         }
         var snapCli = S.cliente, snapLin = S.carro.map(function (l) { return { id: l.id, nombre: l.nombre, unidad: l.unidad, tam: l.tam || "", cant: l.cant, kilos: L.kilosDe(l), subtotal: L.subtotal(l.unit, l.cant) }; });
         var firma = JSON.stringify(carga);
@@ -1223,7 +1360,11 @@
 
     /* ---------- arranque ---------- */
     pintar(); enviarSalidas();
-    if (RESTR) { var p0 = cargar(); pintar(); p0.then(trasCarga); return { recargar: function () { return cargar().then(pintar); } }; }
+    if (RESTR) {
+      if (LOCAL) root.addEventListener("online", function () { cargar().then(trasCarga); });
+      var p0 = cargar(); pintar(); p0.then(trasCarga);
+      return { recargar: function () { return cargar().then(trasCarga); } };
+    }
     var p1 = cargar(); pintar(); p1.then(function () { trasCarga(); return cargarRecoger(); });
     setInterval(function () { if (doc.hidden || !doc.body.contains(raiz)) return; cargarRecoger(); }, 45000);
   }

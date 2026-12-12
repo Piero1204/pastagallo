@@ -24,6 +24,7 @@
     ["creditos", "Por cobrar", "M4 5h16v14H4zM8 10h8M8 14h5"],
     ["gastos", "Gastos", "M3 6h18v13H3zM3 10h18M7 15h4"],
     ["stock", "Stock", "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"],
+    ["reservas", "Reservas", "M4 6h16v14H4zM4 10h16M8 4v4M16 4v4M8 14h3M13 14h3"],
     ["cierre", "Cierre", "M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9zM8 13h4M8 17h7"]
   ];
   var NOMBRE_TAB = {}; TABS.forEach(function (t) { NOMBRE_TAB[t[0]] = t[1]; });
@@ -43,6 +44,13 @@
   }
   // El panel local comparte la cola persistente y los avisos de rechazo del mozo.
   function llamar(o, guardado) { o.t = S.t; return guardado ? MZ.accionMozo(o, "Guardado", guardado) : MZ.api(o); }
+  function optimista(o, mensaje, alGuardar, alConfirmar, alFallar) {
+    o.t = S.t;
+    return MZ.optimista(o, mensaje, alGuardar, function (r) {
+      if (alConfirmar) alConfirmar(plano(r));
+      trasCambio();
+    }, alFallar);
+  }
   function minDesde(ts) { return MZ.minDesde(ts); }
   function haceTxt(ts) { var m = minDesde(ts); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"; }
   function guardarAb() { MZ.guardar(K.abiertos, AB); }
@@ -209,6 +217,7 @@
     else if (tab === "cierre") vistaCierre(w);
     else if (tab === "gastos") vistaGastos(w);
     else if (tab === "stock") vistaStock(w);
+    else if (tab === "reservas") vistaReservas(w);
     else if (tab === "creditos") vistaCreditos(w, false);
     else vistaClientes(w);
     main.appendChild(w);
@@ -222,6 +231,7 @@
     if (tab === "tienda") return "Venta de mostrador y compras · sin totales de caja";
     if (tab === "cierre") return "Resumen del día, cuadre de caja y qué queda en tienda";
     if (tab === "stock") return "Productos sin cocina: cuántas unidades hay ahora";
+    if (tab === "reservas") return "Reservas del día y lista de espera";
     if (tab === "gastos" || tab === "creditos") return "";
     return "Busca por nombre o celular";
   }
@@ -257,6 +267,7 @@
     if (tab === "creditos") return base.concat([min, CR.version]).join("|");
     if (tab === "gastos") return base.concat([GA.ts, GA.err, GA.pidiendo]).join("|");
     if (tab === "stock") return base.concat([ST.ts, ST.err, ST.pidiendo, ST.q]).join("|");
+    if (tab === "reservas") return base.join("|");
     return base.concat([CLI.ts, CLI.tsTodos || 0, CLI.cargandoTodos]).join("|");
   }
   function firmaAgotados() { return Object.keys(MZ.PROD).filter(function (k) { return MZ.PROD[k].agotado; }).join(","); }
@@ -354,16 +365,20 @@
       var datos = { mz: "l_credito", id: c.id, op: op, cid: MZ.uid() };
       if (op === "pagar") datos.metodo = campo.value;
       if (op === "fecha") datos.fecha_pago = campo.value;
-      CR.cambios[c.id] = datos;
-      accion(datos, function () { MZ.cerrarModal(); MZ.pintar(); }).then(function () {
+      function actualizar() {
+        delete CR.cambios[c.id];
+        CR.version = (CR.version || 0) + 1;
+        pedirCreditos(true);
+      }
+      optimista(datos, "Crédito actualizado", function () {
+        CR.cambios[c.id] = datos;
+        MZ.cerrarModal();
+      }, function () {
         if (op !== "fecha") CR.lista = (CR.lista || []).filter(function (x) { return x.id !== c.id; });
         else (CR.lista || []).forEach(function (x) { if (x.id === c.id) x.fecha_pago = datos.fecha_pago; });
-        CR.version = (CR.version || 0) + 1;
-        if (op === "pagar") { CI.d = null; if (S.pest === "cierre") pedirCierre(true); }
-      }).catch(function (e) { MZ.toast(errTxt(e), "mal"); }).finally(function () {
-        delete CR.cambios[c.id]; CR.version = (CR.version || 0) + 1; pedirCreditos(true);
-        if (S.pest === "todos" || S.pest === "creditos") MZ.refrescar();
-      });
+        if (op === "pagar") CI.d = null;
+        actualizar();
+      }, actualizar);
     })]);
   }
   function vistaCreditos(w, soloUrgentes) {
@@ -440,7 +455,7 @@
   }
   function bloqueTiendaTodos() {
     var s = h("section", "lc-blq lc-blq--tienda"); s.dataset.bloque = "tienda";
-    var l = (TV.lista || []).filter(function (v) { return v.estado !== "Anulada"; }), tot = l.reduce(function (a, v) { return a + (Number(v.total) || 0); }, 0);
+    var l = registrosVisibles({ ventas: TV.lista }).ventas.filter(function (v) { return v.estado !== "Anulada"; }), tot = l.reduce(function (a, v) { return a + (Number(v.total) || 0); }, 0);
     var nv = btn("＋ Venta", "lc-a ok", function () { S.tiendaSub = "vender"; MZ.guardar(K.tiendaSub, "vender"); irTab("tienda"); });
     s.appendChild(cabBloque("🛍", "Tienda · hoy", l.length, nv));
     if (!TV.lista) { s.appendChild(PG_SPINNER(h("p", "lc-col__vacio"))); return s; }
@@ -542,7 +557,15 @@
     return d;
   }
   function repDe(id) {
-    return ((T && T.reparto && T.reparto.filas) || []).find(function (r) { return String(r.numero) === String(id); });
+    var base = ((T && T.reparto && T.reparto.filas) || []).find(function (r) { return String(r.numero) === String(id); });
+    return MZ.operacionesVisibles().reduce(function (r, it) {
+      var o = it.o;
+      if (o.mz === "l_reparto_auto_asignar" && String(o.id) === String(id) && it.r && it.r.asignado) {
+        return Object.assign({}, r, { repartidor: it.r.nombre || (r && r.repartidor), repartidorId: it.r.repartidorId });
+      }
+      if (o.mz !== "l_reparto_asignar" || String(o.numero) !== String(id) || !o.localVista) return r;
+      return Object.assign({}, r, { repartidor: (it.r && it.r.repartidor) || o.localVista.nombre, repartidorId: (it.r && it.r.repartidorId) || o.localVista.id });
+    }, base);
   }
   function acciones(x) {
     var a = h("div", "lc-t__acc"), e = x.x;
@@ -561,7 +584,7 @@
     } else if (e.estado === "Nuevo") a.appendChild(btn("✓ Aceptar y confirmar", "lc-a ok", function () { estado(e, "Confirmado"); }));
     if (e.estado === "Confirmado") a.appendChild(btn("▶ En preparación", "lc-a", function () { estado(e, "En preparación"); }));
     if (e.estado === "En preparación" || e.estado === "Confirmado") a.appendChild(btn("✓ Listo", "lc-a ok", function () { estado(e, "Listo"); }));
-    if (e.estado === "Listo" && e.canal === "delivery") a.appendChild(btn("En camino", "lc-a vino", function () { estado(e, "En camino"); }));
+    if (e.estado === "Listo" && e.canal === "delivery") a.appendChild(btn("En camino", "lc-a vino", function () { despachar(e); }));
     if ((e.estado === "Listo" && e.canal !== "delivery") || e.estado === "En camino") a.appendChild(btn("✓ Entregado", "lc-a ok", function () { entregado(e); }));
     if (!e.pagado && e.pe !== "Por verificar") a.appendChild(btn("Cobrar", "lc-a azul", function () { MZ.cobrarExt(e); }));
     if (e.canal === "delivery") {
@@ -581,19 +604,15 @@
   function estado(e, nuevo) {
     var antes = e.estado;
     if (nuevo === "Entregado" && !e.pagado && !confirm("El pedido #" + e.n + " todavía no está cobrado. ¿Marcarlo como entregado igual?")) return;
-    llamar({ mz: "l_estado", id: e.id, estado: nuevo, esperado: antes }, function () {}).then(function (r) {
-      if (!r.ok) { MZ.toast(r.error || "No se pudo cambiar.", "mal"); }
-      else MZ.toast("#" + e.n + " → " + nuevo, "ok");
-      S.v = ""; MZ.sondear();
-    }).catch(function () { MZ.toast("Sin conexión: no se cambió.", "mal"); MZ.pintar(); });
+    optimista({ mz: "l_estado", id: e.id, estado: nuevo, esperado: antes }, "Pedido " + nuevo.toLowerCase());
   }
   function entregado(e) { estado(e, "Entregado"); }
   function aceptar(e) {
-    llamar({ mz: "l_aceptar", id: e.id }, function () {}).then(function (r) { if (!r.ok) MZ.toast(r.error || "No se pudo.", "mal"); S.v = ""; MZ.sondear(); }).catch(function () { MZ.toast("Sin conexión.", "mal"); });
+    optimista({ mz: "l_aceptar", id: e.id }, "Pedido aceptado");
   }
   function confirmarPago(e) {
     if (!confirm("¿Ya verificaste en " + (e.pago || "la app") + " que llegó " + soles(e.aCobrar) + " del pedido #" + e.n + " (" + e.nombre + ")?")) return;
-    llamar({ mz: "l_pago", id: e.id }, function () {}).then(function (r) {
+    llamar({ mz: "l_pago", id: e.id }).then(function (r) {
       if (!r.ok) { MZ.toast(r.error || "No se pudo confirmar.", "mal"); return; }
       MZ.toast("✓ Pago confirmado · #" + e.n, "ok"); S.v = ""; MZ.sondear(); MZ.pintar();
     }).catch(function () { MZ.toast("Sin conexión.", "mal"); });
@@ -634,12 +653,34 @@
     fotoCaptura(c, e, false);
   }
   function reimprimir(id, tipos) {
-    llamar({ mz: "l_reimp", id: id, tipos: tipos || null }).then(function (r) {
-      if (!r || r.ok === false) { MZ.toast((r && r.error) || "No se pudo reimprimir.", "mal"); return; }
-      MZ.toast(r.viva ? "Reimprimiendo #" + id + "…" : "En cola: sale cuando la impresora del local esté conectada", "ok"); pedirTablero(true);
-    }).catch(function () { MZ.toast("Sin conexión.", "mal"); });
+    optimista({ mz: "l_reimp", id: id, tipos: tipos || null }, "Impresión en cola");
   }
-  function waRepartidor(e) {
+  /* Piero 12-dic: ningún delivery sale sin repartidor. Si no tiene, se asigna solo (único disponible, o por prioridad y carga); si no hay, se elige. */
+  function despachar(e) {
+    var rep = repDe(e.id);
+    if (rep && rep.repartidor) { estado(e, "En camino"); return; }
+    optimista({ mz: "l_reparto_auto_asignar", id: e.id, localVista: { despachar: true, esperado: e.estado } },
+      "Despacho en cola", null, function (x) {
+        if (!x.asignado && !MZ.capa.classList.contains("on")) waRepartidor(e);
+      });
+  }
+  function sugerirGrupos() {
+    var cuerpo = PG_SPINNER(h("div"));
+    MZ.abrirModal("Agrupar deliveries", [cuerpo], [btn("Cerrar", "btn", MZ.cerrarModal)]);
+    accion({ mz: "l_reparto_sugerir_grupos" }).then(function (r) {
+      cuerpo.textContent = "";
+      var g = (r && r.grupos) || [];
+      if (!g.length) { cuerpo.appendChild(h("p", "lc-vacio", "No hay deliveries cercanos y compatibles para agrupar ahora.")); return; }
+      g.forEach(function (x) {
+        var f = h("div", "lc-gfila"), t = h("div", "lc-gfila__t");
+        t.appendChild(h("b", null, x.pedidos.map(function (p) { return "#" + (p.numero || p.id); }).join(" + ")));
+        t.appendChild(h("small", null, "Hasta " + (Math.round((x.distanciaMaxKm || 0) * 10) / 10) + " km" + (x.salidaSugerida ? " · salida " + new Date(x.salidaSugerida).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }) : "")));
+        f.appendChild(t); cuerpo.appendChild(f);
+      });
+      cuerpo.appendChild(h("p", "lc-nota", "Es solo una sugerencia: asigna el mismo repartidor si no perjudica la entrega."));
+    }).catch(function (er) { cuerpo.textContent = errTxt(er); });
+  }
+  function waRepartidor(e, asignado) {
     var dir = ((T && T.reparto && T.reparto.directorio) || []).slice();
     var actual = repDe(e.id), c = h("div", "lc-reps"), titulo = "Repartidor · #" + e.n;
 
@@ -658,19 +699,15 @@
         }).catch(function (er) { preparar.disabled = false; MZ.toast(errTxt(er), "mal"); });
       });
       c.appendChild(preparar);
-      preparar.click();
     }
 
     function asignar(id) {
-      c.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
-      var idem = "rep-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
-      accion({ mz: "l_reparto_asignar", numero: e.id, repartidorId: id, idem: idem }).then(function (x) {
-        pedirTablero(true);
-        mostrar(x.repartidor, x.repartidorId);
-      }).catch(function (er) {
-        MZ.toast(errTxt(er), "mal");
-        opciones();
-      });
+      var elegido = id ? dir.find(function (r) { return String(r.id) === String(id); }) : dir.find(function (r) { return r.whatsapp; });
+      if (!elegido) return;
+      optimista({ mz: "l_reparto_asignar", id: e.id, numero: e.id, repartidorId: id, localVista: { nombre: elegido.nombre, id: elegido.id } },
+        "Repartidor asignado", MZ.cerrarModal, function (x) {
+          if (x.repartidorId && !MZ.capa.classList.contains("on") && S.pest === "todos") waRepartidor(e, x);
+        });
     }
 
     function alta() {
@@ -688,14 +725,13 @@
       var volver = btn("Volver", "btn", opciones); volver.type = "button";
       form.appendChild(guardar); form.appendChild(volver);
       form.addEventListener("submit", function (ev) {
-        ev.preventDefault(); guardar.disabled = true; volver.disabled = true;
+        ev.preventDefault();
         var cel = celular.value.replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, "");
         if (!/^9\d{8}$/.test(cel)) { MZ.toast("Escribe un celular de 9 dígitos que empiece con 9.", "mal"); guardar.disabled = false; volver.disabled = false; return; }
-        accion({ mz: "l_repartidor_alta", nombre: nombre.value.trim(), celular: cel }).then(function (r) {
+        optimista({ mz: "l_repartidor_alta", nombre: nombre.value.trim(), celular: cel }, "Repartidor en cola", opciones, function (r) {
           if (!dir.some(function (m) { return m.id === r.id; })) dir.push(r);
-          pedirTablero(true);
-          opciones();
-        }).catch(function (er) { MZ.toast(errTxt(er), "mal"); guardar.disabled = false; volver.disabled = false; });
+          if (c.isConnected) opciones();
+        });
       });
       c.appendChild(form); nombre.focus();
     }
@@ -709,13 +745,17 @@
         b.disabled = !r.whatsapp;
         c.appendChild(b);
       });
+      MZ.operacionesVisibles().forEach(function (it) {
+        if (it.o.mz === "l_repartidor_alta" && !it.r) c.appendChild(h("p", "lc-nota", it.o.nombre + " · por sincronizar"));
+      });
       var automatico = btn("Automático", "lc-rep", function () { asignar(""); });
       automatico.disabled = !dir.some(function (r) { return r.whatsapp; });
       c.appendChild(automatico);
       c.appendChild(btn("Añadir repartidor", "lc-rep", alta));
     }
 
-    if ([e.estado, actual && actual.estado].some(function (estado) {
+    if (asignado) mostrar(asignado.repartidor, asignado.repartidorId);
+    else if ([e.estado, actual && actual.estado].some(function (estado) {
       return /^(En camino|Entregado|Cancelado|Rechazado|Anulado)$/.test(estado);
     })) mostrar(actual && actual.repartidor, actual && actual.repartidorId);
     else opciones();
@@ -773,14 +813,8 @@
     return r;
   }
   function cambiarDisp(it, disponible, luego) {
-    if (!disponible && !confirm("¿Marcar «" + (MZ.nombreEs(it) || it.n) + "» como NO disponible hoy? No se podrá pedir (mesa, QR, web ni delivery) hasta reactivarlo.")) return;
-    if (it._salsa) it._salsa.agotado = !disponible; else it.agotado = !disponible;
-    if (luego) luego();
-    MZ.refrescar(); MZ.pintar();
-    llamar({ mz: "l_disp", id: it.id, disponible: disponible }).then(function (r) {
-      if (!r.ok) { MZ.toast(r.error || "No se pudo guardar.", "mal"); if (it._salsa) it._salsa.agotado = disponible; else it.agotado = disponible; MZ.pintar(); return; }
-      MZ.toast(disponible ? "✓ " + (MZ.nombreEs(it) || it.n) + " disponible otra vez" : (MZ.nombreEs(it) || it.n) + " no disponible hoy", "ok"); S.v = "";
-    }).catch(function () { MZ.toast("Sin conexión: no se guardó.", "mal"); });
+    if (!disponible && !confirm("¿Marcar «" + (MZ.nombreEs(it) || it.n) + "» como no disponible hoy?")) return;
+    MZ.guardarDisponibilidad(it, !disponible, "", luego, true);
   }
   function cardNoDisp() {
     var d = caja("No disponibles hoy", "lc-nodisp"), l = noDisponibles();
@@ -814,12 +848,7 @@
               ft.appendChild(btn("" + MZ.tamEs(x[0]) + (off ? " agotada" : ""), "btn peq" + (off ? " on" : ""), function (ev) {
                 var b3 = ev.currentTarget; if (b3.disabled) return;
                 if (!off && !confirm("¿Marcar «" + (MZ.nombreEs(it) || it.n) + " " + MZ.tamEs(x[0]) + "» como agotada hoy?")) return;
-                b3.disabled = true; b3.textContent = "Guardando…";
-                llamar({ mz: "agotado", id: it.id, tam: x[0], agotado: !off }).then(function (r) {
-                  if (!r || !r.ok) { MZ.toast((r && r.error) || "No se pudo guardar.", "mal"); pintarL(); return; }
-                  var l2 = (it.at || []).filter(function (y) { return y !== x[0]; }); if (!off) l2.push(x[0]); if (l2.length) it.at = l2; else delete it.at;
-                  MZ.toast(off ? "✓ " + MZ.tamEs(x[0]) + " disponible otra vez" : MZ.tamEs(x[0]) + " agotada hoy", "ok"); S.v = ""; pintarL();
-                }).catch(function () { MZ.toast("Sin conexión: no se guardó.", "mal"); pintarL(); });
+                MZ.guardarDisponibilidad(it, !off, x[0], pintarL);
               }));
             });
             lista.appendChild(ft);
@@ -863,6 +892,7 @@
     });
     var sin = (rp.filas || []).filter(function (f) { return !f.repartidor && ["Pendiente", "Ofrecido"].indexOf(f.estado) >= 0; }).length;
     if (sin) d.appendChild(h("p", "lc-nota rojo", sin + (sin === 1 ? " delivery listo sin repartidor" : " deliveries listos sin repartidor")));
+    d.appendChild(btn("Sugerir agrupación", "lc-a", sugerirGrupos));
     return d;
   }
   function historial() {
@@ -969,9 +999,8 @@
   /* =========================== «SALÓN» =========================== */
   /* =========================== «SALÓN» ===========================
      Mapa/cuadrícula de mesas (la misma del mozo) + panel de la mesa elegida con TODAS las acciones del salón.
-     Sin acciones optimistas: cada botón se desactiva y dice «Guardando…» hasta que responde el servidor; luego se recarga el estado.
      id de pedido = número INTERNO (campo id/numero del servidor), nunca el «#N» del día. */
-  var DM = { mesa: null, cuenta: null, err: "", ts: 0, pidiendo: false, cerradas: false, enCurso: 0, imprimiendo: null };
+  var DM = { mesa: null, cuenta: null, err: "", ts: 0, pidiendo: false, cerradas: false };
   var ESTADOS_PED = ["Nuevo", "En preparación", "Listo", "Entregado"];
   function vistaSalon(w) {
     var g = h("div", "lc-sal");
@@ -981,10 +1010,6 @@
     var der = h("aside", "lc-sal__det");
     if (DM.cerradas) panelCerradas(der); else if (DM.mesa) panelMesa(der);
     else { der.appendChild(h("h3", null, "Toca una mesa")); der.appendChild(h("p", "lc-vacio", "Aquí aparecen sus pedidos y todas las acciones: agregar, cobrar, imprimir la cuenta, comprobante, juntar, pasar, editar, ajustar precio, reimprimir…")); }
-    if (DM.enCurso && DM.mesa && !DM.cerradas) {
-      der.querySelectorAll(".lc-det__pie button, .lc-det__pcab button, .lc-det__l, .lc-det__sel, .lc-det__aviso button").forEach(function (y) { y.disabled = true; });
-      der.insertBefore(h("p", "lc-banda prueba", "Guardando… espera la respuesta del servidor."), der.children[1] || null);
-    }
     g.appendChild(der);
     w.appendChild(g);
   }
@@ -998,26 +1023,19 @@
   }
   function cargarMesa() {
     if (!DM.mesa || DM.pidiendo) return;
-    var mesa = DM.mesa; DM.pidiendo = true;
+    var mesa = DM.mesa, revision = MZ.revisionCola(); DM.pidiendo = true;
     llamar({ mz: "cuenta", mesa: mesa }).then(function (r) {
-      if (mesa !== DM.mesa) return;
+      if (mesa !== DM.mesa || revision !== MZ.revisionCola()) return;
       if (r && r.ok) { DM.cuenta = r; DM.err = ""; } else { DM.cuenta = DM.cuenta || { pedidos: [], total: 0 }; DM.err = (r && r.error) || ""; }
     }).catch(function () { if (mesa === DM.mesa) DM.err = "Sin conexión: no se pudo leer la mesa."; })
       .then(function () { DM.pidiendo = false; DM.ts = Date.now(); MZ.refrescar(); });
   }
-  /* botón → acción del servidor. Sin optimismo: se desactiva y dice «Guardando…»; al responder bien se avisa y se recarga todo. */
   function hacer(b, o, okTxt, luego) {
-    if (b) { if (b.disabled) return; b.disabled = true; b.dataset.t0 = b.textContent; b.textContent = "Guardando…"; }
-    DM.enCurso++;   // mientras haya una acción en curso, el panel se repinta con los botones desactivados (no se puede tocar dos veces)
-    function soltar() { DM.enCurso = Math.max(0, DM.enCurso - 1); if (b) { b.disabled = false; b.textContent = b.dataset.t0; } }
-    accion(o).then(function (r) {
-      soltar();
-      if (r && r.repetido) MZ.toast("Ese pedido ya se había registrado" + (r.numero ? " (#" + r.numero + ")" : "") + ": no se duplicó.", "ok");
-      else if (r && r.cancelado) MZ.toast("Pedido cancelado", "ok");
-      else if (okTxt) MZ.toast(typeof okTxt === "function" ? okTxt(r) : okTxt, "ok");
+    optimista(o, typeof okTxt === "string" ? okTxt : "Guardado", cerrarSiVentana, function (r) {
+      if (typeof okTxt === "function") MZ.toast(okTxt(r), r.impreso === false ? "mal" : "ok");
       if (luego) luego(r);
-      trasCambio(); cargarMesa();
-    }).catch(function (e) { soltar(); MZ.toast(errTxt(e), "mal"); });
+      cargarMesa();
+    });
   }
   function ventanaBotones(titulo, nota, ops, alElegir) {   // ventana con botones grandes; ops = [{t, s?, v, on?}]
     var g = h("div", "lc-mets"), err = h("p", "err");
@@ -1028,11 +1046,8 @@
     });
     MZ.abrirModal(titulo, [nota ? h("p", "vacio", nota) : null, g, err], [btn("Cancelar", "btn", MZ.cerrarModal)]);
   }
-  /* acción desde una ventana de botones: bloquea todos los botones mientras espera; si sale bien, cierra la ventana */
   function hacerEnVentana(b, g, err, o, okTxt) {
-    g.querySelectorAll("button").forEach(function (y) { y.disabled = true; }); b.classList.add("enviando"); err.textContent = "Guardando…";
-    accion(o, MZ.cerrarModal).then(function (r) { MZ.toast(typeof okTxt === "function" ? okTxt(r) : okTxt, "ok"); trasCambio(); cargarMesa(); })
-      .catch(function (e) { err.textContent = errTxt(e); g.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); b.classList.remove("enviando"); });
+    hacer(b, o, okTxt);
   }
   /* Panel de la mesa = el «detalleMesa» del Salón de Apps Script (Panel.html): cabecera, Atiende, Personas, nota, avisos,
      pedidos en tarjetas con sus líneas (tocar = entregada) y, abajo, los botones. Los controles del mozo (carta, cobro)
@@ -1046,13 +1061,12 @@
     s.addEventListener("change", function () { alCambiar(s.value, s); });
     return s;
   }
-  function accionSel(s, o, okTxt) {   // un <select> que guarda al cambiar: se bloquea hasta la respuesta
-    s.disabled = true; DM.enCurso++;
-    accion(o).then(function () { DM.enCurso = Math.max(0, DM.enCurso - 1); MZ.toast(okTxt, "ok"); trasCambio(); cargarMesa(); })
-      .catch(function (e) { DM.enCurso = Math.max(0, DM.enCurso - 1); s.disabled = false; MZ.toast(errTxt(e), "mal"); MZ.refrescar(); });
+  function accionSel(s, o, okTxt) {
+    hacer(null, o, okTxt);
   }
+  function cuentaPanel(m) { return MZ.cuentaVisible(DM.cuenta, m.mesa); }
   function pedidosDeMesa(m) {   // pedidos de la cuenta (mz:'cuenta') completados con entregas/faltantes del estado (mz:'estado')
-    var cu = MZ.cuentaVisible(DM.cuenta, m.mesa), base = cu && cu.pedidos ? cu.pedidos : (m.pedidos || []);
+    var cu = cuentaPanel(m), base = cu && cu.pedidos ? cu.pedidos : (m.pedidos || []);
     return base.map(function (p) {
       var e = (m.pedidos || []).filter(function (q) { return String(q.id) === String(p.id); })[0] || {};
       var x = {}; Object.keys(p).forEach(function (k) { x[k] = p[k]; });
@@ -1068,7 +1082,7 @@
     var cab = h("div", "lc-det__cab");
     cab.appendChild(h("h3", null, "Mesa " + DM.mesa));
     if (!m) { cab.appendChild(h("span", "esp")); cab.appendChild(btn("×", "lc-det__x", function () { DM.mesa = null; MZ.refrescar(); }, "Cerrar")); der.appendChild(cab); der.appendChild(h("p", "lc-vacio", "Esta mesa ya no está activa.")); return; }
-    var e = MZ.estadoMesa(m), peds = pedidosDeMesa(m), cu = MZ.cuentaVisible(DM.cuenta, m.mesa);
+    var e = MZ.estadoMesa(m), peds = pedidosDeMesa(m), cu = cuentaPanel(m);
     var tot = cu && cu.total != null ? Number(cu.total) : Number(m.total) || 0;
     cab.appendChild(h("span", "lc-chip e-" + e, TXT_MESA[e] || e));
     cab.appendChild(h("span", "esp"));
@@ -1112,10 +1126,8 @@
     function b(txt, cls, fn) { var x = btn(txt, "lc-sb" + (cls ? " " + cls : ""), fn); pie.appendChild(x); return x; }
     var cuImp = { pedidos: peds, total: tot }, impresa = peds.length && MZ.comandaImpresa && MZ.comandaImpresa(mesa, cuImp);
     if (peds.length) {
-      if (!impresa || MZ.pendiente(/^pedircuenta$/, "mesa", mesa)) {
-        var enCola = DM.imprimiendo === mesa || MZ.pendiente(/^pedircuenta$/, "mesa", mesa);
-        var bi = b(enCola ? "Comanda solicitada" : "Imprimir comanda", "imprimir", function () { imprimirComandaLocal(mesa, cuImp, bi); });
-        bi.disabled = enCola;
+      if (!impresa) {
+        b("Imprimir comanda", "imprimir", function () { imprimirComandaLocal(mesa, cuImp); });
       } else {
         b("Cobrar y cerrar · " + soles(tot), "ok", function () { MZ.abrirMesa(mesa, function () { MZ.cobrar(); }); });
         b("✓ Comanda impresa · reimprimir", "impresa", function () { if (confirm("La comanda de la mesa " + mesa + " ya se imprimió. ¿Imprimirla otra vez?")) imprimirComandaLocal(mesa, cuImp, null, true); });
@@ -1137,26 +1149,26 @@
   }
   /* «Imprimir comanda» desde el panel local: la cuenta del cliente sale en la impresora del local (mz:'pedircuenta') y queda marcada */
   function imprimirComandaLocal(mesa, cu, b, otra) {
-    if (DM.imprimiendo || MZ.pendiente(/^pedircuenta$/, "mesa", mesa)) return;
-    if (MZ.hayProvisional(mesa)) { MZ.toast("Pedido pendiente.", "mal"); return; }
-    DM.imprimiendo = mesa; if (b) { b.disabled = true; b.textContent = "Comanda solicitada"; }
-    llamar({ mz: "pedircuenta", mesa: mesa, otra: !!otra }, function () {}).then(function (r) {
-      if (!r || r.ok === false) { if (!otra && r && /ya/i.test(r.error || "")) { MZ.marcarImpresa(mesa, cu); MZ.toast("La comanda ya estaba impresa.", "ok"); return; } MZ.toast((r && r.error) || "No se pudo imprimir la comanda.", "mal"); return; }
-      MZ.marcarImpresa(mesa, cu); MZ.toast("Imprimiendo la comanda de la mesa " + mesa + " en el local", "ok");
-    }).catch(function () { MZ.toast("Sin conexión: no se imprimió. Vuelve a intentar.", "mal"); })
-      .then(function () { DM.imprimiendo = null; trasCambio(); cargarMesa(); MZ.refrescar(); });
+    if (MZ.pendiente(/^pedircuenta$/, "mesa", mesa)) return;
+    var alCobrar = function () { MZ.abrirMesa(mesa, function () { MZ.cobrar(); }); };
+    function volverAImprimir() { imprimirComandaLocal(mesa, cu, null, true); }
+    optimista({ mz: "pedircuenta", mesa: mesa, otra: !!otra }, "Impresión en cola", function () {
+      MZ.ventanaEnviado(mesa, alCobrar);
+    }, function (r) {
+      MZ.marcarImpresa(mesa, r.cuenta || MZ.cuentaVisible(String(DM.mesa) === String(mesa) ? DM.cuenta : null, mesa) || cu);
+      if (!r.repetido) MZ.esperarComanda(mesa, volverAImprimir);
+      cargarMesa();
+    });
   }
+
   /* eliminar mesa: borra (a la papelera) todos sus pedidos y libera la mesa. Escondido en «Más opciones». */
   function eliminarMesa(m, peds, b) {
     var vivos = peds.filter(function (p) { return p.estado !== "Cancelado"; });
     if (!confirm(vivos.length ? "¿ELIMINAR la mesa " + m.mesa + "?\n\nSe borran sus " + vivos.length + " pedido(s) (quedan en la papelera de Cuentas y se pueden recuperar) y la mesa queda libre." : "¿Liberar la mesa " + m.mesa + "?")) return;
-    if (b) { b.disabled = true; b.textContent = "Eliminando…"; }
-    DM.enCurso++;
-    var cadena = Promise.resolve();
-    vivos.forEach(function (p) { cadena = cadena.then(function () { return accion({ mz: "l_elimped", id: p.id || p.numero }); }); });
-    cadena.then(function () { return accion({ mz: "liberar", mesa: m.mesa }).catch(function () {}); })
-      .then(function () { DM.enCurso = Math.max(0, DM.enCurso - 1); MZ.toast("Mesa " + m.mesa + " libre", "ok"); DM.mesa = null; trasCambio(); })
-      .catch(function (e) { DM.enCurso = Math.max(0, DM.enCurso - 1); if (b) { b.disabled = false; b.textContent = "Eliminar mesa (borra sus pedidos)"; } MZ.toast(errTxt(e), "mal"); trasCambio(); cargarMesa(); });
+    vivos.forEach(function (p) {
+      optimista({ mz: "l_elimped", id: p.id || p.numero, mesaCola: String(m.mesa) }, "Pedido eliminado");
+    });
+    optimista({ mz: "liberar", mesa: m.mesa }, "Mesa libre");
   }
   function msgImp(ok) { return function (r) { return r && r.viva === false ? "En cola: sale cuando la impresora del local esté conectada" : ok; }; }
   function cerrarSiVentana() { if (MZ.capa && MZ.capa.classList && MZ.capa.classList.contains("on")) MZ.cerrarModal(); }
@@ -1238,9 +1250,7 @@
       g.appendChild(b);
     });
     ok = btn("Elige las mesas", "btn prim", function () {
-      ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
-      accion({ mz: "juntar", mesa: m.mesa, mesas: el }).then(function () { MZ.cerrarModal(); MZ.toast("Mesas unidas: una sola cuenta en la mesa " + m.mesa, "ok"); trasCambio(); cargarMesa(); })
-        .catch(function (e) { ok.disabled = false; ok.textContent = "Reintentar"; err.textContent = errTxt(e); });
+      hacer(ok, { mz: "juntar", mesa: m.mesa, mesas: el.slice() }, "Mesas unidas");
     });
     ok.disabled = true;
     MZ.abrirModal("Juntar mesas con la mesa " + m.mesa, [h("p", "vacio", "Las mesas que elijas pasan a una sola cuenta, la de la mesa " + m.mesa + ". Se pueden separar después."), g, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
@@ -1277,25 +1287,14 @@
         if (/pct$/.test(tipo) && v > 100) { err.textContent = "El porcentaje no puede pasar de 100."; return; }
         if (m.length < 3) { err.textContent = "Escribe el motivo (mínimo 3 letras)."; mot.focus(); return; }
       }
-      ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
-      accion({ mz: "l_ajustar", id: id, tipo: tipo, valor: tipo === "quitar" ? 0 : v, motivo: m }).then(function () { MZ.cerrarModal(); MZ.toast("Precio del pedido " + tit + " ajustado", "ok"); trasCambio(); cargarMesa(); })
-        .catch(function (e) { ok.disabled = false; ok.textContent = "Guardar ajuste"; err.textContent = errTxt(e); });
+      var base = Number(p.totalOriginal || p.total_original) || (p.lineas || []).reduce(function (n, l) { return n + (Number(l.s) || 0); }, 0) || Number(p.total) || 0;
+      var total = ({ desc_pct: base * (1 - v / 100), desc_monto: base - v, precio_final: v,
+        rec_monto: base + v, rec_pct: base * (1 + v / 100), quitar: base })[tipo];
+      hacer(ok, { mz: "l_ajustar", id: id, tipo: tipo, valor: tipo === "quitar" ? 0 : v, motivo: m,
+        localVista: { pedido: { total: MZ.r2(Math.max(0, total)), totalOriginal: base } } }, "Precio ajustado");
     });
     pintarT();
     MZ.abrirModal("Ajustar precio · " + tit + (p.total != null ? " · " + soles(p.total) : ""), [h("p", "vacio", "No se puede ajustar un pedido ya cobrado o entregado."), g, lv, lm, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
-  }
-  function imprimirCuenta(mesa, b) {
-    function enviar(otra) {
-      if (b) { b.disabled = true; b.dataset.t0 = b.dataset.t0 || b.textContent; b.textContent = "Guardando…"; }
-      llamar({ mz: "pedircuenta", mesa: mesa, otra: !!otra }).then(function (r) {
-        if (b) { b.disabled = false; b.textContent = b.dataset.t0; }
-        if (r && r.ok) { MZ.toast("Cuenta de la mesa " + mesa + " enviada a la impresora", "ok"); trasCambio(); cargarMesa(); return; }
-        if (!otra && confirm(((r && r.error) || "No se pudo imprimir la cuenta.") + "\n\n¿Reimprimir la cuenta de todas formas?")) enviar(true);
-        else if (otra) MZ.toast((r && r.error) || "No se pudo imprimir la cuenta.", "mal");
-      }).catch(function () { if (b) { b.disabled = false; b.textContent = b.dataset.t0; } MZ.toast("Sin conexión: no se imprimió.", "mal"); });
-    }
-    var m = MZ.mesaDe(mesa);
-    enviar(m && MZ.estadoMesa(m) === "cuenta");
   }
   function comprobanteMesa(mesa, total) {
     // 5-dic: el comprobante de una mesa sale SIEMPRE de su cobro (ítems congelados al cobrar): así no se mezclan mesas ni visitas
@@ -1308,6 +1307,31 @@
       .catch(function () { MZ.toast("Sin conexión.", "mal"); });
   }
   /* cuentas cerradas de hoy (mismo bloque que «Cuentas»): editar cobro, reabrir, eliminar y papelera */
+  function registrosVisibles(datos) {
+    var ops = MZ.operacionesVisibles();
+    function proyectar(lista, tipo, clave) {
+      return (lista || []).map(function (fila) {
+        return ops.reduce(function (x, it) {
+          var o = it.o;
+          if (!x || String(o.cuenta || o.id) !== String(fila[clave])) return x;
+          if ((tipo === "mesa" && /^(l_reabrir|l_elimcobro)$/.test(o.mz)) ||
+              (tipo === "pedido" && o.mz === "l_elimped") ||
+              (tipo === "venta" && o.mz === "l_tanular") ||
+              (tipo === "papelera" && o.mz === "l_restaurar")) return null;
+          if (tipo === "mesa" && o.mz === "l_cobro") return Object.assign({}, x, { pagos: o.datos.pagos });
+          if (tipo === "pedido" && o.mz === "l_ppago") return Object.assign({}, x, { pago: o.metodo });
+          if (tipo === "venta" && o.mz === "l_tpago") return Object.assign({}, x, { pagos: (x.pagos || []).map(function (p) { return Object.assign({}, p, { metodo: o.metodo }); }) });
+          return x;
+        }, fila);
+      }).filter(Boolean);
+    }
+    return Object.assign({}, datos, {
+      cuentas: proyectar(datos.cuentas, "mesa", "cuenta"),
+      pedidos: proyectar(datos.pedidos, "pedido", "numero"),
+      ventas: proyectar(datos.ventas, "venta", "id"),
+      papelera: proyectar(datos.papelera, "papelera", "id")
+    });
+  }
   function panelCerradas(der) {
     var cab = h("div", "lc-sal__cab"); cab.appendChild(h("h3", null, "Cuentas cerradas de hoy")); cab.appendChild(h("span", "esp"));
     cab.appendChild(conIco(btn("", "lc-a ic", function () { pedirCuentas(true); }, "Actualizar"), "repetir", "Actualizar"));
@@ -1315,11 +1339,11 @@
     der.appendChild(cab);
     if (CU.dia) { CU.dia = ""; CU.datos = null; }
     if (!CU.datos) { if (!CU.pidiendo) pedirCuentas(true); der.appendChild(CU.err ? h("p", "lc-vacio", CU.err) : PG_SPINNER(h("p", "lc-vacio"))); return; }
-    var l = CU.datos.cuentas || [];
+    var datos = registrosVisibles(CU.datos), l = datos.cuentas;
     var t = h("p", "lc-cu__tot"); t.appendChild(h("span", null, l.length + (l.length === 1 ? " mesa cobrada" : " mesas cobradas"))); t.appendChild(h("b", null, soles(sumar(l, function (c) { return c.consumo; })))); der.appendChild(t);
     if (!l.length) der.appendChild(h("p", "lc-vacio", "Ninguna mesa cobrada hoy."));
     l.forEach(function (c) { der.appendChild(filaMesa(c)); });
-    var pap = CU.datos.papelera || [];
+    var pap = datos.papelera;
     if (pap.length) {
       var e = h("div", "lc-cu--elim"); e.appendChild(h("h4", null, "Papelera · " + pap.length));
       pap.forEach(function (x) { var f = filaCu((x.tipo || "Eliminado") + " · " + (x.fecha || ""), (x.resumen || "") + (x.quien ? " · eliminó " + x.quien : ""), null); f.querySelector(".lc-cu__acc").appendChild(btn("↺ Recuperar", "lc-a ok", function () { recuperar(x); })); e.appendChild(f); });
@@ -1328,7 +1352,7 @@
   }
   function reabrirCuenta(c, b) {
     if (!confirm("¿Reabrir la mesa " + c.mesa + "? El cobro de " + soles(c.consumo) + " se deshace y la cuenta vuelve a quedar abierta para cobrarla de nuevo.")) return;
-    hacer(b, { mz: "l_reabrir", cuenta: c.cuenta }, "↩ Mesa " + c.mesa + " reabierta", function () { CU.ts = 0; pedirCuentas(true); });
+    hacer(b, { mz: "l_reabrir", cuenta: c.cuenta, mesa: c.mesa, localVista: { reabrir: c } }, "Mesa " + c.mesa + " reabierta", function () { CU.ts = 0; pedirCuentas(true); });
   }
 
   /* =========================== «COBROS Y COMPROBANTES» (Piero 5-dic) ===========================
@@ -1472,10 +1496,7 @@
     }).catch(function () { MZ.toast("Sin conexión.", "mal"); }).then(function () { pedirCobros(true); });
   }
   function imprimirCpe(c, b) {
-    if (b) { b.disabled = true; b.textContent = "Enviando…"; }
-    return llamar({ mz: "l_cpe_imprimir", id: c.id }).then(norm).then(function (r) {
-      MZ.toast(r && r.ok ? c.tipo + " " + cpeCod(c) + " enviada a la impresora" : (r && r.error) || "No se pudo imprimir.", r && r.ok ? "ok" : "mal");
-    }).catch(function () { MZ.toast("Sin conexión: no se imprimió.", "mal"); }).then(function () { if (b) { b.disabled = false; b.textContent = "Reimprimir"; } });
+    return optimista({ mz: "l_cpe_imprimir", id: c.id }, "Impresión en cola");
   }
   function accionesCpe(cont, c) {
     if (imprimible(c)) cont.appendChild(btn("Reimprimir", "lc-a lc-cb__imp", function (ev) { imprimirCpe(c, ev.currentTarget); }, "Imprimir " + c.tipo + " " + cpeCod(c)));
@@ -1537,7 +1558,7 @@
     MZ.abrirModal((x.etiqueta || x.id) + " · " + soles(x.total), [g].concat(nota ? [nota] : []).concat(m || CU.datos ? [] : [PG_SPINNER(h("p", "lc-nota"))]), [btn("Cerrar", "btn", MZ.cerrarModal)]);
   }
   function bloqueEliminados() {
-    var d = CU.datos || {}, vts = d.ventas || [], peds = d.pedidos || [], pap = d.papelera || [];
+    var d = registrosVisibles(CU.datos || {}), vts = d.ventas || [], peds = d.pedidos || [], pap = d.papelera || [];
     var anul = vts.filter(function (v) { return v.estado === "Anulada"; }), canc = peds.filter(function (p) { return p.estado === "Cancelado"; });
     var e = h("details", "lc-card lc-cu--elim"); e.appendChild(h("summary", null, "Eliminados y anulados · " + (pap.length + anul.length + canc.length)));
     if (!pap.length && !anul.length && !canc.length) e.appendChild(h("p", "lc-vacio", "Nada eliminado ni anulado."));
@@ -1849,7 +1870,14 @@
       }
       if (o.idem) d.idem = o.idem;
       if (elec && o.nuevo && !o.reemiteDe && !confirm("¿Emitir " + d.tipo.toUpperCase() + " por " + soles(tot) + "?" + (su.modo === "produccion" ? "\n\nSe envía a SUNAT. Si te equivocas, se anula desde «Emitidos hoy» (comunicación de baja)." : ""))) return;
-      ok.disabled = true; ok.textContent = elec ? "Enviando a SUNAT…" : "Guardando…"; impChk.disabled = true;
+      if (!elec) {
+        optimista({ mz: "l_registrar", datos: d }, "Comprobante registrado", MZ.cerrarModal, function () {
+          if (o.nuevo) MZ.guardar("pg-local-libre-pend", null);
+          pedirComp(true); pedirCobros(true); EMI.d = null;
+        });
+        return;
+      }
+      ok.disabled = true; ok.textContent = "Enviando a SUNAT…"; impChk.disabled = true;
       if (clave) { CB.emitiendo[clave] = 1; CB.ts = Date.now(); }
       function soltar() { if (clave) { delete CB.emitiendo[clave]; CB.ts = Date.now(); } impChk.disabled = false; }
       if (elec) { delete d.serie; delete d.numero; }
@@ -1927,7 +1955,7 @@
       if (CU.err) w.appendChild(btn("Reintentar", "btn", function () { pedirCuentas(true); }));
       return;
     }
-    var d = CU.datos, esHoy = !d.hoy || d.dia === d.hoy;
+    var d = registrosVisibles(CU.datos), esHoy = !d.hoy || d.dia === d.hoy;
     if (!esHoy) w.appendChild(h("p", "lc-banda", "Estás viendo el " + fechaTxt(d.dia) + ". Para volver a hoy, elige la fecha de hoy."));
     if (CU.err) w.appendChild(h("p", "lc-banda", "⚠ " + CU.err));
     var mesas = d.cuentas || [], peds = d.pedidos || [], vts = d.ventas || [];
@@ -2000,9 +2028,7 @@
     var g = h("div", "lc-mets"), err = h("p", "err");
     metodos.forEach(function (m) {
       var b = btn(m, "lc-met" + (actual && String(actual).toLowerCase().indexOf(m.toLowerCase()) >= 0 ? " on" : ""), function () {
-        g.querySelectorAll("button").forEach(function (y) { y.disabled = true; }); b.classList.add("enviando"); err.textContent = "";
-        enviar(m).then(function () { MZ.cerrarModal(); MZ.toast("✓ Pago cambiado a " + m, "ok"); trasCambio(); })
-          .catch(function (e) { err.textContent = errTxt(e); g.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); b.classList.remove("enviando"); });
+        enviar(m);
       });
       g.appendChild(b);
     });
@@ -2010,16 +2036,16 @@
   }
   function cambiarPagoPedido(p) {
     elegirMetodo("Pago del pedido #" + (p.nro || p.numero) + " · " + soles(p.total), "Ahora: " + (p.pago || "sin método") + (p.canal === "delivery" ? ". El delivery se paga solo con Yape, Plin o transferencia." : ""),
-      metodosPedido(p.canal), p.pago, function (m) { return accion({ mz: "l_ppago", id: p.numero, metodo: m }); });
+      metodosPedido(p.canal), p.pago, function (m) { return optimista({ mz: "l_ppago", id: p.numero, metodo: m }, "Pago actualizado", MZ.cerrarModal); });
   }
   function cambiarPagoVenta(v) {
     var mets = (CU.datos && CU.datos.metodosTienda && CU.datos.metodosTienda.length ? CU.datos.metodosTienda : MET_TIENDA);
     elegirMetodo("Pago de la venta N° " + (v.numero || v.id) + " · " + soles(v.total), "Ahora: " + (txtPagos(v.pagos) || "—"), mets, (v.pagos && v.pagos[0] && v.pagos[0].metodo) || "",
-      function (m) { return accion({ mz: "l_tpago", id: v.id, metodo: m }); });
+      function (m) { return optimista({ mz: "l_tpago", id: v.id, metodo: m }, "Pago actualizado", MZ.cerrarModal); });
   }
   function cambiarPagoMesa(c) {
     var mets = (CU.datos && CU.datos.metodos && CU.datos.metodos.length ? CU.datos.metodos : MET_MESA), pagos = c.pagos || [];
-    function enviar(lista) { return accion({ mz: "l_cobro", cuenta: c.cuenta, datos: { pagos: lista, mozoId: c.mozo_id || "", personas: c.personas || 0 } }); }
+    function enviar(lista) { return optimista({ mz: "l_cobro", cuenta: c.cuenta, datos: { pagos: lista, mozoId: c.mozo_id || "", personas: c.personas || 0 } }, "Pagos actualizados", MZ.cerrarModal); }
     if (pagos.length <= 1) {
       var prop = pagos[0] ? Number(pagos[0].propina) || 0 : 0;
       elegirMetodo("Pago de la mesa " + c.mesa + " · " + soles(c.consumo), "Ahora: " + (txtPagos(pagos) || "—") + ". Se cambia el método; el monto y la propina quedan igual.", mets, pagos[0] && pagos[0].metodo,
@@ -2057,23 +2083,18 @@
       resumen();
     }
     ok = btn("Guardar pagos", "btn prim", function () {
-      ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
-      enviar(L.filter(function (p) { return p.monto > 0 || p.propina > 0; })).then(function () { MZ.cerrarModal(); MZ.toast("✓ Pagos de la mesa " + c.mesa + " actualizados", "ok"); trasCambio(); })
-        .catch(function (e) { ok.disabled = false; ok.textContent = "Guardar pagos"; err.textContent = errTxt(e); });
+      enviar(L.filter(function (p) { return p.monto > 0 || p.propina > 0; }));
     });
     pintarP();
     MZ.abrirModal("Pagos de la mesa " + c.mesa + " · consumo " + soles(c.consumo), [h("p", "vacio", "Los pagos deben sumar el consumo. La propina va aparte."), zona, res, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
   }
   function eliminarCobro(c) {
     if (!confirm("¿Eliminar el cobro de la mesa " + c.mesa + " (" + soles(c.consumo) + ", " + (c.hora || "") + ")?" + (c.reabrible ? "\n\nLa cuenta vuelve a quedar abierta para cobrarla de nuevo." : "") + "\n\nQueda en «Eliminados» y se puede recuperar.")) return;
-    accion({ mz: "l_elimcobro", cuenta: c.cuenta }).then(function () { MZ.toast("Cobro de la mesa " + c.mesa + " eliminado", "ok"); trasCambio(); }).catch(function (e) { MZ.toast(errTxt(e), "mal"); });
+    optimista({ mz: "l_elimcobro", cuenta: c.cuenta, mesa: c.mesa, localVista: { reabrir: c.reabrible ? c : null } }, "Cobro eliminado");
   }
   function eliminarPedido(id, txt, total) {
     if (!confirm("¿Eliminar el pedido " + txt + (total != null ? " (" + soles(total) + ")" : "") + "?\n\nSe quita de cocina, de la caja y de los reportes. Queda en «Eliminados» de 💰 Cuentas y se puede recuperar.")) return;
-    accion({ mz: "l_elimped", id: id }).then(function () {
-      MZ.toast("Pedido " + txt + " eliminado", "ok");
-      S.externos = (S.externos || []).filter(function (x) { return x.id !== id; }); MZ.pintar(); trasCambio();
-    }).catch(function (e) { MZ.toast(errTxt(e), "mal"); });
+    optimista({ mz: "l_elimped", id: id }, "Pedido eliminado");
   }
   function anularVenta(v) {
     var mot = h("input", "campo"); mot.placeholder = "Motivo (obligatorio)"; mot.maxLength = 120;
@@ -2081,16 +2102,14 @@
     ok = btn("⊘ Anular venta", "btn rojo", function () {
       if (mot.value.trim().length < 3) { err.textContent = "Escribe el motivo de la anulación."; mot.focus(); return; }
       if (!confirm("¿Anular la venta N° " + (v.numero || v.id) + " por " + soles(v.total) + "? No se puede deshacer.")) return;
-      ok.disabled = true; ok.textContent = "Anulando…";
-      accion({ mz: "l_tanular", id: v.id, motivo: mot.value.trim() }).then(function () { MZ.cerrarModal(); MZ.toast("⊘ Venta N° " + (v.numero || v.id) + " anulada", "ok"); trasCambio(); })
-        .catch(function (e) { ok.disabled = false; ok.textContent = "⊘ Anular venta"; err.textContent = errTxt(e); });
+      optimista({ mz: "l_tanular", id: v.id, motivo: mot.value.trim() }, "Venta anulada", MZ.cerrarModal);
     });
     MZ.abrirModal("⊘ Anular venta N° " + (v.numero || v.id) + " · " + soles(v.total), [h("p", "vacio", txtLineas(v.lineas) + " · " + txtPagos(v.pagos)), mot, err], [btn("Volver", "btn", MZ.cerrarModal), ok]);
     setTimeout(function () { mot.focus(); }, 60);
   }
   function recuperar(x) {
     if (!confirm("¿Recuperar «" + (x.resumen || x.tipo || "registro") + "»? Vuelve a quedar como antes de eliminarlo.")) return;
-    accion({ mz: "l_restaurar", id: x.id }).then(function () { MZ.toast("↺ Recuperado", "ok"); trasCambio(); }).catch(function (e) { MZ.toast(errTxt(e), "mal"); });
+    optimista({ mz: "l_restaurar", id: x.id }, "Registro recuperado");
   }
   /* editar un pedido (mesa, para llevar o delivery): cantidades por línea (0 = quitar) y productos nuevos */
   function editarPedidoLocal(id, titulo) {
@@ -2156,10 +2175,7 @@
         if (N.some(function (n) { return n.pideSalsa && salsas.length && !n.salsa; })) { err.textContent = "Elige la salsa de los productos nuevos."; return; }
         var quita = E.filter(function (e) { return e.cant === 0 && e.cant0 > 0; }).length;
         if (quita && !confirm("Se quita" + (quita === 1 ? " 1 línea" : "n " + quita + " líneas") + " del pedido. ¿Guardar?")) return;
-        ok.disabled = true; ok.textContent = "Guardando…"; err.textContent = "";
-        accion({ mz: "l_editar", id: id, mesaCola: r.mesa || "", localVista: { pedido: { total: estimado(), lineas: E.concat(N).filter(function (e) { return e.cant; }).map(function (e) { return { t: e.cant + " × " + (e.t || e.nombre), s: MZ.r2(e.cant * e.unit) }; }) } }, cambios: { hx: r.hx, cant: E.map(function (e) { return e.cant; }), nuevos: N.map(function (n) { return { id: n.id, tam: n.tam, salsa: n.salsa, cant: n.cant, nota: n.nota.trim(), ops: {} }; }) } }, MZ.cerrarModal)
-          .then(function () { MZ.toast("✎ Pedido " + titulo + " modificado", "ok"); trasCambio(); })
-          .catch(function (e) { ok.disabled = false; ok.textContent = "Guardar cambios"; err.textContent = errTxt(e); });
+        optimista({ mz: "l_editar", id: id, mesaCola: r.mesa || "", localVista: { pedido: { total: estimado(), lineas: E.concat(N).filter(function (e) { return e.cant; }).map(function (e) { return { t: e.cant + " × " + (e.t || e.nombre), s: MZ.r2(e.cant * e.unit) }; }) } }, cambios: { hx: r.hx, cant: E.map(function (e) { return e.cant; }), nuevos: N.map(function (n) { return { id: n.id, tam: n.tam, salsa: n.salsa, cant: n.cant, nota: n.nota.trim(), ops: {} }; }) } }, "Pedido actualizado", MZ.cerrarModal);
       });
       dibujar();
       var m = MZ.abrirModal("✎ Editar pedido " + titulo, [cuerpo, bus, res, tot, err], [btn("Cancelar", "btn", MZ.cerrarModal), ok]); m.classList.add("lc-modal-ancho");
@@ -2223,19 +2239,47 @@
 
   /* =========================== «TIENDA» (vender sin totales de caja + compras) =========================== */
   var tiendaNodo = null, tiendaApp = null, INS = null;
+  function ventaConfirmada(r, carga) {
+    r = plano(r);
+    if (r && r.ok) {
+      if (!r.venta && (r.id || r.numero)) r = Object.assign({}, r, { venta: { id: r.id || r.numero, numero: r.numero, vuelto: r.vuelto } });
+      TV.ts = 0; CU.ts = 0; CB.ts = 0; EMI.d = null; LOTE.d = null;
+      if (carga.credito) pedirCreditos(true);
+    }
+    return r;
+  }
   function vistaTienda(w) {
     var sub = S.tiendaSub || MZ.leer(K.tiendaSub, "vender");
     var seg = MZ.segmento([["vender", "Vender"], ["compra", "Registrar compra"]], sub, function (v) { S.tiendaSub = v; MZ.guardar(K.tiendaSub, v); MZ.pintar(); });
     seg.classList.add("lc-seg"); w.querySelector(".lc-cab").appendChild(seg);
     if (sub === "compra") { vistaCompra(w); return; }
+    if (window.PG_LOCAL_TIENDA && window.PG_APP_CAJERO && (!tiendaNodo || tiendaNodo.classList.contains("lc-tienda-venta"))) {
+      if (!tiendaNodo) tiendaNodo = h("div", "lc-tienda");
+      if (window.PG_LOCAL_TIENDA.pintar(w, {
+        nodo: tiendaNodo, MZ: MZ, api: MZ.api, token: S.t, mozo: S.mozo, h: h, toast: MZ.toast,
+        salir: function () {}, cfg: MZ.C, restringido: true, instalar: MZ.instalar,
+        camposCredito: camposCredito, llamarTienda: llamarTienda,
+        ventaConfirmada: ventaConfirmada
+      })) return;
+      tiendaNodo = null;
+    }
     if (!tiendaNodo) {
       tiendaNodo = h("div", "lc-tienda");
       var arrancar = function () {
         var A = window.PG_APP_CAJERO;
         if (!A || !A.iniciar) { tiendaNodo.appendChild(h("p", "vacio", "No se pudo cargar la tienda.")); return; }
         tiendaApp = A.iniciar({ api: MZ.api, token: S.t, mozo: S.mozo, contenedor: tiendaNodo, h: h, toast: MZ.toast, salir: function () {}, cfg: MZ.C, restringido: true, instalar: MZ.instalar,
-          camposCredito: camposCredito,
-    refrescarCreditos: function () { pedirCreditos(true); }, almacen: MZ.embebido ? { leer: MZ.leer, guardar: MZ.guardar } : null, llamarTienda: llamarTienda });
+          camposCredito: camposCredito, almacen: MZ.embebido ? { leer: MZ.leer, guardar: MZ.guardar } : null, llamarTienda: llamarTienda,
+          cartaLocal: function (raiz, cuerpo, carrito) {
+            var categorias = h("nav", "secs");
+            raiz.append(categorias, cuerpo, carrito);
+            return categorias;
+          },
+          cobrarLocal: function (carga, guardada) {
+            return MZ.accionMozo(Object.assign({}, carga, { mz: "l_tienda", t: S.t }), "Venta registrada", guardada)
+              .then(function (r) { return ventaConfirmada(r, carga); });
+          }
+        });
       };
       if (window.PG_APP_CAJERO) arrancar();
       else { var sc = document.createElement("script"); sc.src = "/cajero.js"; sc.onload = arrancar; sc.onerror = function () { tiendaNodo.appendChild(h("p", "vacio", "No se pudo cargar la tienda. Revisa la conexión.")); }; document.head.appendChild(sc); }
@@ -2247,7 +2291,11 @@
      Las respuestas {ok, r} se aplanan a lo que espera la caja. */
   function llamarTienda(o) {
     if (o.op === "cbuscar") return llamar({ mz: "l_cbuscar", q: o.q }).then(plano);   // buscador de clientes (v68)
-    if (o.op === "imprimir") return llamar({ mz: "l_timprimir", id: o.id }).then(plano);
+    if (o.op === "imprimir") return new Promise(function (resolver) {
+      optimista({ mz: "l_timprimir", id: o.id }, "Impresión en cola", function () {
+        resolver({ ok: true, viva: false });
+      }).then(resolver);
+    });
     if (o.op === "precuenta") return llamar({ mz: "l_tprecuenta", items: o.items, descuento: o.descuento }).then(plano);   // comprobante antes de cobrar (v72)   // ticket de la venta por la impresora del local (v69)
     if (o.op === "productos") return llamar({ mz: "l_tdatos" }).then(function (x) {
       x = plano(x); if (!x || !x.ok) return x || { ok: false, error: "No se pudo cargar la tienda." };
@@ -2317,13 +2365,11 @@
       if (!items.length) { err.textContent = "Agrega al menos un producto."; return; }
       if (items.some(function (x) { return !(x.cantidad > 0) || !(x.subtotal > 0); })) { err.textContent = "Cada producto necesita cantidad y costo."; return; }
       if (C.metodo === "Crédito" && !C.proveedor.trim()) { err.textContent = "Una compra a crédito necesita proveedor."; return; }
-      ok.disabled = true; ok.textContent = "Registrando…";
-      llamar({ mz: "l_compra", datos: { proveedor: C.proveedor, metodo: C.metodo, caja_origen: C.metodo === "Efectivo" ? C.caja : "ninguna", comprobante: C.comprobante, items: items, ref: C.ref } }).then(function (r) {
-        if (!r.ok) { ok.disabled = false; ok.textContent = "✓ Registrar compra"; err.textContent = r.error || "No se pudo."; return; }
-        MZ.toast("✓ Compra " + r.id + " registrada" + (r.duplicado ? " (ya estaba)" : ""), "ok");
-        if (r.alertas && r.alertas.length) setTimeout(function () { MZ.toast(r.alertas[0], "mal"); }, 2700);
-        S.compra = null; MZ.pintar();
-      }).catch(function () { ok.disabled = false; ok.textContent = "✓ Registrar compra"; err.textContent = "Sin conexión. Reintenta: no se duplica."; });
+      optimista({ mz: "l_compra", datos: { proveedor: C.proveedor, metodo: C.metodo, caja_origen: C.metodo === "Efectivo" ? C.caja : "ninguna", comprobante: C.comprobante, items: items, ref: C.ref } },
+        "Compra registrada", function () { S.compra = null; }, function (r) {
+          if (r.alertas && r.alertas.length) MZ.toast(r.alertas[0], "mal");
+          INS = null;
+        });
     });
     pie.appendChild(ok); f.appendChild(err); f.appendChild(pie);
     f.appendChild(h("p", "lc-nota", "Si el producto es un insumo del inventario, su stock sube solo. Los saldos de caja y los costos se ven en Administración."));
@@ -2384,10 +2430,9 @@
   function contadorEfectivo(dia, alUsar) {
     var k = "pg-local-conteo-" + dia, cantidades = {};
     try { cantidades = JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { /* almacenamiento no disponible */ }
-    var panel = h("details", "lc-conteo"), total = h("b"), filas = [], suma = 0;
-    panel.open = CI.conteoAbierto === dia;
-    panel.addEventListener("toggle", function () { CI.conteoAbierto = panel.open ? dia : ""; });
-    panel.appendChild(h("summary", null, "Contador de efectivo"));
+    // Conteo por denominación (igual que el arqueo de caja grande): siempre visible; el total pasa solo a «Efectivo contado».
+    var panel = h("div", "lc-conteo lc-conteo--fijo"), total = h("b"), filas = [], suma = 0;
+    panel.appendChild(h("div", "lbl", "Cuenta billetes y monedas"));
     function actualizar() {
       suma = 0;
       filas.forEach(function (f) {
@@ -2399,8 +2444,12 @@
       });
       total.textContent = "Total · " + soles(suma / 100);
       try { localStorage.setItem(k, JSON.stringify(cantidades)); } catch (e) { /* almacenamiento no disponible */ }
+      if (listo && (suma > 0 || huboConteo)) { huboConteo = suma > 0; alUsar(suma / 100, conteoServidor()); }   // también el cero, con su desglose
     }
-    [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(function (centimos) {
+    var huboConteo = false;
+    var listo = false;
+    function conteoServidor() { var o = {}; filas.forEach(function (f) { var n = cantidades[f.centimos] || 0; if (n > 0) o[String(f.centimos / 100)] = n; }); return o; }
+    [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10].forEach(function (centimos) {
       var fila = h("div", "lc-conteo-fila"), valor = soles(centimos / 100);
       var input = h("input", "campo"), sub = h("b");
       input.type = "number"; input.inputMode = "numeric"; input.min = "0"; input.step = "1";
@@ -2416,18 +2465,46 @@
       filas.push({ input: input, sub: sub, centimos: centimos });
     });
     var acciones = h("div", "lc-cr-acciones"); acciones.appendChild(total);
-    acciones.appendChild(btn("Usar este total", "lc-a azul", function () { alUsar(suma / 100); }));
     acciones.appendChild(btn("Limpiar", "lc-a", function () {
-      filas.forEach(function (f) { f.input.value = ""; }); actualizar();
+      filas.forEach(function (f) { f.input.value = ""; }); actualizar(); alUsar(null, null);
       try { localStorage.removeItem(k); } catch (e) { /* almacenamiento no disponible */ }
     }));
-    panel.appendChild(acciones); actualizar();
+    panel.appendChild(acciones); actualizar(); listo = true; if (suma > 0) { huboConteo = true; alUsar(suma / 100, conteoServidor()); }
     return panel;
   }
 
+  /* Metas (Piero 12-dic): en el local solo porcentajes, nunca importes. Se actualiza cada minuto. */
+  var ME = { d: null, ts: 0, pidiendo: false };
+  function pedirMetas() {
+    if (ME.pidiendo || Date.now() - ME.ts < 60000) return;
+    ME.pidiendo = true;
+    accion({ mz: "l_metas" }).then(function (r) { ME.d = r; ME.ts = Date.now(); }).catch(function () { ME.ts = Date.now(); })
+      .then(function () { ME.pidiendo = false; if (S.pest === "cierre" && ME.d) MZ.pintar(); });
+  }
+  function bloqueMetas() {
+    pedirMetas();
+    var d = ME.d, c = h("section", "lc-card lc-metas");
+    if (!d) return c;
+    function barra(t, v) {
+      if (v == null) return;
+      var f = h("div", "lc-metas__f"), pct = Math.round(v);
+      f.appendChild(h("span", null, t.replace("{p}", pct + "%")));
+      var b = h("span", "lc-metas__bar"), i = h("i"); i.style.width = Math.max(0, Math.min(100, pct)) + "%"; if (pct >= 100) i.className = "ok"; b.appendChild(i); f.appendChild(b);
+      c.appendChild(f);
+    }
+    function comp(t, v) { if (v == null) return; var x = Math.round(v); c.appendChild(h("p", "lc-metas__c " + (x >= 0 ? "pos" : "neg"), "Has vendido un " + Math.abs(x) + "% " + (x >= 0 ? "más" : "menos") + " que " + t + ".")); }
+    barra("Has alcanzado el {p} de la meta diaria", d.avanceDiarioPct);
+    barra("Has alcanzado el {p} de la meta semanal", d.avanceSemanalPct);
+    comp("ayer a esta hora", d.vsAyerMismaHoraPct);
+    comp("el mismo día de la semana pasada", d.vsSemanaPasadaMismaHoraPct);
+    return c;
+  }
   function vistaCierre(w) {
     pedirCierre(false);
     var d = CI.d;
+    if (d && MZ.operacionesVisibles().some(function (it) {
+      return it.o.mz === "l_cierre_guardar" && it.o.fecha === (d.fecha || "");
+    })) d = Object.assign({}, d, { guardado: true });
     if (!d) { w.appendChild(PG_SPINNER(h("p", "vacio"))); return; }
     if (!d.ok) { w.appendChild(h("p", "vacio", d.error)); w.appendChild(btn("Reintentar", "btn", function () { pedirCierre(true); })); return; }
     var v = d.ventas || {}, pm = v.porMetodo || {}, pc = v.porCanal || {}, ef = d.efectivo || {};
@@ -2446,6 +2523,7 @@
     if (d.autoCierre && (d.autoCierre.mesas || d.autoCierre.emitidas || d.autoCierre.fallidas)) {
       var ac = d.autoCierre; g.appendChild(h("p", "lc-ci__auto", "Cierre automático 00:00: " + [(ac.mesas ? (ac.mesas.length || ac.mesas) + " mesa(s) cerrada(s)" : ""), (ac.emitidas ? (ac.emitidas.length || ac.emitidas) + " boleta(s) emitida(s)" : ""), (ac.fallidas ? (ac.fallidas.length || ac.fallidas) + " boleta(s) con error (quedan pendientes)" : "")].filter(Boolean).join(" · ")));
     }
+    g.appendChild(bloqueMetas());
     var top = h("section", "lc-ci__top");
     function kpi(t, val, sub, cls) { var k = h("div", "lc-ci__k" + (cls ? " " + cls : "")); k.appendChild(h("span", null, t)); k.appendChild(h("b", null, val)); if (sub) k.appendChild(h("small", null, sub)); top.appendChild(k); }
     kpi(d.fecha && d.hoy && d.fecha !== d.hoy ? "Vendido el " + d.fecha.slice(8, 10) + "/" + d.fecha.slice(5, 7) : "Vendido hoy", soles(v.total || 0), (d.pedidos || 0) + " pedidos" + (d.ticketPromedio ? " · ticket " + soles(d.ticketPromedio) : ""), "grande");
@@ -2514,7 +2592,9 @@
     function verDif() { var c = Number(inC.value); if (inC.value === "" || !isFinite(c)) { dif.textContent = ""; dif.className = "lc-ci__dif"; return; } var x = MZ.r2(c - (ef.esperado || 0)); dif.textContent = Math.abs(x) < 0.05 ? "✓ Cuadra exacto" : x > 0 ? "Sobra " + soles(x) : "Falta " + soles(-x); dif.className = "lc-ci__dif " + (Math.abs(x) < 0.05 ? "ok" : x > 0 ? "sobra" : "falta"); }
     inC.addEventListener("input", verDif);
     var lbC = h("label", "campo-l"); lbC.appendChild(h("span", null, "Efectivo contado")); lbC.appendChild(inC); c3.appendChild(lbC); c3.appendChild(dif);
-    c3.appendChild(contadorEfectivo(d.fecha, function (total) { inC.value = total.toFixed(2); verDif(); }));
+    var conteoDen = null;
+    inC.addEventListener("input", function () { conteoDen = null; });
+    c3.insertBefore(contadorEfectivo(d.fecha || d.hoy || "", function (total, conteo) { conteoDen = conteo; inC.value = total == null ? "" : total.toFixed(2); verDif(); }), lbC);
     var destino = "queda", segD = h("div", "lc-ci__seg"), inR = h("input", "campo"); inR.type = "number"; inR.step = "0.10"; inR.placeholder = "Monto que pasa a la caja grande";
     var zR = h("div"); zR.style.display = "none";
     [["queda", "Se queda en la caja"], ["caja_grande", "Pasa a la caja grande"]].forEach(function (x) {
@@ -2528,11 +2608,9 @@
       if (d.puedeGuardar === false) { errC.textContent = "Este día ya no se puede cerrar desde aquí (solo el día operativo actual o el anterior sin cierre)."; return; }
       if (inC.value === "") { errC.textContent = "Escribe cuánto efectivo contaste."; inC.focus(); return; }
       if (Math.abs(Number(inC.value) - (ef.esperado || 0)) >= 0.05 && !nota.value.trim()) { errC.textContent = "No cuadra: escribe en la nota por qué (ej.: vuelto mal dado)."; nota.focus(); return; }
-      errC.textContent = ""; bG.disabled = true; bG.textContent = "Guardando…";
-      llamar({ mz: "l_cierre_guardar", fecha: d.fecha || "", contado: Number(inC.value), destino: destino, monto_retirado: destino === "caja_grande" ? Number(inR.value || inC.value) : 0, nota: nota.value.trim(), idem: "cierre-" + (d.fecha || "") + "-" + inC.value + "-" + destino })
-        .then(function (r) { r = r && r.r && r.r.ok != null ? r.r : r; if (!r || !r.ok) { bG.disabled = false; bG.textContent = "✓ Cerrar el día"; errC.textContent = (r && r.error) || "No se pudo guardar."; return; }
-          MZ.toast("Cierre guardado" + (destino === "caja_grande" ? " · pasó a la caja grande" : ""), "ok"); pedirCierre(true); })
-        .catch(function () { bG.disabled = false; bG.textContent = "✓ Cerrar el día"; errC.textContent = "Sin conexión. Reintenta: no se duplica."; });
+      optimista({ mz: "l_cierre_guardar", fecha: d.fecha || "", contado: Number(inC.value), conteo: conteoDen, destino: destino,
+        monto_retirado: destino === "caja_grande" ? Number(inR.value || inC.value) : 0, nota: nota.value.trim(),
+        idem: "cierre-" + (d.fecha || "") + "-" + inC.value + "-" + destino }, "Cierre guardado", null, function () { pedirCierre(true); });
     });
     if (d.puedeGuardar === false) { bG.disabled = true; errC.textContent = "Este día ya no se puede cerrar desde aquí."; }
     c3.appendChild(errC); c3.appendChild(bG);
@@ -2623,13 +2701,76 @@
       .catch(function (e) { ST.err = errTxt(e); })
       .then(function () { ST.pidiendo = false; if (S.pest === "stock") MZ.pintar(); });
   }
+  /* Incidencias (Piero 12-dic): devuelto, error de preparación, reclamo, desperdicio, pedido incorrecto. Si hubo pérdida de producto, descuenta una sola merma. */
+  var TIPOS_INC = [["devuelto", "Plato devuelto"], ["error", "Error de preparación"], ["reclamo", "Reclamo"], ["desperdicio", "Producto desperdiciado"], ["incorrecto", "Pedido incorrecto"]];
+  function formIncidencia(lista) {
+    var f = h("div", "lc-gform");
+    function fila(t, el) { var l = h("label", "lc-gform__f"); l.appendChild(h("span", null, t)); l.appendChild(el); f.appendChild(l); return el; }
+    var ti = fila("Tipo", h("select", "campo")); TIPOS_INC.forEach(function (x) { var o = h("option", null, x[1]); o.value = x[0]; ti.appendChild(o); });
+    var pr = fila("Producto", h("input", "campo")); pr.maxLength = 80; pr.setAttribute("list", "lc-inc-prods");
+    var dl = h("datalist"); dl.id = "lc-inc-prods"; (lista || []).forEach(function (p) { var o = h("option"); o.value = p.nombre + (p.tam ? " · " + p.tam : ""); dl.appendChild(o); }); f.appendChild(dl);
+    var pe = fila("Pedido (n.º, opcional)", h("input", "campo")); pe.inputMode = "numeric"; pe.maxLength = 12;
+    var ar = fila("Área", h("select", "campo")); ["", "Cocina", "Pizzas", "Bar", "Salón", "Reparto", "Tienda"].forEach(function (x) { var o = h("option", null, x || "—"); o.value = x; ar.appendChild(o); });
+    var re = fila("Responsable", h("input", "campo")); re.maxLength = 60;
+    var mo = fila("Motivo", h("input", "campo")); mo.maxLength = 200; mo.placeholder = "Qué pasó";
+    var ca = fila("Cantidad", h("input", "campo")); ca.type = "number"; ca.min = "1"; ca.step = "1"; ca.value = "1";
+    var co = fila("Costo (S/, opcional)", h("input", "campo")); co.type = "number"; co.min = "0"; co.step = "0.10"; co.inputMode = "decimal";
+    var lm = h("label", "lc-gform__f"), mm = h("input"); mm.type = "checkbox"; mm.checked = true; lm.appendChild(mm); lm.appendChild(h("span", null, " Se perdió el producto (descontar del inventario)")); f.appendChild(lm);
+    var err = h("p", "lc-nota rojo"); f.appendChild(err);
+    var idem = "inc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var ok = btn("Registrar", "btn prim", function () {
+      if (mo.value.trim().length < 3) { err.textContent = "Escribe el motivo."; mo.focus(); return; }
+      var txt = pr.value.trim(), p = (lista || []).find(function (x) { return (x.nombre + (x.tam ? " · " + x.tam : "")) === txt; });
+      optimista({ mz: "l_incidencia", tipo: ti.value, producto: txt, producto_id: p ? p.id : "", tam: p ? (p.tam || "") : "", pedido: pe.value.trim(), area: ar.value, responsable: re.value.trim(),
+        motivo: mo.value.trim(), cantidad: Number(ca.value) || 1, costo: co.value === "" ? "" : Number(co.value), merma: mm.checked, idem: idem },
+        "Incidencia registrada", MZ.cerrarModal, function (r) {
+          if (r.aviso) MZ.toast(r.aviso, "mal");
+          if (r.merma) pedirStock(true);
+        });
+    });
+    MZ.abrirModal("Registrar incidencia", [f], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
+  }
+  function verIncidencias() {
+    var cuerpo = PG_SPINNER(h("div"));
+    MZ.abrirModal("Incidencias de hoy", [cuerpo], [btn("Cerrar", "btn", MZ.cerrarModal)]);
+    accion({ mz: "l_incidencias" }).then(function (r) {
+      cuerpo.textContent = "";
+      var items = r.items || [];
+      MZ.operacionesVisibles().forEach(function (it) {
+        if (it.o.mz === "l_incidencia" && !it.r) items = items.concat(it.o);
+      });
+      if (!items.length) { cuerpo.appendChild(h("p", "lc-vacio", "Sin incidencias hoy.")); return; }
+      items.forEach(function (x) {
+        var fi = h("div", "lc-gfila"); fi.appendChild(h("span", "lc-gfila__h", x.hora));
+        var t = h("div", "lc-gfila__t"); t.appendChild(h("b", null, x.tipoTxt + (x.producto ? " · " + x.producto : ""))); t.appendChild(h("small", null, x.motivo + (x.area ? " · " + x.area : "") + (x.responsable ? " · " + x.responsable : "") + (x.pedido ? " · #" + x.pedido : "") + (x.merma ? " · descontado" : ""))); fi.appendChild(t);
+        if (x.cantidad) fi.appendChild(h("b", "lc-gfila__m", "×" + x.cantidad)); cuerpo.appendChild(fi);
+      });
+    }).catch(function (e) { cuerpo.textContent = errTxt(e); });
+  }
   function vistaStock(w) {
     pedirStock(false);
-    var lista = ST.d;
+    var lista = ST.d && ST.d.map(function (p) {
+      return MZ.operacionesVisibles().reduce(function (vista, it) {
+        var o = it.o;
+        if (o.mz !== "l_stock_contar" || String(o.id) !== String(p.id)) return vista;
+        return Object.assign({}, vista, { stock: o.cantidad, minimo: o.minimo, bajo: o.cantidad <= 0 || o.cantidad < o.minimo,
+          ultimoConteo: { fecha: new Date(it.t || o.fechaCola).toISOString(), cantidad: o.cantidad, usuario: S.mozo.nombre } });
+      }, p);
+    });
     if (!lista) { w.appendChild(ST.err ? h("p", "lc-vacio", ST.err) : PG_SPINNER(h("p", "vacio pg-espera-inicial"))); return; }
     var bus = h("input", "campo lc-stock__bus"); bus.type = "search"; bus.placeholder = "Buscar producto"; bus.value = ST.q;
     bus.addEventListener("input", function () { ST.q = bus.value; pintarLista(); });
     var bajos = lista.filter(function (p) { return p.bajo; }).length;
+    // «Stock restante» primero (Piero 12-dic): lo que queda de cada producto de un vistazo; debajo, contar y ajustar.
+    var rest = h("section", "lc-card lc-stock__rest"); rest.appendChild(h("h3", null, "Stock restante"));
+    var rg = h("div", "lc-stock__rg");
+    lista.slice().sort(function (a, b) { return (b.bajo ? 1 : 0) - (a.bajo ? 1 : 0) || String(a.nombre).localeCompare(String(b.nombre), "es"); }).forEach(function (p) {
+      var c = h("div", "lc-stock__rc" + (p.bajo ? " bajo" : "")); c.appendChild(h("span", null, p.nombre + (p.tam ? " · " + p.tam : ""))); c.appendChild(h("b", null, p.stock == null ? "—" : String(p.stock))); rg.appendChild(c);
+    });
+    if (!lista.length) rg.appendChild(h("p", "lc-vacio", "Sin productos con stock."));
+    rest.appendChild(rg); w.appendChild(rest);
+    var barI = h("div", "lc-gtop"); barI.appendChild(btn("Registrar incidencia", "btn", function () { formIncidencia(lista); })); barI.appendChild(btn("Incidencias de hoy", "btn", verIncidencias)); w.appendChild(barI);
+    w.appendChild(h("h3", "lc-stock__tit", "Contar y ajustar"));
     var cab = h("div", "lc-stock__cab"); cab.appendChild(bus);
     cab.appendChild(h("span", "lc-stock__res" + (bajos ? " mal" : ""), bajos ? bajos + " por reponer" : "Todo con stock"));
     w.appendChild(cab);
@@ -2664,13 +2805,11 @@
     var g = btn("Guardar", "btn peq prim", function () {
       var c = cant.i.value === "" ? (p.stock == null ? NaN : p.stock) : Number(cant.i.value), m = min.i.value === "" ? (p.minimo || 0) : Number(min.i.value);
       if (!isFinite(c) || c < 0 || Math.floor(c) !== c || !isFinite(m) || m < 0 || Math.floor(m) !== m) { MZ.toast("Escribe números enteros.", "mal"); return; }
-      // al instante en pantalla; el servidor confirma en segundo plano
-      p.stock = c; p.minimo = m; p.bajo = c <= 0 || c < m; p.ultimoConteo = { fecha: new Date().toISOString(), cantidad: c, usuario: "Ahora" };
-      try { localStorage.setItem("pg-local-stock", JSON.stringify(ST.d)); } catch (e) {}
-      ST.ts = Date.now(); MZ.pintar(); MZ.toast("Stock guardado", "ok");
-      accion({ mz: "l_stock_contar", id: p.id, cantidad: c, minimo: m, idem: MZ.uid ? MZ.uid() : String(Date.now()) })
-        .then(function (r) { if (r && r.producto) { Object.assign(p, r.producto); try { localStorage.setItem("pg-local-stock", JSON.stringify(ST.d)); } catch (e) {} if (S.pest === "stock") MZ.pintar(); } })
-        .catch(function (e) { MZ.toast("No se guardó el stock de " + p.nombre + ": " + errTxt(e), "mal"); ST.ts = 0; pedirStock(true); });
+      optimista({ mz: "l_stock_contar", id: p.id, cantidad: c, minimo: m }, "Stock actualizado", null, function (r) {
+        var base = (ST.d || []).find(function (x) { return String(x.id) === String(p.id); });
+        if (base && r.producto) Object.assign(base, r.producto);
+        pedirStock(true);
+      });
     });
     f.appendChild(g);
     return f;
@@ -2698,9 +2837,8 @@
       var m = Number(String(mo.value).replace(",", "."));
       if (!(m > 0)) { err.textContent = "Escribe el importe."; mo.focus(); return; }
       if (!co.value.trim()) { err.textContent = "Escribe el concepto."; co.focus(); return; }
-      ok.disabled = true; err.textContent = "";
-      accion({ mz: "l_gasto_guardar", id: g ? g.id : "", solicitudId: sol, monto: m, concepto: co.value.trim(), categoria: ca.value }, MZ.cerrarModal).then(function () { MZ.toast(g ? "Gasto actualizado" : "Gasto registrado", "ok"); pedirGastos(true); if (CI) { CI.d = null; }
-      }).catch(function (e) { ok.disabled = false; err.textContent = errTxt(e); });
+      optimista({ mz: "l_gasto_guardar", id: g ? g.id : "", solicitudId: sol, monto: m, concepto: co.value.trim(), categoria: ca.value },
+        g ? "Gasto actualizado" : "Gasto registrado", MZ.cerrarModal, function () { pedirGastos(true); CI.d = null; });
     });
     MZ.abrirModal(g ? "Editar gasto" : "Nuevo gasto", [f], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
     setTimeout(function () { mo.focus(); }, 50);
@@ -2709,11 +2847,37 @@
     var mot = h("input", "campo"); mot.placeholder = "Motivo"; mot.maxLength = 120;
     var ok = btn("Anular gasto", "btn prim", function () {
       if (!mot.value.trim()) { mot.focus(); return; }
-      ok.disabled = true;
-      accion({ mz: "l_gasto_anular", id: g.id, motivo: mot.value.trim() }, MZ.cerrarModal).then(function () { MZ.toast("Gasto anulado", "ok"); pedirGastos(true); if (CI) CI.d = null; })
-        .catch(function (e) { ok.disabled = false; MZ.toast(errTxt(e), "mal"); });
+      optimista({ mz: "l_gasto_anular", id: g.id, motivo: mot.value.trim() }, "Gasto anulado", MZ.cerrarModal, function () { pedirGastos(true); CI.d = null; });
     });
     MZ.abrirModal("Anular " + soles(g.monto) + " · " + g.concepto, [mot], [btn("Cancelar", "btn", MZ.cerrarModal), ok]);
+  }
+  /* Todos los gastos del día (caja chica y grande, compras, administración): pide solo la contraseña del administrador; no cambia de panel ni abre sesión. */
+  function gastosTodos() {
+    var f = h("div", "lc-gform"), l = h("label", "lc-gform__f"), cl = h("input", "campo"), err = h("p", "lc-nota rojo"), res = h("div");
+    cl.type = "password"; cl.autocomplete = "current-password"; cl.placeholder = "Contraseña del administrador";
+    l.appendChild(h("span", null, "Contraseña del administrador")); l.appendChild(cl); f.appendChild(l); f.appendChild(err); f.appendChild(res);
+    var ok = btn("Ver gastos", "btn prim", function () {
+      if (!cl.value) { err.textContent = "Escribe la contraseña."; cl.focus(); return; }
+      ok.disabled = true; err.textContent = "";
+      accion({ mz: "l_gastos_todos", clave: cl.value, dia: GA.d && GA.d.dia || "" }).then(function (r) {
+        cl.value = ""; ok.disabled = false; l.style.display = "none"; ok.style.display = "none"; res.textContent = "";
+        var k = h("div", "lc-ci__top"), x = h("div", "lc-ci__k"); x.appendChild(h("span", null, "Total del día")); x.appendChild(h("b", null, soles(r.total))); x.appendChild(h("small", null, r.items.length + (r.items.length === 1 ? " gasto" : " gastos"))); k.appendChild(x); res.appendChild(k);
+        if (!r.items.length) res.appendChild(h("p", "lc-vacio", "Sin gastos este día."));
+        r.items.forEach(function (g) {
+          var fi = h("div", "lc-gfila"); fi.appendChild(h("span", "lc-gfila__h", g.hora || ""));
+          var t = h("div", "lc-gfila__t"); t.appendChild(h("b", null, g.concepto || "Gasto")); t.appendChild(h("small", null, g.origen + " · " + (g.categoria || "") + (g.quien ? " · " + g.quien : ""))); fi.appendChild(t);
+          fi.appendChild(h("b", "lc-gfila__m", soles(g.monto))); res.appendChild(fi);
+        });
+      }).catch(function (e) { ok.disabled = false; cl.value = ""; err.textContent = errTxt(e); cl.focus(); });
+    });
+    cl.addEventListener("keydown", function (e) { if (e.key === "Enter") ok.click(); });
+    MZ.abrirModal("Todos los gastos del día", [f], [btn("Cerrar", "btn", MZ.cerrarModal), ok]);
+    setTimeout(function () { cl.focus(); }, 50);
+  }
+  function vistaReservas(w) {
+    var reservas = window.PG_LOCAL_RESERVAS;
+    if (reservas) reservas.pintar(w, { accion: accion, MZ: MZ, h: h, btn: btn, soles: soles, errTxt: errTxt });
+    else w.appendChild(h("p", "vacio", "No se pudo cargar Reservas. Vuelve a abrir el panel."));
   }
   function vistaGastos(w) {
     pedirGastos(false);
@@ -2739,6 +2903,7 @@
     }
     var top = h("div", "lc-gtop");
     top.appendChild(btn("Nuevo gasto", "btn prim", function () { if (!GA.d) { MZ.toast(PG_SPINNER(), "ok"); return; } formGasto(null); }));
+    top.appendChild(btn("Todos los gastos del día", "btn", gastosTodos));
     w.appendChild(top);
     if (!d) { w.appendChild(GA.err ? h("p", "lc-vacio", GA.err) : PG_SPINNER(h("p", "lc-vacio"))); if (GA.err) w.appendChild(btn("Reintentar", "btn", function () { pedirGastos(true); })); return; }
     var k = h("div", "lc-ci__top");
@@ -2845,14 +3010,14 @@
     }
     if (c.lat != null) { var m = h("a", "btn", "Ubicación"); m.href = MZ.mapsUrl({ lat: c.lat, lng: c.lng }); m.target = "_blank"; m.rel = "noopener"; acc.appendChild(m); }
     // bloquear / desbloquear pedidos web de este celular (servidor Fase2.gs: Config telefonos_bloqueados)
-    if (c.bloqueado != null && c.tel) acc.appendChild(btn(c.bloqueado ? "✓ Desbloquear pedidos web" : "Bloquear pedidos web", "btn peq", function (ev) {
-      var bq = !c.bloqueado, b2 = ev.currentTarget;
+    var bloqueado = MZ.operacionesVisibles().reduce(function (valor, it) {
+      return it.o.mz === "l_bloquear" && it.o.tel === c.tel ? it.o.bloquear : valor;
+    }, c.bloqueado);
+    if (bloqueado != null && c.tel) acc.appendChild(btn(bloqueado ? "✓ Desbloquear pedidos web" : "Bloquear pedidos web", "btn peq", function (ev) {
+      var bq = !bloqueado;
       if (bq && !confirm("¿Bloquear los pedidos web del " + c.tel + "? No podrá pedir por la carta ni el QR hasta que lo desbloquees.")) return;
-      b2.disabled = true; b2.textContent = "Guardando…";
-      llamar({ mz: "l_bloquear", tel: c.tel, bloquear: bq }).then(function (r) {
-        if (!r || !r.ok) { b2.disabled = false; b2.textContent = bq ? "Bloquear pedidos web" : "✓ Desbloquear pedidos web"; MZ.toast((r && r.error) || "No se pudo.", "mal"); return; }
-        c.bloqueado = bq; MZ.toast(bq ? c.tel + " bloqueado para pedidos web" : "✓ " + c.tel + " desbloqueado", "ok"); pintarFicha();
-      }).catch(function () { b2.disabled = false; MZ.toast("Sin conexión.", "mal"); });
+      optimista({ mz: "l_bloquear", tel: c.tel, bloquear: bq }, bq ? "Pedidos web bloqueados" : "Pedidos web desbloqueados",
+        pintarFicha, function () { c.bloqueado = bq; }, pintarFicha);
     }));
     d.appendChild(acc);
     d.appendChild(h("h3", null, "Historial de compras"));
@@ -2905,6 +3070,7 @@
 
   window.PG_LOCAL = {
     camposCredito: camposCredito,
+    refrescarCreditos: function () { pedirCreditos(true); },
     /* Administración abre el local embebido en una pestaña concreta (Salón, Tienda…) */
     ir: function (t) { if (MZ && tabValida(t)) { MZ.cerrarModal(); irTab(t, true); } },
     iniciar: function (nucleo) {
