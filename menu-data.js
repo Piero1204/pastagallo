@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-12T15:34:13-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-12T15:40:39-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -4958,6 +4958,20 @@ window.CARTA = {
        "d_en": "A sweet sparkling wine from Piedmont, made from Moscato Bianco grapes in the hills of Asti by Tenimenti Ca' Bianca in Alice Bel Colle. Bright straw-yellow in the glass, with a fine, lasting bead. The nose opens to acacia blossom, sage, ripe peach and honey; the palate is sweet, fresh and light, with all the perfume of freshly picked grapes. Serve well chilled, 6–8 °C, with tiramisù, panettone or simply for a toast."
       },
       {
+       "id": "vini-ca-bianca-moscato-dasti",
+       "n": "Ca' Bianca Moscato d'Asti DOCG",
+       "g": "frizzante dulce · Piemonte",
+       "d": "El hermano más delicado del Asti: un frizzante apenas burbujeante y de baja graduación, hecho con Moscato Bianco del Piamonte. Dorado pálido, con aromas de durazno blanco, albaricoque y azahar. Dulce, fresco y muy fácil de beber; perfecto con postres de fruta, dulces italianos o como cierre de la comida. Servir a 6–8 °C.",
+       "p": 68,
+       "al": [
+        "sulfitos"
+       ],
+       "foto": "fotos/vini-ca-bianca-moscato-dasti-1794592772648.jpg",
+       "n_en": "Ca' Bianca Moscato d'Asti DOCG",
+       "g_en": "sweet frizzante · Piedmont",
+       "d_en": "Asti's gentler sibling: a softly fizzing, low-alcohol frizzante made from Piedmont's Moscato Bianco. Pale gold, with aromas of white peach, apricot and orange blossom. Sweet, fresh and effortless to drink; lovely with fruit desserts, Italian sweets or to close the meal. Serve at 6–8 °C."
+      },
+      {
        "id": "vini-cavicchioli",
        "n": "Cavicchioli Lambrusco Grasparossa Amabile",
        "g": "tinto espumoso amabile · Emilia-Romagna",
@@ -4984,6 +4998,20 @@ window.CARTA = {
        "n_en": "Ca' Bianca Barbera d'Asti Superiore DOCG",
        "g_en": "dry red · Piedmont · 2022",
        "d_en": "Barbera is Piedmont's best-loved grape, and Superiore means longer ageing, partly in wood, before release. 2022 vintage. Deep ruby with violet hints; aromas of ripe cherry, plum and gentle spice. Vibrant acidity, medium body and soft tannins make it a natural match for Italian food: pizza, pasta al pomodoro or lasagna. Serve at 16–18 °C."
+      },
+      {
+       "id": "vini-ca-bianca-langhe-nebbiolo",
+       "n": "Ca' Bianca Langhe Nebbiolo DOC",
+       "g": "tinto seco · Piemonte · 2023",
+       "d": "Nebbiolo, la uva noble del Barolo y el Barbaresco, en una versión más joven y accesible de las colinas de las Langhe, en el Piamonte. Cosecha 2023. Rubí claro con reflejos granate; en nariz rosas, violetas, cereza y un toque especiado. En boca es seco, de buena acidez y taninos firmes pero finos, con un final largo. Acompaña muy bien las carnes a la parrilla, la lasagna y las pastas con ragú. Servir a 16–18 °C.",
+       "p": 92,
+       "al": [
+        "sulfitos"
+       ],
+       "foto": "fotos/vini-ca-bianca-langhe-nebbiolo-1794592774616.jpg",
+       "n_en": "Ca' Bianca Langhe Nebbiolo DOC",
+       "g_en": "dry red · Piedmont · 2023",
+       "d_en": "Nebbiolo, the noble grape of Barolo and Barbaresco, in a younger, more approachable style from the Langhe hills of Piedmont. 2023 vintage. Light ruby with garnet glints; roses, violets, cherry and a touch of spice on the nose. Dry, with fresh acidity and firm yet fine tannins and a long finish. Excellent with grilled meats, lasagna and pasta with ragù. Serve at 16–18 °C."
       }
      ]
     },
@@ -5385,5 +5413,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-12T15:34:13-05:00"
+ "publicado": "2026-12-12T15:40:39-05:00"
 };
