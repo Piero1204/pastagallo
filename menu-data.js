@@ -1,4 +1,4 @@
-/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-11T23:34:03-05:00).
+/* ARCHIVO GENERADO desde el Google Sheets de Pasta Gallo (2026-12-11T23:34:10-05:00).
    No lo edites a mano: cambia los datos en el panel (se publica solo al guardar). */
 window.CARTA = {
  "negocio": {
@@ -1494,7 +1494,7 @@ window.CARTA = {
    "Plin": {
     "numero": "948 323 337",
     "titular": "Edit Varela García",
-    "qr": "fotos/pago-plin-1797050037366.jpg"
+    "qr": ""
    },
    "Transferencia": {
     "transf": true,
@@ -5316,5 +5316,5 @@ window.CARTA = {
    "pie_en": ""
   }
  ],
- "publicado": "2026-12-11T23:34:03-05:00"
+ "publicado": "2026-12-11T23:34:10-05:00"
 };
