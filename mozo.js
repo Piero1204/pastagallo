@@ -59,13 +59,13 @@
      Toda acción que cambia algo lleva una clave única (idem). Se guarda en el equipo (cola) y se reintenta sola con la MISMA clave
      hasta que el servidor responde o se alcanza el límite de la cola. El servidor ignora la clave repetida y devuelve
      la primera respuesta: nunca se registra dos veces. Las lecturas (estado, cuenta, búsquedas…) van directo. */
-  var K_COLA = "pg-cola1", enVuelo = {}, esperaCola = {}, confirmadas = [];
+  var K_COLA = "pg-cola1", enVuelo = {}, esperaCola = {}, confirmadas = [], erroresMostrados = new Set(), alReintentar = {};
   var EDAD_COLA = 20 * 60000, INTENTOS_COLA = 12, relojCola;
   // Debe quedar dentro de la retención de RecibosEquipo (2 días), con margen para el envío.
   var EDAD_REINTENTO_MANUAL = 2 * 86400000 - EDAD_COLA;
   var LECT = { l_stock_listar: 1, estado: 1, cuenta: 1, resumen: 1, cbuscar: 1, tiendaclientes: 1, tiendasalidas: 1, nombres: 1, vincular: 1, pedidoeditar: 1, l_cbuscar: 1, l_clientes: 1, l_cuentas: 1,
     l_insumos: 1, l_tablero: 1, l_tventas: 1, l_cola: 1, l_imppend: 1, l_captura: 1, l_doc: 1, l_cierre: 1, l_mov_detalle: 1, l_cpe_pendientes: 1, cpe_lista: 1, cpe_previa: 1, l_cobros: 1, l_compdatos: 1, l_cpe_estado: 1,
-    l_cpe_datos: 1, l_cpe_pdf: 1, l_comp: 1, l_imp: 1, l_gastos: 1, l_creditos: 1, l_reparto: 1, l_reparto_wa: 1, l_cliente: 1, l_tdatos: 1, l_pedidoed: 1, l_reservas: 1 };
+    l_cpe_datos: 1, l_cpe_pdf: 1, l_comp: 1, l_imp: 1, l_gastos: 1, l_creditos: 1, l_reparto: 1, l_reparto_wa: 1, l_cliente: 1, l_tdatos: 1, l_pedidoed: 1, l_reservas: 1, l_gastos_todos: 1, l_incidencias: 1, l_metas: 1, l_delivery_direcciones: 1, l_reparto_sugerir_grupos: 1, comandaestado: 1 };
   function esCambio(o) {
     if (!o) return false;
     if (o.mz) return !LECT[o.mz] && !(o.mz === "l_tienda" && o.op === "productos");
@@ -106,21 +106,43 @@
   }
   function colaClaves(o) {
     var mesa = o.mesaCola || colaMesa(o);
-    return mesa ? [mesa].concat(o.mesas || [], o.mz === "moverpedido" ? [o.a] : []).map(String)
+    return mesa ? [mesa].concat(o.mesas || [], o.mz === "moverpedido" ? [o.a] : [], o.mesasCola || []).map(String)
       : [o.id ? "pedido:" + o.id : o.cuenta ? "cuenta:" + o.cuenta : "local"];
   }
   function estadoCola() {
-    var zona = document.getElementById("pgSinSenal"), lista = colaPropia();
-    if (!lista.length) { if (zona) zona.remove(); return; }
+    var zona = document.getElementById("pgSinSenal"), lista = colaPropia(), sinRed = navigator.onLine === false;
+    if (!lista.length && !sinRed) { if (zona) zona.remove(); return; }
     if (!zona) { zona = h("div", "sin-senal sinc-equipo"); zona.id = "pgSinSenal"; zona.setAttribute("aria-live", "polite"); document.body.appendChild(zona); }
     zona.replaceChildren();
     var n = lista.filter(function (it) { return !it.error; }).length;
-    if (n) zona.appendChild(h("div", null, n + " por sincronizar" + (navigator.onLine === false ? " · Sin señal" : "")));
+    // Piero 12-dic: aviso único y discreto; el trabajo sigue y la cola persistente se sincroniza sola al volver la señal.
+    if (sinRed) zona.appendChild(h("div", null, "Sin conexión. Sigue trabajando; sincronizaremos al reconectar" + (n ? " (" + n + " pendiente" + (n === 1 ? "" : "s") + ")" : "") + "."));
+    else if (n) zona.appendChild(h("div", null, n + " por sincronizar"));
     lista.filter(function (it) { return it.error; }).forEach(function (it) {
+      if (it.o.optimista && !erroresMostrados.has(it.o.idem)) {
+        erroresMostrados.add(it.o.idem);
+        setTimeout(function () {
+          var actual = colaLeer()[it.o.idem];
+          if (actual && actual.error && actual.o.t === S.t) {
+            ventanaError(actual.o.mesaCola || actual.o.mesa, actual.error, function () { reintentarOptimista(actual); });
+          }
+        }, 0);
+      }
       var o = it.o, cobro = /^cobrar/.test(o.mz);
       var mesa = o.mesa || (it.limiteCola && o.mesaCola);
       var titulo = (mesa ? "Mesa " + mesa + ": " : o.id ? "Pedido " + o.id + ": " : "");
       var aviso = h("div", "sinc-equipo__error");
+      if (o.optimista) {
+        aviso.appendChild(btn(titulo + it.error, "btn peq", function () {
+          ventanaError(o.mesaCola || o.mesa, it.error, function () { reintentarOptimista(it); }, function () {
+            var c = colaLeer();
+            if (c[o.idem] && c[o.idem].error) { delete c[o.idem]; colaGuardar(c); }
+            erroresMostrados.delete(o.idem); delete alReintentar[o.idem]; vaciarCola();
+          });
+        }));
+        zona.appendChild(aviso);
+        return;
+      }
       if (it.limiteCola && Date.now() - inicioCola(it) < EDAD_REINTENTO_MANUAL) {
         aviso.appendChild(btn(titulo + it.error + " Toca para reintentar", "btn peq", function () {
           var c = colaLeer(), previo = c[o.idem];
@@ -178,15 +200,26 @@
     }
     if (!o.idem) o.idem = o.cid || uid();
     if (!o.cid) o.cid = o.idem;
+    if (!o.mesaCola && !o.mesa && o.id && /^(entregar|l_estado|l_elimped|modolinea|moverpedido|l_ajustar)$/.test(o.mz)) {
+      var proyectada = mesasVisibles(operacionesVisibles()).find(function (m) {
+        return !m.unidaA && (m.pedidos || []).some(function (p) { return String(p.id) === String(o.id); });
+      });
+      if (proyectada) o.mesaCola = String(proyectada.mesa);
+    }
     o.mesaCola = o.mesaCola || colaMesa(o);
+    if (o.mz === "separar" && !o.mesasCola) o.mesasCola = ((mesaDe(o.mesaCola) || {}).unidas || []).slice();
     if (/^(pedido|pedircuenta)$/.test(o.mz) && o.mesaCola) {
       var mesaActual = mesaDe(o.mesaCola);
       if (mesaActual && mesaActual.cuentaDesde != null) o.cuentaDesde = mesaActual.cuentaDesde;
     }
     var c = colaLeer();
     if (respuestasCola[o.idem]) return respuestasCola[o.idem].promesa;
-    if (c[o.idem] && c[o.idem].limiteCola) return Promise.resolve({ ok: false, revisar: true, error: "Acción sin confirmar." });
+    if (c[o.idem] && c[o.idem].limiteCola && !c[o.idem].manual) return Promise.resolve({ ok: false, revisar: true, error: "Acción sin confirmar." });
     var existente = c[o.idem] && !c[o.idem].error;
+    if (o.reemplazaCola) {
+      delete c[o.reemplazaCola];
+      delete o.reemplazaCola;
+    }
     if (!existente) {
       o.fechaCola = Date.now();
       c[o.idem] = { o: o, t: o.fechaCola };
@@ -210,7 +243,7 @@
     enVuelo[k] = true;
     var limite = setTimeout(function () { ctrl.abort(); }, 60000);
     var envio = Object.assign({}, o, { ligera: true });
-    ["borrador", "vista", "mesaCola", "localVista", "fechaCola"].forEach(function (campo) { delete envio[campo]; });
+    ["borrador", "vista", "mesaCola", "localVista", "fechaCola", "optimista", "mesasCola", "conAdelanto", "referenciasCobro"].forEach(function (campo) { delete envio[campo]; });
     function reintentar(red) {
       delete enVuelo[k];
       if (red && cb && cb.sinRed) cb.sinRed();
@@ -222,7 +255,24 @@
     function terminar(r, e) {
       revisionCola++;
       var c = colaLeer();
-      if (r && r.ok) { delete c[k]; confirmadas.push({ o: o, r: r.r && typeof r.r === "object" ? r.r : r }); }
+      if (r && r.ok) {
+        delete alReintentar[k]; erroresMostrados.delete(k); delete c[k];
+        var datos = r.r && typeof r.r === "object" ? r.r : r;
+        if (o.mz === "pedido" && (datos.id || datos.numero)) {
+          Object.values(c).forEach(function (sig) {
+            var ref = sig.o && sig.o.referenciasCobro;
+            if (sig.o.t !== o.t || !ref || ref.indexOf(k) < 0) return;
+            sig.o.ids.push(datos.id || datos.numero);
+            sig.o.referenciasCobro = ref.filter(function (id) { return id !== k; });
+          });
+        }
+        if (o.mz === "l_reparto_auto_asignar" && o.localVista && o.localVista.despachar && datos.asignado) {
+          var cid = uid(), fecha = Date.now();
+          c[cid] = { t: fecha, o: { mz: "l_estado", t: o.t, id: o.id,
+            estado: "En camino", esperado: o.localVista.esperado, idem: cid, cid: cid, fechaCola: fecha, optimista: true } };
+        }
+        confirmadas.push({ o: o, r: datos });
+      }
       else {
         c[k] = { o: o, t: it.t, error: (r && r.error) || (e && e.message) || "No se pudo guardar.", conflicto: !!(r && (r.cambio || r.cambiado || r.revisar)) || !!(e && e.ses), revisar: !!(r && r.revisar) };
         if (o.borrador) reponerBorrador(o.borrador);
@@ -258,15 +308,34 @@
         delete it.manual;
         c[k] = it; colaGuardar(c);
         delete esperaCola[k];
+        var cb = respuestasCola[k];
+        delete respuestasCola[k];
+        if (it.o.borrador) reponerBorrador(it.o.borrador);
+        if (cb) cb.res({ ok: false, limiteCola: true, error: it.error });
         cambio = true;
         return;
       }
       proximo = Math.min(proximo, vence);
       if (!S.t || navigator.onLine === false || bloqueada) return;
+      // Un cobro conserva los pedidos exactos vistos en su formulario.
+      if (it.o.referenciasCobro && it.o.referenciasCobro.length) {
+        var faltan = it.o.referenciasCobro.some(function (id) {
+          var padre = colaLeer()[id]; return !padre || padre.error;
+        });
+        if (faltan) {
+          var cola = colaLeer(), respuesta = respuestasCola[k];
+          it.error = "Hay pedidos sin confirmar. Revisa la cuenta antes de cobrar.";
+          it.conflicto = true;
+          cola[k] = it; colaGuardar(cola);
+          delete respuestasCola[k];
+          if (respuesta) respuesta.res({ ok: false, cambio: true, error: it.error });
+          cambio = true;
+        }
+        return;
+      }
       if (esperaCola[k] > ahora) { proximo = Math.min(proximo, esperaCola[k]); return; }
       var c = colaLeer();
       it.intentos = (it.intentos || 0) + 1;
-      delete it.manual;
       c[k] = it; colaGuardar(c);
       if (it.o.borrador) retirarBorrador(it.o.borrador);
       intentar(it);
@@ -276,7 +345,22 @@
     if (cambio) { revisionCola++; S.v = ""; pedirSondeo(); refrescarProyeccion(); }
   }
   function accionMozo(o, mensaje, alGuardar) {
+    if (o.mz === "l_tienda" && o.op === "venta" && !(o.comp && o.comp.tipo)) {
+      return optimista(o, mensaje, alGuardar);
+    }
+    var envio = accionMozoBase(o, mensaje, alGuardar);
+    if (o.mz === "l_tienda" && o.op === "venta" && requiereConfirmacionCobro(o) && alGuardar) {
+      return envio.then(function (r) { if (r && r.ok) alGuardar(); return r; });
+    }
+    return envio;
+  }
+  function requiereConfirmacionCobro(o) {
+    return (/^cobrar/.test(o.mz) || (o.mz === "l_tienda" && o.op === "venta")) &&
+      !!(o.comp && o.comp.tipo || o.conAdelanto);
+  }
+  function accionMozoBase(o, mensaje, alGuardar) {
     return api(o, null, function () {
+      if (requiereConfirmacionCobro(o)) return;
       if (alGuardar) alGuardar();
       refrescarProyeccion();
       var panel = h("div", "mz-accion mz-accion--guardada"), estado = h("div", "mz-accion__estado");
@@ -287,6 +371,73 @@
       document.body.appendChild(panel);
       setTimeout(function () { panel.remove(); }, 650);
     });
+  }
+  function optimista(o, mensaje, alGuardar, alConfirmar, alFallar) {
+    o.optimista = true;
+    o.idem = o.idem || o.cid || uid();
+    alReintentar[o.idem] = { mensaje: mensaje, guardar: alGuardar, confirmar: alConfirmar, fallar: alFallar };
+    return accionMozoBase(o, mensaje, function () {
+      if (alGuardar) alGuardar();
+    }).then(function (r) {
+      if (r && r.ok) { if (alConfirmar) alConfirmar(r); }
+      else if (alFallar) alFallar(r);
+      return r;
+    }, function (e) {
+      if (alFallar) alFallar();
+      if (!colaLeer()[o.idem]) {
+        ventanaError(o.mesaCola || o.mesa, e.message, function () { optimista(o, mensaje, alGuardar, alConfirmar, alFallar); });
+      }
+      return { ok: false, error: e.message };
+    });
+  }
+  function reintentarOptimista(it) {
+    var o = it.o, c = colaLeer(), previo = c[o.idem];
+    if (!previo || !previo.error || enVuelo[o.idem]) return;
+    if (it.revisar && !it.limiteCola || (it.limiteCola && Date.now() - inicioCola(it) >= EDAD_REINTENTO_MANUAL)) {
+      abrirModal("Error", [h("p", "nota", "La acción quedó sin confirmar. Revisa el registro antes de ingresarla de nuevo.")], [btn("Cerrar", "btn", cerrarModal)]);
+      return;
+    }
+    var callbacks = alReintentar[o.idem] || {};
+    if (it.conflicto && /^cobrar(?:parcial)?$/.test(o.mz)) {
+      delete c[o.idem]; colaGuardar(c);
+      delete alReintentar[o.idem]; erroresMostrados.delete(o.idem);
+      abrirMesa(o.mesa, function () { cobrar(); });
+      vaciarCola();
+      return;
+    }
+    if (it.conflicto && /^(editarpedido|l_editar)$/.test(o.mz)) {
+      var mesa = mesaDe(o.mesaCola);
+      var pedido = mesa && (mesa.pedidos || []).find(function (p) { return String(p.id) === String(o.id); });
+      if (pedido && o.mz === "editarpedido") {
+        delete c[o.idem]; colaGuardar(c);
+        delete alReintentar[o.idem]; erroresMostrados.delete(o.idem);
+        editarPedido(pedido);
+        return;
+      }
+    }
+    var nuevo = Object.assign({}, o);
+    if (it.conflicto && o.mz === "l_estado") {
+      var actual = S.externos.find(function (x) { return String(x.id) === String(o.id); });
+      if (actual) nuevo.esperado = actual.estado;
+    }
+    if (it.limiteCola) {
+      delete previo.error;
+      previo.manual = true;
+      previo.intentos = 0;
+    } else {
+      nuevo.reemplazaCola = o.idem;
+      nuevo.idem = nuevo.cid = uid();
+    }
+    try { if (it.limiteCola) colaGuardar(c); } catch (e) {
+      ventanaError(o.mesaCola || o.mesa, "No hay espacio para guardar la acción", function () { reintentarOptimista(it); });
+      return;
+    }
+    erroresMostrados.delete(o.idem);
+    delete alReintentar[o.idem];
+    optimista(nuevo, callbacks.mensaje, function () {
+      if (nuevo.borrador) retirarBorradorRestaurado(nuevo.borrador);
+      if (callbacks.guardar) callbacks.guardar();
+    }, callbacks.confirmar, callbacks.fallar);
   }
   function pendiente(mz, campo, valor) {
     var cola = colaLeer();
@@ -364,7 +515,7 @@
   function modoActual() { return S.mesa === LL ? "llevar" : S.mesa === DL ? "delivery" : "mesa"; }
   function duenio(m) { return m ? (m.atiende || (m.estado === "libre" ? m.zona : null)) : null; }
   function esMia(m) { if (esLocalRol()) return true; var d = duenio(m); return !d || d.id === yo(); }
-  function cuentaDeMesa(m) { return { mesa: m.mesa, pedidos: m.pedidos || [], total: m.total, pagado: m.pagado || 0, saldo: m.saldo, pagos: m.pagos || [], pagadoItems: m.pagadoItems || [], unidas: m.unidas || [] }; }
+  function cuentaDeMesa(m) { return { mesa: m.mesa, adelantoReserva: m.adelantoReserva, pedidos: m.pedidos || [], total: m.total, pagado: m.pagado || 0, saldo: m.saldo, pagos: m.pagos || [], pagadoItems: m.pagadoItems || [], unidas: m.unidas || [] }; }
   function minDesde(ts) { return ts ? Math.max(0, Math.floor((Date.now() + S.desfase - ts) / 60000)) : 0; }
   var carros = leer(K.carros, {});
   var fotos = leer(K.fotos, true);
@@ -390,7 +541,26 @@
   var SECS = [], PROD = {}, SALSAS_TODAS = (C.salsas || []).slice(), SALSAS = SALSAS_TODAS.filter(function (s) { return !s.agotado; }), SALSA = {};
   SALSAS_TODAS.forEach(function (s) { SALSA[s.id] = s; });
   /* agotados en vivo (el servidor manda la lista en cada sondeo; la carta publicada tarda 1-2 min) */
-  var firmaAgot = null;
+  var firmaAgot = null, agotadosBase = null;
+  function proyectarAgotados() {
+    if (!agotadosBase) {
+      agotadosBase = [];
+      Object.keys(PROD).forEach(function (id) {
+        if (PROD[id].agotado) agotadosBase.push(id);
+        (PROD[id].at || []).forEach(function (tam) { agotadosBase.push(id + "|" + tam); });
+      });
+      SALSAS_TODAS.forEach(function (s) { if (s.agotado) agotadosBase.push(s.id); });
+    }
+    var lista = new Set(agotadosBase);
+    operacionesVisibles().forEach(function (it) {
+      var o = it.o;
+      if (o.mz !== "agotado" && o.mz !== "l_disp") return;
+      var id = o.id + (o.tam ? "|" + o.tam : "");
+      if (o.mz === "l_disp" ? !o.disponible : o.agotado) lista.add(id);
+      else lista.delete(id);
+    });
+    return aplicarAgotados(Array.from(lista));
+  }
   function aplicarAgotados(lista) {
     var f = (lista || []).slice().sort().join(",");
     if (f === firmaAgot) return false;
@@ -777,7 +947,6 @@
         S.v = r.v; S.mesas = r.mesas || []; S.avisos = r.avisos || [];
         S.externos = r.externos || []; if (r.metodosExt && r.metodosExt.length) S.metodosExt = r.metodosExt;
         if (!S.pestElegida) elegirPestInicial();
-        aplicarPendientesSalon();
         if (r.metodos && r.metodos.length) S.metodos = r.metodos;
         if (r.comprobantes) S.comprobantes = r.comprobantes;
         if (r.cobro && typeof r.cobro === "object") { COBRO = r.cobro; guardar(K_COBRO, COBRO); }
@@ -792,7 +961,8 @@
         guardar(K_CACHE, { formato: 1, v: r.v, mozo: yo(), ts: Date.now(), desfase: S.desfase, mesas: S.mesas, avisos: S.avisos, metodos: S.metodos,
           comprobantes: S.comprobantes || null, horario: S.horario, turno: S.turno, externos: S.externos, metodosExt: S.metodosExt, diaIso: S.diaIso });
       }
-      if (r.agotados && aplicarAgotados(r.agotados) && document.querySelector(".prods") && !capa.classList.contains("on")) pintarProductos();
+      if (r.agotados) agotadosBase = r.agotados;
+      if (proyectarAgotados() && document.querySelector(".prods") && !capa.classList.contains("on")) pintarProductos();
       revisarAlertas();
       if (LOCAL && LOCAL.alSondear) { try { LOCAL.alSondear(r); } catch (e) { console.error(e); } }
       refrescar();
@@ -800,7 +970,7 @@
     }).catch(function (e) {
       if (!S.t) return;
       if (LOCAL && !S.recibido) { S.sinEstado = true; refrescar(); }
-      else toast("Sin conexión: reintentando…", "mal");
+      else if (navigator.onLine !== false) toast("Sin conexión: reintentando…", "mal");
     }).then(function () {
       leyendoEstado = false;
       if (sondeoPendiente && S.t) { sondear(); return; }
@@ -820,33 +990,56 @@
   /* ---------- Imprimir comanda (restaurado 28-nov: el PR #15 lo había quitado por error; REGLA: no quitar) (la cuenta completa de la mesa sale en la impresora del local) ----------
      Va ANTES de cobrar: el botón grande es "Imprimir comanda"; después de imprimir, el principal pasa a ser "Cobrar".
      Mientras se manda dice "Imprimiendo…" y queda bloqueado para no imprimir doble. */
-  var K_IMP = "pg-mozo-impresas", impresas = leer(K_IMP, {}), imprimiendoM = {};
+  var K_IMP = "pg-mozo-impresas", impresas = leer(K_IMP, {});
   function firmaCuenta(cu) { cu = cu || S.cuenta; return cu && cu.pedidos && cu.pedidos.length ? cu.pedidos.map(function (p) { return p.id || p.numero; }).join(",") + "|" + cu.total : ""; }
   function comandaImpresa(mesa, cu) {
+    if (pendiente(/^pedircuenta$/, "mesa", mesa)) return true;
     if (S.avisos.some(function (a) { return String(a.mesa) === String(mesa) && a.motivo === "cuenta"; })) return true;
     var f = firmaCuenta(cu); return !!f && impresas[mesa] === f;
   }
   function marcarImpresa(mesa, cu) { impresas = leer(K_IMP, {}); impresas[mesa] = firmaCuenta(cu); guardar(K_IMP, impresas); }
-  function imprimirComanda(mesa) {
-    if (imprimiendoM[mesa] || pendiente(/^pedircuenta$/, "mesa", mesa)) return;
-    if (hayProvisional(mesa)) { toast(PG_SPINNER(null, "Guardando producto"), "ok"); return; }
-    if (carro().length && !confirm("Hay platos sin enviar a cocina en esta mesa. ¿Imprimir la comanda igual? (no se incluyen)")) return;
-    var otra = comandaImpresa(mesa);
-    if (otra && !confirm("La comanda de la mesa " + mesa + " ya se mandó a imprimir. ¿Imprimirla otra vez?")) return;
-    imprimiendoM[mesa] = true; pintarOrden();
-    var firma = firmaCuenta();
-    accionMozo({ mz: "pedircuenta", t: S.t, mesa: mesa, otra: otra }, function (r) { return r.impresa ? "Comanda impresa" : "En cola de impresión"; }).then(function (r) {
-      if (!r.ok) { toast(r.error || "No se pudo imprimir la comanda.", "mal"); return; }
-      impresas[mesa] = firma; guardar(K_IMP, impresas);
-      if (esLocalRol()) toast("En cola de impresión", "ok");
-    }).catch(function () { toast("Sin conexión: no se imprimió. Vuelve a intentar.", "mal"); }).then(function () {
-      delete imprimiendoM[mesa]; pintarOrden();
-      S.v = ""; sondear();
+  /* Piero 12-dic: al tocar «Imprimir comanda» sale AL INSTANTE «Enviado» (puede tomar unos segundos) con «Cobrar mesa» / «Aún no».
+     No se espera al servidor. Si falla el envío o la impresora informa error, ventana «Error» con «Reintentar». */
+  function ventanaEnviado(mesa, alCobrar) {
+    abrirModal("Enviado", [h("p", "nota", "Puede tomar unos segundos.")], [btn("Aún no", "btn", cerrarModal), btn("Cobrar mesa", "btn azul", function () { cerrarModal(); alCobrar(); })]);
+  }
+  function ventanaError(mesa, msg, reintentar, descartar) {
+    abrirModal("Error", [h("p", "nota", (mesa ? "Mesa " + mesa + " · " : "") + (msg || "No se pudo completar la acción."))],
+      [btn(descartar ? "Entendido" : "Cerrar", "btn", function () { cerrarModal(); if (descartar) descartar(); }),
+        btn("Reintentar", "btn azul", function () { cerrarModal(); reintentar(); })]);
+  }
+  function imprimirComanda(mesa, sinConfirmar) {
+    if (pendiente(/^pedircuenta$/, "mesa", mesa)) return;
+    if (!sinConfirmar && carro().length && !confirm("Hay platos sin enviar a cocina en esta mesa. ¿Imprimir la comanda igual? (no se incluyen)")) return;
+    var otra = sinConfirmar || comandaImpresa(mesa);
+    if (!sinConfirmar && otra && !confirm("La comanda de la mesa " + mesa + " ya se mandó a imprimir. ¿Imprimirla otra vez?")) return;
+    var cuenta = cuentaMesaVisible(S.cuenta, mesa);
+    var alCobrar = function () { abrirMesa(mesa, function () { cobrar(); }); };
+    optimista({ mz: "pedircuenta", t: S.t, mesa: mesa, otra: !!otra }, "Impresión en cola", function () {
+      ventanaEnviado(mesa, alCobrar);
+    }, function (r) {
+      marcarImpresa(mesa, r.cuenta || cuentaMesaVisible(String(S.mesa) === String(mesa) ? S.cuenta : null, mesa) || cuenta);
+      if (!r.repetido) esperarComanda(mesa, function () { imprimirComanda(mesa, true); });
     });
+  }
+
+  /* En segundo plano: si la impresora informa error, ventana «Error» con «Reintentar». Si sale bien, no molesta. */
+  var esperandoCom = {};
+  function esperarComanda(mesa, reintentar) {
+    if (esperandoCom[mesa]) return;
+    var desde = Date.now() - 2000, fin = Date.now() + 90000; esperandoCom[mesa] = true;
+    (function paso() {
+      api({ mz: "comandaestado", t: S.t, mesa: mesa, desde: desde }).then(function (r) {
+        var x = r && r.r && r.r.estado ? r.r : r;
+        if (x && x.estado === "impreso") { delete esperandoCom[mesa]; return; }
+        if (x && x.estado === "fallido") { delete impresas[mesa]; guardar(K_IMP, impresas); delete esperandoCom[mesa]; ventanaError(mesa, x.error || "No se imprimió la comanda", reintentar); return; }
+        if (Date.now() < fin) setTimeout(paso, 3000); else delete esperandoCom[mesa];
+      }).catch(function () { if (Date.now() < fin) setTimeout(paso, 5000); else delete esperandoCom[mesa]; });
+    })();
   }
   function botonImprimir(extra) {
     var mesa = S.mesa;
-    if (imprimiendoM[mesa] || pendiente(/^pedircuenta$/, "mesa", mesa)) { var b = btn("Comanda solicitada", "btn imprimir " + (extra || "")); b.disabled = true; return b; }
+    if (pendiente(/^pedircuenta$/, "mesa", mesa)) return h("span", "vacio", "En cola de impresión");
     if (comandaImpresa(mesa)) return btn("✓ Comanda impresa · reimprimir", "btn peq impresa " + (extra || ""), function () { imprimirComanda(mesa); });
     return btn("Imprimir comanda", "btn imprimir " + (extra || ""), function () { imprimirComanda(mesa); });
   }  /* personas por mesa: según sus sillas, con un margen de +20 % (mínimo 2 sillas más). Sin sillas: hasta 12. */
@@ -854,19 +1047,10 @@
   /* QR de mesa seguro (servidor v77): m.qr = {codigo, aprobada, vence, porAprobar:[n.º del día]} o null */
   function qrPendiente(m) { return !!(m && m.qr && (!m.qr.aprobada || (m.qr.porAprobar && m.qr.porAprobar.length))); }
   function qrAprobar(mesa, b) {
-    if (b) { if (b.disabled) return; b.disabled = true; PG_SPINNER(b, "Guardando"); }
-    return accionMozo({ mz: "qraprobar", t: S.t, mesa: mesa }).then(function (r) {
-      if (!r || !r.ok) { if (b) { b.disabled = false; b.textContent = "✓ Hay gente en la mesa"; } toast((r && r.error) || "No se pudo aprobar.", "mal"); return false; }
-      toast("✓ Mesa " + mesa + " confirmada: sus pedidos pasan a cocina", "ok"); S.v = ""; sondear(); return true;
-    }).catch(function () { if (b) { b.disabled = false; b.textContent = "✓ Hay gente en la mesa"; } toast("Sin conexión: no se aprobó.", "mal"); return false; });
+    return optimista({ mz: "qraprobar", t: S.t, mesa: mesa }, "Mesa confirmada");
   }
-  function qrPedido(x, op, b, fila) {
-    if (b.disabled) return;
-    fila.querySelectorAll("button").forEach(function (y) { y.disabled = true; }); PG_SPINNER(b, "Guardando");
-    accionMozo({ mz: "qrpedido", t: S.t, id: x.id, op: op }).then(function (r) {
-      if (!r || !r.ok) { toast((r && r.error) || "No se pudo.", "mal"); fila.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); b.textContent = op === "aprobar" ? "✓ Aprobar" : "✗ Rechazar"; return; }
-      toast(op === "aprobar" ? "✓ Pedido #" + x.n + " aprobado: va a cocina" : "Pedido #" + x.n + " rechazado", "ok"); S.v = ""; sondear(); if (S.vista === "carta") cargarCuenta();
-    }).catch(function () { toast("Sin conexión: no se guardó.", "mal"); fila.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); b.textContent = op === "aprobar" ? "✓ Aprobar" : "✗ Rechazar"; });
+  function qrPedido(x, op, mesa) {
+    optimista({ mz: "qrpedido", t: S.t, id: x.id, mesaCola: String(mesa), op: op }, op === "aprobar" ? "Pedido aprobado" : "Pedido rechazado");
   }
   /* bloque del QR dentro de la mesa: código de 4 dígitos y, si hace falta, «✓ Hay gente en la mesa» */
   function bloqueQr(m) {
@@ -880,8 +1064,8 @@
       w.appendChild(b);
       (q.porAprobarIds || []).forEach(function (x) {   // cada pedido del QR: aprobar o rechazar (servidor v79: mz 'qrpedido')
         var f = h("div", "qr-mz__ped"); f.appendChild(h("b", null, "#" + x.n));
-        var ba = btn("✓ Aprobar", "btn peq ok", function () { qrPedido(x, "aprobar", ba, f); }), br = btn("✗ Rechazar", "btn peq", function () {
-          if (!confirm("¿Rechazar el pedido #" + x.n + " del QR? No va a cocina ni a la cuenta.")) return; qrPedido(x, "rechazar", br, f); });
+        var ba = btn("✓ Aprobar", "btn peq ok", function () { qrPedido(x, "aprobar", m.mesa); }), br = btn("✗ Rechazar", "btn peq", function () {
+          if (!confirm("¿Rechazar el pedido #" + x.n + " del QR? No va a cocina ni a la cuenta.")) return; qrPedido(x, "rechazar", m.mesa); });
         f.appendChild(ba); f.appendChild(br); w.appendChild(f);
       });
     }
@@ -942,7 +1126,7 @@
     if (fotos === false) document.body.classList.add("sinfotos");
     mantenerPantalla();
     pintar(); sondear(); cargarNombres();
-    vaciarCola(); window.addEventListener("online", function () { esperaCola = {}; vaciarCola(); pedirSondeo(); });
+    vaciarCola(); window.addEventListener("online", function () { esperaCola = {}; vaciarCola(); pedirSondeo(); estadoCola(); });
     window.addEventListener("offline", estadoCola);
   }
   var modalPedido = false;
@@ -1120,8 +1304,7 @@
     return w;
   }
   function atender(a) {
-    S.avisos = S.avisos.filter(function (x) { return x.id !== a.id; }); pintar();
-    api({ mz: "atender", t: S.t, id: a.id }).then(function () { S.v = ""; }).catch(function () { toast("No se pudo marcar como atendido.", "mal"); });
+    optimista({ mz: "atender", t: S.t, id: a.id }, "Aviso atendido");
   }
 
   function menuYo() {
@@ -1195,11 +1378,11 @@
     metodos.forEach(function (mt) {
       g.appendChild(btn(mt, "btn" + (mt === x.metodo ? " prim" : ""), function () {
         if (mt === x.metodo) { cerrarModal(); return; }
-        g.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
-        accionMozo({ mz: "metodo", t: S.t, id: x.id, metodo: mt }).then(function (r) {
-          if (!r.ok) { toast(r.error || "No se pudo cambiar.", "mal"); g.querySelectorAll("button").forEach(function (b) { b.disabled = false; }); return; }
-          toast("✓ Mesa " + x.mesa + ": " + x.metodo + " → " + mt, "ok"); miTurno();
-        }).catch(function () { toast("Sin conexión: no se cambió.", "mal"); g.querySelectorAll("button").forEach(function (b) { b.disabled = false; }); });
+        var anterior = x.metodo;
+        optimista({ mz: "metodo", t: S.t, id: x.id, metodo: mt }, "Método actualizado", function () {
+          x.metodo = mt;
+          cerrarModal();
+        }, null, function () { x.metodo = anterior; });
       }));
     });
     abrirModal("Método de pago · Mesa " + x.mesa, [h("p", "vacio", x.hora + " · " + soles(x.monto) + (x.propina ? " + propina " + soles(x.propina) : "") + " · ahora: " + x.metodo), g]);
@@ -1291,21 +1474,7 @@
     w.appendChild(g);
     return w;
   }
-  function nuevoLlevar() {
-    var inp = h("input", "campo"); inp.maxLength = 30; inp.placeholder = "Nombre del cliente (opcional)";
-    var ok = btn("Abrir pedido", "btn prim", function () {
-      ok.disabled = true; PG_SPINNER(ok);
-      api({ mz: "llevar", t: S.t, nombre: inp.value }).then(function (r) {
-        if (!r.ok) { ok.disabled = false; ok.textContent = "Abrir pedido"; toast(r.error || "No se pudo abrir.", "mal"); return; }
-        cerrarModal();
-        var mm = mesaDe(r.mesa);
-        if (!mm) { S.mesas.push({ mesa: r.mesa, activa: true, llevar: true, etiqueta: inp.value.trim(), estado: "sentada", total: 0, n: 0, ts: Date.now() + S.desfase, atiende: S.mozo, pedidos: [], porServir: 0, unidas: [], pagos: [] }); }
-        S.v = ""; abrirMesa(r.mesa); sondear();
-      }).catch(function () { ok.disabled = false; ok.textContent = "Abrir pedido"; toast("Sin conexión.", "mal"); });
-    });
-    abrirModal("Pedido de recojo", [h("p", "vacio", "Para clientes sin mesa. En cocina sale marcado «RECOJO» con el nombre."), inp], [ok]);
-    setTimeout(function () { inp.focus(); }, 50);
-  }
+  function nuevoLlevar() { nuevoExterno(LL); }
   function segmento(ops, val, fn) {
     var s = h("div", "seg");
     ops.forEach(function (o) { s.appendChild(btn(o[1], o[0] === val ? "on" : "", function () { fn(o[0]); })); });
@@ -1400,17 +1569,9 @@
     items.forEach(function (x) { w.appendChild(tarjetaServir(x.m, x.p, true)); });
     return w;
   }
-  /* Reimpresión desde el panel del mozo (acción del servidor mz:"reimp"). id = número INTERNO del pedido (no el de «#N» del día).
-     "Imprimir comanda" = solo la comanda; "Reimprimir" = cocina por áreas + comanda (pide confirmar). Sin acciones optimistas: se espera al servidor. */
+  /* Reimpresión en cola por número interno del pedido. */
   function reimpMozo(id, tipos, b0, n) {
-    var btns = b0.parentNode ? b0.parentNode.querySelectorAll("button.reimp") : [b0];
-    function fijar(v) { Array.prototype.forEach.call(btns, function (x) { x.disabled = v; }); }
-    fijar(true);
-    accionMozo({ mz: "reimp", t: S.t, id: id, tipos: tipos }).then(function (r) {
-      fijar(false);
-      if (!r || r.ok === false) { toast((r && r.error) || "No se pudo imprimir.", "mal"); return; }
-      toast("✓ Enviado a la impresora", "ok");
-    }).catch(function () { fijar(false); toast("Sin conexión: no se imprimió.", "mal"); });
+    optimista({ mz: "reimp", t: S.t, id: id, tipos: tipos }, "Impresión en cola");
   }
   function botonesReimp(id, n) {
     var w = h("div", "reimp__acc"), b1, b2;
@@ -1429,13 +1590,9 @@
   function botonModo(p, l, i) {
     var b = btn(l.llevar ? "Llevar" : "Mesa", "srv__modo" + (l.llevar ? " llevar" : ""), function () {
       if (b.disabled || pendiente(/^(modolinea|editarpedido|l_editar)$/, "id", p.id)) return;
-      b.disabled = true; b.textContent = "Guardado";
-      accionMozo({ mz: "modolinea", t: S.t, id: p.id, i: i, n: l.nb, hx: p.hx, llevar: !l.llevar }).then(function (x) {
-        if (!x.ok) { toast(x.error || "No se pudo cambiar.", "mal"); b.disabled = false; b.textContent = l.llevar ? "Llevar" : "Mesa"; return; }
-        toast((x.llevar ? "Para llevar" : "En mesa") + (x.impreso === false ? " · avisa a cocina: no se pudo imprimir" : ""), x.impreso === false ? "mal" : "ok");
-        if (x.cuenta && String(x.cuenta.mesa) === String(S.mesa)) { S.cuenta = x.cuenta; aplicarPendientes(S.cuenta.pedidos); pintarOrden(); }
-        S.v = ""; sondear();
-      }).catch(function () { toast("Sin conexión: no se cambió.", "mal"); b.disabled = false; b.textContent = l.llevar ? "Llevar" : "Mesa"; });
+      optimista({ mz: "modolinea", t: S.t, id: p.id, i: i, n: l.nb, hx: p.hx, llevar: !l.llevar }, "Pedido actualizado", null, function (r) {
+        if (r.impreso === false) toast("Avisa a cocina del cambio.", "mal");
+      });
     });
     b.title = "Cambiar entre en mesa y para llevar";
     return b;
@@ -1472,7 +1629,6 @@
   }
   /* Entregas: se marcan AL INSTANTE en pantalla y se envían en cola al servidor (en orden y con reintentos).
      Mientras el servidor no las confirme, lo que llega del sondeo no las deshace. */
-  var colaEnt = [], enviandoEnt = false, pendEnt = {};   // pendEnt[id pedido] = { ent: [índices], hasta: ms }
   function ajustarPedido(p, ent) {
     p.entregado = ent.slice(); p.falta = (p.lineas || []).length - p.entregado.length;
     if (!p.falta) p.estado = "Entregado"; else if (p.estado === "Entregado") p.estado = "Listo";
@@ -1484,52 +1640,15 @@
     else if (m.porServir && m.estado === "servida") m.estado = m.pedidos.some(function (q) { return q.falta && q.estado === "Listo"; }) ? "listo" : "cocina";
     if (m.alerta && m.alerta.tipo === "listo" && !m.porServir) m.alerta = null;
   }
-  function firmaEnt(a) { return a.slice().sort(function (x, y) { return x - y; }).join(","); }
-  /* aplica lo marcado y aún no confirmado sobre lo que llegó del servidor */
-  function aplicarPendientes(pedidos) {
-    var ahora = Date.now(), cambio = false;
-    (pedidos || []).forEach(function (p) {
-      var x = pendEnt[p.id]; if (!x) return;
-      var enCola = colaEnt.some(function (c) { return c.id === p.id; });
-      if (!enCola && (ahora > x.hasta || firmaEnt(p.entregado || []) === firmaEnt(x.ent))) { delete pendEnt[p.id]; return; }
-      ajustarPedido(p, x.ent); cambio = true;
-    });
-    return cambio;
-  }
-  function aplicarPendientesSalon() { S.mesas.forEach(function (m) { if (aplicarPendientes(m.pedidos)) ajustarMesa(m); }); }
   function entregar(p, lineas, valor) {
-    var idx = lineas === "todo" ? (p.lineas || []).map(function (x, i) { return i; }) : lineas;
-    var ent = (p.entregado || []).slice();
-    idx.forEach(function (i) { var k = ent.indexOf(i); if (valor && k < 0) ent.push(i); else if (!valor && k >= 0) ent.splice(k, 1); });
-    ajustarPedido(p, ent);
-    pendEnt[p.id] = { ent: ent.slice(), hasta: Date.now() + 120000 };
-    S.mesas.forEach(function (m) { if (m.pedidos && m.pedidos.some(function (q) { return q === p || q.id === p.id; })) {
-      m.pedidos.forEach(function (q) { if (q !== p && q.id === p.id) ajustarPedido(q, ent); }); ajustarMesa(m); } });
-    if (navigator.vibrate) navigator.vibrate(30);
-    if (S.vista === "carta") pintarOrden(); else pintar();
-    colaEnt.push({ id: p.id, lineas: idx, valor: valor, intentos: 0 });
-    enviarEntregas();
-  }
-  function enviarEntregas() {
-    if (enviandoEnt || !colaEnt.length || !S.t) return;
-    enviandoEnt = true;
-    var x = colaEnt[0];
-    api({ mz: "entregar", t: S.t, id: x.id, lineas: x.lineas, valor: x.valor }).then(function (r) {
-      colaEnt.shift();
-      if (!r.ok) { delete pendEnt[x.id]; toast(r.error || "No se pudo marcar.", "mal"); }
-    }).catch(function () {
-      x.intentos++;
-      if (x.intentos >= 6) { colaEnt.shift(); delete pendEnt[x.id]; toast("Sin conexión: no se guardó lo entregado. Vuelve a marcarlo.", "mal"); return; }
-      return new Promise(function (ok) { setTimeout(ok, 1500 * x.intentos); });
-    }).then(function () {
-      enviandoEnt = false;
-      if (colaEnt.length) enviarEntregas(); else { S.v = ""; sondear(); }
-    });
+    if (!p.id) return;
+    var idx = lineas === "todo" ? (p.lineas || []).map(function (_, i) { return i; }) : lineas;
+    optimista({ mz: "entregar", t: S.t, id: p.id, lineas: idx, valor: valor }, valor ? "Entrega registrada" : "Entrega desmarcada");
   }
 
   /* tocar una mesa: si la atiende otro mozo, se pregunta (no se bloquea) */
   function tocarMesa(m) {
-    if (pendiente(/^cobrar$/, "mesa", m.mesa)) { toast("Cobro pendiente.", "mal"); return; }
+    if (pendiente(/^cobrar$/, "mesa", m.mesa)) { toast("El cierre de esta cuenta está en cola.", "ok"); return; }
     if (S.alTocarMesa) { S.alTocarMesa(m, estadoMesa(m)); return; }   // app de tienda: solo mira la mesa
     if (salonAbierto) { salonAbierto = null; cerrarModal(); }
     if (LOCAL && LOCAL.tocarMesa && S.vista !== "carta" && LOCAL.tocarMesa(m) !== false) return;   // panel local: detalle de la mesa con todas las acciones
@@ -1554,24 +1673,11 @@
     abrirModal("¿Cuántas personas en la mesa " + mesa + "?" + (sillas ? " (" + sillas + " sillas)" : ""), [g], conOmitir ? [btn("Omitir", "btn", function () { cerrarModal(); fn(0); })] : null);
   }
   function guardarPersonas(mesa, n) {
-    var m = mesaDe(mesa); if (m) { m.personas = n; if (m.estado === "libre") { m.estado = "sentada"; m.atiende = m.atiende || S.mozo; } }
-    accionMozo({ mz: "personas", t: S.t, mesa: mesa, personas: n }).then(function (r) { if (!r.ok) toast(r.error || "No se pudo guardar.", "mal"); S.v = ""; sondear(); })
-      .catch(function () { toast("Sin conexión.", "mal"); });
-    if (S.vista === "carta") pintarOrden(); else pintar();
+    optimista({ mz: "personas", t: S.t, mesa: mesa, personas: n }, "Personas actualizadas");
   }
   function sentar(mesa) { pedirPersonas(mesa, function (n) { ocupar(mesa, false, null, n); }, true); }
   function ocupar(mesa, forzar, luego, personas) {
-    accionMozo({ mz: "ocupar", t: S.t, mesa: mesa, forzar: !!forzar, personas: personas || 0 }).then(function (r) {
-      if (!r.ok) {
-        if (r.ocupadaPor && confirm(r.error + " ¿Pasarla a tu nombre?")) return ocupar(mesa, true, luego, personas);
-        if (!r.ocupadaPor) toast(r.error || "No se pudo.", "mal");
-        return;
-      }
-      var mm = mesaDe(mesa);
-      if (mm) { if (mm.estado === "libre") { mm.estado = "sentada"; mm.ts = Date.now() + S.desfase; } mm.atiende = S.mozo; if (personas) mm.personas = personas; }
-      if (S.vista === "carta") pintarOrden(); else pintar();
-      toast("✓ Mesa " + mesa + " a tu nombre", "ok"); S.v = ""; sondear(); if (luego) luego();
-    }).catch(function () { toast("Sin conexión.", "mal"); });
+    optimista({ mz: "ocupar", t: S.t, mesa: mesa, forzar: !!forzar, personas: personas || 0 }, "Mesa ocupada", luego);
   }
   function pasarA() {
     var mesa = S.mesa, c = h("div", "menu-yo");
@@ -1579,10 +1685,7 @@
       if (mz.id === yo()) return;
       c.appendChild(btn(mz.nombre, "", function () {
         cerrarModal();
-        accionMozo({ mz: "pasar", t: S.t, mesa: mesa, a: mz.id }).then(function (r) {
-          if (!r.ok) { toast(r.error || "No se pudo.", "mal"); return; }
-          toast("Mesa " + mesa + " pasada a " + mz.nombre, "ok"); S.v = ""; sondear();
-        }).catch(function () { toast("Sin conexión.", "mal"); });
+        optimista({ mz: "pasar", t: S.t, mesa: mesa, a: mz.id }, "Mesa pasada a " + mz.nombre);
       }));
     });
     if (!c.childNodes.length) c.appendChild(h("p", "vacio", "Hoy no hay otro mozo de turno."));
@@ -1591,10 +1694,7 @@
   function liberar() {
     var mesa = S.mesa;
     if (!confirm("¿Liberar la mesa " + mesa + "? (los clientes se fueron sin pedir)")) return;
-    accionMozo({ mz: "liberar", t: S.t, mesa: mesa }).then(function (r) {
-      if (!r.ok) { toast(r.error || "No se pudo.", "mal"); return; }
-      toast("Mesa " + mesa + " libre", "ok"); S.vista = "mesas"; S.v = ""; pintar(); sondear();
-    }).catch(function () { toast("Sin conexión.", "mal"); });
+    optimista({ mz: "liberar", t: S.t, mesa: mesa }, "Mesa libre", function () { S.vista = "mesas"; });
   }
   /* ---------- juntar / separar mesas, cambiar un pedido de mesa, editar un pedido enviado ---------- */
   function juntarMesasUI() {
@@ -1611,11 +1711,7 @@
       g.appendChild(b);
     });
     ok = btn("Elige las mesas", "btn prim", function () {
-      ok.disabled = true; PG_SPINNER(ok, "Juntando mesas");
-      accionMozo({ mz: "juntar", t: S.t, mesa: mesa, mesas: elegidas }).then(function (r) {
-        if (!r.ok) { ok.disabled = false; ok.textContent = "Reintentar"; toast(r.error || "No se pudo juntar.", "mal"); return; }
-        cerrarModal(); toast("Mesas unidas: una sola cuenta en la mesa " + mesa, "ok"); S.v = ""; sondear(); cargarCuenta();
-      }).catch(function () { ok.disabled = false; ok.textContent = "Reintentar"; toast("Sin conexión.", "mal"); });
+      optimista({ mz: "juntar", t: S.t, mesa: mesa, mesas: elegidas.slice() }, "Mesas unidas", cerrarModal);
     });
     ok.disabled = true;
     abrirModal("Juntar mesas con la mesa " + mesa, [h("p", "vacio", "Las mesas que elijas pasan a una sola cuenta, la de la mesa " + mesa + ". Sus pedidos no se pierden y se pueden separar después."), g], [ok]);
@@ -1625,22 +1721,15 @@
     if (!m || !(m.unidas && m.unidas.length)) return;
     if (m.pagos && m.pagos.length) { toast("Hay pagos parciales: termina de cobrar la cuenta antes de separar.", "mal"); return; }
     if (!confirm("¿Separar la mesa " + S.mesa + " de la(s) mesa(s) " + m.unidas.join(", ") + "? Cada pedido vuelve a la mesa donde se tomó.")) return;
-    accionMozo({ mz: "separar", t: S.t, mesa: S.mesa }).then(function (r) {
-      if (!r.ok) { toast(r.error || "No se pudo separar.", "mal"); return; }
-      toast("Mesas separadas", "ok"); S.v = ""; sondear(); cargarCuenta();
-    }).catch(function () { toast("Sin conexión.", "mal"); });
+    optimista({ mz: "separar", t: S.t, mesa: S.mesa }, "Mesas separadas");
   }
   function cambiarPedidoDeMesa(p) {
     var actual = String(p.de || S.mesa), g = h("div", "mesasel");
     S.mesas.filter(function (x) { return x.activa && !x.unidaA && x.mesa !== actual; }).sort(function (a, b) { return (a.estado === "libre") - (b.estado === "libre"); }).forEach(function (x) {
       var b = btn("", x.llevar ? "ll" : "", function () {
-        g.querySelectorAll("button").forEach(function (y) { y.disabled = true; });
-        accionMozo({ mz: "moverpedido", t: S.t, id: p.id, a: x.mesa }).then(function (r) {
-          if (!r.ok) { toast(r.error || "No se pudo mover el pedido.", "mal"); g.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); return; }
-          cerrarModal();
-          toast("↔ Pedido #" + p.numero + " pasó a " + etiquetaMesa(r.mesa).toLowerCase() + (r.impreso ? " · cocina avisada" : ""), "ok");
-          S.v = ""; sondear(); cargarCuenta();
-        }).catch(function () { toast("Sin conexión: no se movió.", "mal"); g.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); });
+        optimista({ mz: "moverpedido", t: S.t, id: p.id, a: x.mesa }, "Pedido movido", cerrarModal, function (r) {
+          if (r.impreso === false) toast("Avisa a cocina del cambio de mesa.", "mal");
+        });
       });
       b.appendChild(h("b", null, x.llevar ? (x.etiqueta || x.mesa) : x.mesa)); b.appendChild(h("small", null, x.estado === "libre" ? "libre" : soles(x.total)));
       g.appendChild(b);
@@ -1715,20 +1804,19 @@
       function enviarCambios() {
         var avC = avisaCocina();
         if (avC && !confirm("Cocina ya tiene el pedido #" + r.numero + " (" + r.estado + "). Se le avisará del cambio con una comanda marcada MODIFICADO. ¿Guardar?")) return;
-        guardar.disabled = true; PG_SPINNER(guardar, "Guardando");
-        accionMozo({ mz: "editarpedido", t: S.t, id: r.id, mesaCola: String(r.mesa), hx: r.hx || p.hx, cid: cid,
+        optimista({ mz: "editarpedido", t: S.t, id: r.id, mesaCola: String(r.mesa), hx: r.hx || p.hx, cid: cid,
           localVista: { pedido: { total: estimado(), lineas: E.filter(function (e) { return e.cant; }).map(function (e) { return Object.assign({}, (p.lineas || [])[e.i], { t: e.cant + "× " + e.n, s: r2(precio(e) * e.cant) }); }) } },
           lineas: E.map(function (e) { return { i: e.i, cant: e.cant, tam: e.tam, salsa: e.salsa, mitad: e.mitad, ops: e.ops, nota: e.nota }; }) }, "Guardado", cerrarModal).then(function (x) {
           if (!x.ok) { toast(x.error || "No se pudo guardar.", "mal"); actualizarPie(); return; }
           if (x.cancelado) {
             toast("Pedido cancelado", "ok");
-            if (x.cuenta && String(x.cuenta.mesa) === String(S.mesa)) { S.cuenta = x.cuenta; aplicarPendientes(S.cuenta.pedidos); pintarOrden(); }
+            if (x.cuenta && String(x.cuenta.mesa) === String(S.mesa)) { S.cuenta = x.cuenta; pintarOrden(); }
             S.v = ""; sondear(); return;
           }
           if (x.sinCambios) { toast("Sin cambios.", "ok"); return; }
           var aviso = x.cocina === false || (x.cocina == null && !avC) ? "" : x.impreso ? " · cocina avisada" : " · ⚠ avisa a cocina: no se pudo imprimir";
           toast("✎ Pedido #" + x.numero + " modificado (" + x.resumen + ")" + aviso, aviso.indexOf("⚠") >= 0 ? "mal" : "ok");
-          if (x.cuenta && String(x.cuenta.mesa) === String(S.mesa)) { S.cuenta = x.cuenta; aplicarPendientes(S.cuenta.pedidos); pintarOrden(); }
+          if (x.cuenta && String(x.cuenta.mesa) === String(S.mesa)) { S.cuenta = x.cuenta; pintarOrden(); }
           S.v = ""; sondear();
         }).catch(function () { toast("Sin conexión: el cambio NO se guardó. Vuelve a intentar.", "mal"); actualizarPie(); });
       }
@@ -1774,7 +1862,6 @@
     if (esPseudo(mesa)) { S.mesa = mesa; S.vista = "carta"; S.q = ""; S.cuenta = { pedidos: [], total: 0 }; ultimaMesaN = "-"; pintar(); window.scrollTo(0, 0); return Promise.resolve(); }
     var mu = mesaDe(mesa);
     if (mu && mu.unidaA) { toast("La mesa " + mesa + " está unida a la mesa " + mu.unidaA + ": se abre la cuenta de la mesa " + mu.unidaA + ".", "ok"); mesa = mu.unidaA; }
-    if (pendiente(/^cobrar$/, "mesa", mesa)) { toast("Cobro pendiente.", "mal"); return Promise.resolve(); }
     S.mesa = String(mesa); S.vista = "carta"; S.q = "";
     var m = mesaDe(mesa); ultimaMesaN = firmaMesa(m); S.cuenta = m ? cuentaDeMesa(m) : null;
     pintar(); window.scrollTo(0, 0);
@@ -1788,7 +1875,6 @@
     return api({ mz: "cuenta", t: S.t, mesa: mesa }).then(function (r) {
       if (mesa !== S.mesa || stamp !== revisionCola) return;
       S.cuenta = r.ok ? r : { pedidos: [], total: 0 };
-      aplicarPendientes(S.cuenta.pedidos);
       var ae = document.activeElement;
       if (!(ae && ae.closest && ae.closest(".orden textarea"))) pintarOrden();
     }).catch(function () { toast("No se pudo leer la cuenta de la mesa.", "mal"); });
@@ -1966,7 +2052,9 @@
      en el equipo (pg-cola1): sobrevive a recargar y desaparece solo cuando el servidor confirma (entonces lo trae la cuenta real). */
   function hhmm() { var d = new Date(Date.now() + (S.desfase || 0) - 5 * 3600000); return ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2); }
   function operacionesVisibles() {
-    return confirmadas.filter(function (it) { return it.o.t === S.t; }).concat(colaPropia().filter(function (it) { return !it.error; }));
+    return confirmadas.filter(function (it) { return it.o.t === S.t; }).concat(colaPropia().filter(function (it) {
+      return !it.error && !requiereConfirmacionCobro(it.o);
+    }));
   }
   function hayProvisional(mesa) {
     return colaPropia().some(function (it) { return !it.error && it.o.mz === "pedido" && it.o.vista && colaClaves(it.o).indexOf(String(mesa)) >= 0; });
@@ -1976,29 +2064,58 @@
       var o = it.o, v = o.vista, local = o.localVista;
       if (colaClaves(o).indexOf(String(mesa)) < 0) return;
       if (o.mz === "pedido" && v) {
-        var real = it.r && it.r.id;
+        var real = it.r && (it.r.id || it.r.numero);
         if (cu && (cu.pedidos || []).some(function (p) { return (real && String(p.id) === String(real)) || p.cid === o.cid; })) return;
         cu = cu || { mesa: mesa, pedidos: [], total: 0 };
-        var p = { id: "", numero: "…", hora: v.h, mozo: v.m || "", estado: "Pendiente", total: v.s, ts: o.fechaCola || Date.now(), falta: (v.lineas || [v]).length, entregado: [], lineas: v.lineas || [{ t: v.t, s: v.s }] };
+        var p = { id: real || "", numero: it.r && (it.r.nd || it.r.num_dia || it.r.numero) || "…", cid: o.cid, hora: v.h, mozo: v.m || "", estado: real ? "Nuevo" : "Pendiente", total: v.s, ts: o.fechaCola || Date.now(), falta: (v.lineas || [v]).length, entregado: [], lineas: v.lineas || [{ t: v.t, s: v.s }] };
         cu = Object.assign({}, cu, { pedidos: (cu.pedidos || []).concat(p), total: r2((cu.total || 0) + v.s) });
         if (cu.saldo != null) cu.saldo = r2(cu.saldo + v.s);
       }
       if (!cu) return;
-      if (o.mz === "modolinea" || o.mz === "l_estado" || o.mz === "l_elimped") {
+      if (o.mz === "entregar") {
+        cu = Object.assign({}, cu, { pedidos: cu.pedidos.map(function (p) {
+          if (String(p.id) !== String(o.id)) return p;
+          var ent = new Set(p.entregado || []);
+          o.lineas.forEach(function (i) { if (o.valor) ent.add(i); else ent.delete(i); });
+          var copia = Object.assign({}, p);
+          ajustarPedido(copia, Array.from(ent));
+          return copia;
+        }) });
+      }
+      if (o.mz === "modolinea" || o.mz === "l_estado" || o.mz === "l_elimped" || (o.mz === "qrpedido" && o.op === "rechazar")) {
         var anterior = (cu.pedidos || []).find(function (p) { return String(p.id) === String(o.id); });
         if (!anterior) return;
-        var quitar = o.mz === "l_elimped" || o.estado === "Cancelado";
-        var cambio = o.mz === "modolinea" ? { lineas: anterior.lineas.map(function (l, i) { return i === o.i ? Object.assign({}, l, { llevar: o.llevar }) : l; }) } : { estado: o.estado };
+        var quitar = o.mz === "l_elimped" || o.mz === "qrpedido" || o.estado === "Cancelado";
+        var cambio = o.mz === "modolinea" ? { lineas: (anterior.lineas || []).map(function (l, i) { return i === o.i ? Object.assign({}, l, { llevar: o.llevar }) : l; }) } : { estado: o.estado };
+        if (o.mz === "l_estado" && o.estado === "Entregado") {
+          cambio.entregado = (anterior.lineas || []).map(function (_, i) { return i; });
+          cambio.falta = 0;
+        }
         cu = Object.assign({}, cu, { pedidos: cu.pedidos.filter(function (p) { return !quitar || p !== anterior; }).map(function (p) { return p === anterior ? Object.assign({}, p, cambio) : p; }) });
         if (quitar) { cu.total = r2(cu.total - anterior.total); if (cu.saldo != null) cu.saldo = r2(cu.saldo - anterior.total); }
       }
-      if (o.mz === "cobrar") cu = Object.assign({}, cu, { pedidos: [], total: 0, pagado: 0, saldo: 0 });
+      if (o.mz === "l_ajustar") {
+        var ped = cu.pedidos.find(function (p) { return String(p.id) === String(o.id); });
+        if (ped && local && local.pedido) {
+          var total = local.pedido.total, diferencia = total - ped.total;
+          cu = Object.assign({}, cu, { total: r2(cu.total + diferencia), pedidos: cu.pedidos.map(function (p) {
+            return p === ped ? Object.assign({}, p, { total: total, ajuste: o.tipo === "quitar" ? 0 : r2(total - (local.pedido.totalOriginal || ped.total)), totalOriginal: local.pedido.totalOriginal, ajusteMotivo: o.motivo }) : p;
+          }) });
+          if (cu.saldo != null) cu.saldo = r2(cu.saldo + diferencia);
+        }
+      }
+      if (o.mz === "cobrar") cu = Object.assign({}, cu, { pedidos: [], total: 0, pagado: 0, saldo: 0, pagos: [], pagadoItems: [], adelantoReserva: 0 });
       if (o.mz === "cobrarparcial") {
         var importe = o.pagos.reduce(function (a, p) { return a + Number(p.monto || 0); }, 0);
         var pagado = it.r && it.r.pagado != null ? it.r.pagado : Math.max(cu.pagado || 0, r2((o.localVista && o.localVista.pagadoAntes || 0) + importe));
-        cu = Object.assign({}, cu, { pagado: pagado, saldo: r2(cu.total - pagado) });
+        var parte = o.parte || {}, base = cu.pagos || [];
+        var pagos = (cu.pagado || 0) >= pagado ? base : base.concat(o.pagos.map(function (p) {
+          return Object.assign({}, p, { etiqueta: parte.etiqueta, modo: parte.modo, k: parte.k, n: parte.n });
+        }));
+        var items = Array.from(new Set((cu.pagadoItems || []).concat(parte.items || [])));
+        cu = Object.assign({}, cu, { pagado: pagado, saldo: r2(cu.total - pagado), pagos: pagos, pagadoItems: items });
       }
-      if (local && local.pedido) {
+      if (local && local.pedido && /^(editarpedido|l_editar)$/.test(o.mz)) {
         var anterior = (cu.pedidos || []).find(function (p) { return String(p.id) === String(o.id); });
         if (!anterior) return;
         var delta = local.pedido.total - anterior.total;
@@ -2009,24 +2126,101 @@
     });
     return cu;
   }
+  function cuentaMesaVisible(cu, mesa) {
+    var ops = operacionesVisibles();
+    if (ops.some(function (it) {
+      return /^(juntar|separar|moverpedido|l_reabrir|l_elimcobro)$/.test(it.o.mz) && colaClaves(it.o).indexOf(String(mesa)) >= 0;
+    })) {
+      var m = (renderizandoCola ? S.mesas : mesasVisibles(ops)).find(function (m) { return String(m.mesa) === String(mesa); });
+      if (m) return cuentaDeMesa(m);
+    }
+    return conOptimistas(cu, mesa, ops);
+  }
   function mesasVisibles(ops) {
-    return S.mesas.map(function (m) {
-      var propias = ops.filter(function (it) { return colaClaves(it.o).indexOf(String(m.mesa)) >= 0; });
-      if (!propias.length) return m;
-      var base = cuentaDeMesa(m), cu = conOptimistas(base, m.mesa, propias);
+    var mesas = S.mesas;
+    if (renderizandoCola) return mesas;
+    ops.forEach(function (operacion) {
+      mesas = proyectarMesa(mesas, operacion);
+    });
+    return mesas;
+  }
+  function proyectarMesa(mesas, operacion) {
+    mesas = mesas.map(function (m) {
+      if (colaClaves(operacion.o).indexOf(String(m.mesa)) < 0) return m;
+      var o = operacion.o;
+      var base = cuentaDeMesa(m), cu = conOptimistas(base, m.mesa, [operacion]);
       var vista = cu === base ? m : Object.assign({}, m, cu, { n: cu.pedidos.length });
-      propias.forEach(function (it) {
-        var o = it.o;
-        if (o.mz === "cobrar") vista = Object.assign({}, vista, { estado: "libre", porServir: 0, atiende: null, personas: 0 });
-        if (o.mz === "pedido" && m.estado === "libre") vista = Object.assign({}, vista, { estado: "cocina", atiende: m.atiende || S.mozo });
-        if (o.mz === "ocupar") vista = Object.assign({}, vista, { estado: "sentada", atiende: m.atiende || S.mozo, personas: o.personas || m.personas });
-        if (o.mz === "pedircuenta" && vista.estado !== "libre") vista = Object.assign({}, vista, { estado: "cuenta" });
-        if (o.mz === "liberar") vista = Object.assign({}, vista, { estado: "libre", personas: 0, atiende: null });
-        if (o.mz === "pasar") vista = Object.assign({}, vista, { atiende: (S.turno && S.turno.mozos || []).find(function (x) { return String(x.id) === String(o.a); }) || null });
-        if (o.mz === "personas") vista = Object.assign({}, vista, { personas: o.personas });
-      });
+      if (/^(entregar|l_estado|l_elimped|l_editar|editarpedido)$/.test(o.mz)) {
+        vista = Object.assign({}, vista);
+        ajustarMesa(vista);
+      }
+      if (o.mz === "qraprobar" && vista.qr) vista = Object.assign({}, vista, { qr: Object.assign({}, vista.qr, { aprobada: true, porAprobar: [], porAprobarIds: [] }) });
+      if (o.mz === "qrpedido" && vista.qr) {
+        var ids = (vista.qr.porAprobarIds || []).filter(function (p) { return String(p.id) !== String(o.id); });
+        vista = Object.assign({}, vista, { qr: Object.assign({}, vista.qr, { aprobada: vista.qr.aprobada || o.op === "aprobar",
+          porAprobarIds: ids, porAprobar: ids.map(function (p) { return p.n; }) }) });
+      }
+      if ((o.mz === "l_reabrir" || o.mz === "l_elimcobro") && o.localVista && o.localVista.reabrir && vista.estado === "libre") {
+        var cuenta = o.localVista.reabrir;
+        var recuperados = (cuenta.pedidos || []).map(function (p) { return Object.assign({}, p, { id: p.id || p.numero }); });
+        if (recuperados.length) vista = Object.assign({}, vista, { estado: "servida", total: cuenta.consumo, n: recuperados.length, pedidos: recuperados, saldo: cuenta.consumo, ts: o.fechaCola });
+      }
+      if (o.mz === "qrcerrar") vista = Object.assign({}, vista, { qr: null });
+      if (o.mz === "cobrar") vista = Object.assign({}, vista, { estado: "libre", porServir: 0, atiende: null, personas: 0 });
+      if (o.mz === "pedido" && o.personas) vista = Object.assign({}, vista, { personas: o.personas });
+      if (o.mz === "pedido" && /^(libre|sentada)$/.test(vista.estado)) vista = Object.assign({}, vista, { estado: o.localVista && o.localVista.sinCocina ? "servida" : "cocina", atiende: m.atiende || S.mozo });
+      if (o.mz === "ocupar") vista = Object.assign({}, vista, { estado: vista.estado === "libre" ? "sentada" : vista.estado, ts: vista.ts || o.fechaCola, atiende: o.forzar ? S.mozo : vista.atiende || S.mozo, personas: o.personas || vista.personas });
+      if (o.mz === "pedircuenta" && vista.estado !== "libre") vista = Object.assign({}, vista, { estado: "cuenta" });
+      if (o.mz === "liberar" && !vista.n) vista = Object.assign({}, vista, { estado: "libre", personas: 0, atiende: null });
+      if (o.mz === "pasar") vista = Object.assign({}, vista, { atiende: (S.turno && S.turno.mozos || []).find(function (x) { return String(x.id) === String(o.a); }) || null });
+      if (o.mz === "personas") vista = Object.assign({}, vista, { personas: o.personas, estado: vista.estado === "libre" ? "sentada" : vista.estado });
       return vista;
     });
+    function buscar(id) { return mesas.find(function (m) { return String(m.mesa) === String(id); }); }
+    function cambiar(id, datos) { mesas = mesas.map(function (m) { return String(m.mesa) === String(id) ? Object.assign({}, m, datos) : m; }); }
+    function pedidos(m, lista) {
+      var datos = { pedidos: lista, n: lista.length, total: r2(lista.reduce(function (n, p) { return n + (Number(p.total) || 0); }, 0)) };
+      datos.saldo = r2(datos.total - (m.pagado || 0));
+      datos.estado = lista.length && m.estado === "libre" ? "cocina" : m.estado;
+      ajustarMesa(datos);
+      cambiar(m.mesa, datos);
+    }
+    [operacion].forEach(function (it) {
+      var o = it.o, origen = buscar(o.mesaCola || o.mesa);
+      if (!origen) return;
+      if (o.mz === "moverpedido") {
+        var destino = buscar(o.a), p = (origen.pedidos || []).find(function (p) { return String(p.id) === String(o.id); });
+        if (!destino || !p || destino === origen) return;
+        pedidos(origen, origen.pedidos.filter(function (x) { return x !== p; }));
+        pedidos(destino, (destino.pedidos || []).concat(Object.assign({}, p, { de: destino.mesa })));
+      }
+      if (o.mz === "juntar") {
+        var lista = (origen.pedidos || []).slice(), unidas = (origen.unidas || []).slice();
+        (o.mesas || []).forEach(function (id) {
+          var m = buscar(id);
+          if (!m || m.unidaA) return;
+          unidas.push(m.mesa);
+          (m.pedidos || []).forEach(function (p) { lista.push(Object.assign({}, p, { de: p.de || m.mesa })); });
+          cambiar(id, { unidaA: origen.mesa, estado: "unida" });
+        });
+        pedidos(origen, lista);
+        cambiar(origen.mesa, { unidas: unidas });
+      }
+      if (o.mz === "separar" && origen.unidas && origen.unidas.length) {
+        var restantes = (origen.pedidos || []).slice();
+        origen.unidas.forEach(function (id) {
+          var m = buscar(id);
+          if (!m) return;
+          var propios = restantes.filter(function (p) { return String(p.de) === String(id); });
+          restantes = restantes.filter(function (p) { return propios.indexOf(p) < 0; });
+          pedidos(Object.assign({}, m, { estado: propios.length ? "cocina" : "libre" }), propios);
+          cambiar(id, { unidaA: null });
+        });
+        pedidos(origen, restantes);
+        cambiar(origen.mesa, { unidas: [] });
+      }
+    });
+    return mesas;
   }
   function externosVisibles(ops) {
     var base = S.externos.map(function (x) {
@@ -2034,13 +2228,22 @@
         var o = it.o;
         if (String(o.id) !== String(x.id)) return;
         if (o.mz === "l_estado") x = Object.assign({}, x, { estado: o.estado });
+        if (o.mz === "l_reparto_auto_asignar" && o.localVista && o.localVista.despachar && (!it.r || it.r.asignado)) {
+          x = Object.assign({}, x, { estado: "En camino" });
+        }
         if (o.mz === "l_aceptar") x = Object.assign({}, x, { estado: x.estado === "Nuevo" && x.pe !== "Por verificar" ? "Confirmado" : x.estado, acep: true });
-        if (o.mz === "l_pago") x = Object.assign({}, x, { pagado: true, pe: "Confirmado", estado: x.estado === "Nuevo" ? "Confirmado" : x.estado });
+        if (o.mz === "l_pago" && it.r) x = Object.assign({}, x, { pagado: true, pe: "Confirmado", estado: x.estado === "Nuevo" ? "Confirmado" : x.estado });
+        if (o.mz === "metodo" || o.mz === "l_ppago") x = Object.assign({}, x, { pago: o.metodo });
+        if (o.mz === "qrpedido" && o.op === "aprobar") x = Object.assign({}, x, { acep: true, estado: "Confirmado" });
+        if (o.mz === "l_editar" && o.localVista && o.localVista.pedido) {
+          var p = o.localVista.pedido, total = p.total;
+          x = Object.assign({}, x, { total: total, aCobrar: r2(total + (x.costo || 0)), lineas: p.lineas.map(function (l) { return Object.assign({}, l, { e: l.t }); }) });
+        }
         if (o.mz === "cobrarext") x = Object.assign({}, x, { pagado: true });
         if (o.mz === "entregarext") x = Object.assign({}, x, { estado: "Entregado" });
       });
       return x;
-    }).filter(function (x) { return !ops.some(function (it) { return it.o.mz === "l_elimped" && String(x.id) === String(it.o.id); }); });
+    }).filter(function (x) { return !ops.some(function (it) { return (it.o.mz === "l_elimped" || (it.o.mz === "qrpedido" && it.o.op !== "aprobar")) && String(x.id) === String(it.o.id); }); });
     ops.forEach(function (it) {
       var o = it.o, real = it.r && it.r.id;
       if (o.mz !== "externo" || !o.localVista || base.some(function (x) { return (real && String(x.id) === String(real)) || x.cid === o.cid; })) return;
@@ -2051,13 +2254,15 @@
   var renderizandoCola = false;
   function renderConCola(render) {
     if (renderizandoCola) return render();
-    var mesas = S.mesas, externos = S.externos, ops = operacionesVisibles();
+    var mesas = S.mesas, externos = S.externos, avisos = S.avisos, ops = operacionesVisibles();
     if (!ops.length) return render();
     S.mesas = mesasVisibles(ops); S.externos = externosVisibles(ops);
+    S.avisos = avisos.filter(function (a) { return !ops.some(function (it) { return it.o.mz === "atender" && String(it.o.id) === String(a.id); }); });
     renderizandoCola = true;
-    try { return render(); } finally { renderizandoCola = false; S.mesas = mesas; S.externos = externos; }
+    try { return render(); } finally { renderizandoCola = false; S.mesas = mesas; S.externos = externos; S.avisos = avisos; }
   }
   function refrescarProyeccion() {
+    if (proyectarAgotados() && document.querySelector(".prods")) pintarProductos();
     if (S.vista === "carta") { pintarOrden(); if (S.mesa) renderConCola(parchearSalon); }
     else if (!capa.classList.contains("on")) pintar();
     else S.redibujar = true;
@@ -2065,21 +2270,12 @@
   function agregarDirecto(mesa, l, it) {
     var sub = r2((l.unit || 0) * l.cant);
     var vista = { t: (l.llevar ? "Llevar · " : "") + l.cant + "× " + (nombreEs(it) || l.n) + (l.tam ? " " + tamEs(l.tam) : ""), s: sub, h: hhmm(), m: (S.mozo && S.mozo.nombre) || "", ts: Date.now() };
-    function devolver(msg) {   // no entró: queda en la orden para enviarla a mano, así no se pierde
-      var cc = carros[mesa] = carros[mesa] || []; cc.push(l); guardarCarros(); pintarOrden();
-      toast(msg + " Quedó en la orden: envíala.", "mal");
-    }
-    // va al instante por la cola guardada en el equipo (idem): si se recarga la app, se reintenta sola y no se duplica
-    var pr = api({ mz: "pedido", t: S.t, mesa: mesa, notas: "", personas: 0, vista: vista,
-      items: [{ id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: l.mitad || "", llevar: l.llevar ? true : undefined }] });
-    toast("+" + l.cant + " " + nombreEs(it) + " → cuenta de la mesa " + mesa, "ok");
-    if (mesa === S.mesa) pintarOrden();
-    pr.then(function (r) {
-        if (!r || !r.ok) { if (!r || !r.limiteCola) devolver((r && r.error) || "No se pudo agregar."); return; }
+    optimista({ mz: "pedido", t: S.t, mesa: mesa, notas: "", personas: 0, vista: vista,
+      localVista: { sinCocina: true },
+      items: [{ id: l.id, tam: l.tam, salsa: l.salsa, cant: l.cant, nota: l.nota, ops: l.ops || {}, mitad: l.mitad || "", llevar: l.llevar ? true : undefined }] },
+      "Producto agregado a la cuenta", null, function (r) {
         if (r.cuenta && mesa === S.mesa) S.cuenta = r.cuenta;
-        var mm = mesaDe(mesa); if (mm && r.cuenta) { mm.pedidos = r.cuenta.pedidos; mm.total = r.cuenta.total; mm.n = r.cuenta.pedidos.length; if (mm.estado === "libre" || mm.estado === "sentada") { mm.estado = "servida"; if (!mm.atiende) mm.atiende = S.mozo; } }
-        pintar();
-      }, function (e) { if (!(e && e.ses)) devolver("No se pudo agregar."); else pintarOrden(); });
+      });
   }
   function agregar(it, sel) {
     var l = { id: it.id, n: it.n, tam: sel.tam || "", salsa: sel.salsa || "", ops: sel.ops || {}, nota: sel.nota || "", cant: sel.cant || 1, mitad: sel.mitad || "", unit: precioDe(it, sel) };
@@ -2235,20 +2431,20 @@
   }
   function cambiarAgotado(it, agotado, luego) {
     if (agotado && !confirm("¿Marcar " + it.n + " como AGOTADO? Nadie podrá pedirlo (mesa, QR ni delivery) hasta que lo desmarques.")) return;
-    if (it._salsa) it._salsa.agotado = agotado; else it.agotado = agotado;
-    SALSAS = SALSAS_TODAS.filter(function (x) { return !x.agotado; });
-    firmaAgot = null;
-    if (luego) luego();
-    if (document.querySelector(".prods")) pintarProductos();
-    accionMozo({ mz: "agotado", t: S.t, id: it.id, agotado: agotado }).then(function (r) {
-      if (!r.ok) { toast(r.error || "No se pudo guardar.", "mal"); return; }
-      toast((agotado ? it.n + " agotado" : "✓ " + it.n + " disponible otra vez"), "ok"); S.v = "";
-    }).catch(function () { toast("Sin conexión: no se guardó.", "mal"); });
+    guardarDisponibilidad(it, agotado, "", luego);
+  }
+  function guardarDisponibilidad(it, agotado, tam, luego, local) {
+    var o = local ? { mz: "l_disp", t: S.t, id: it.id, disponible: !agotado } : { mz: "agotado", t: S.t, id: it.id, tam: tam || undefined, agotado: agotado };
+    optimista(o,
+      agotado ? "Marcado como agotado" : "Marcado como disponible", function () {
+        if (proyectarAgotados() && document.querySelector(".prods")) pintarProductos();
+        if (luego) luego();
+      });
   }
 
   /* ---------- columna del pedido ---------- */
   function contenidoOrden() {   // pinta la cuenta real + lo agregado al instante que aún se está guardando
-    var real = S.cuenta; if (S.mesa && !esPseudo(S.mesa)) S.cuenta = conOptimistas(real, S.mesa);
+    var real = S.cuenta; if (S.mesa && !esPseudo(S.mesa)) S.cuenta = cuentaMesaVisible(real, S.mesa);
     try { return contenidoOrden0(); } finally { S.cuenta = real; }
   }
   function contenidoOrden0() {
@@ -2326,10 +2522,9 @@
       notas.value = (carros["_n" + S.mesa] || ""); notas.addEventListener("input", function () { carros["_n" + S.mesa] = notas.value; guardar(K.carros, carros); });
       pie.appendChild(notas);
       var bloq = c.map(function (l) { return motivoFase(prodDe(l.id), !!l.llevar, l.mitad); }).filter(Boolean)[0];
-      var enCola = S.enviando || hayEnvio(S.mesa);
+      var enCola = S.enviando;
       var env = btn(!bloq ? "Enviar a cocina · " + soles(totalCarro()) : "No se puede enviar", "btn prim", enviar);
       env.disabled = enCola || !!bloq;
-      if (enCola) PG_SPINNER(env, "Pedido pendiente");
       if (bloq) pie.appendChild(h("p", "err", bloq));
       pie.appendChild(env);
     } else if (S.cuenta && S.cuenta.pedidos.length) {
@@ -2345,6 +2540,9 @@
     return w;
   }
   function pintarOrden() {
+    return renderConCola(pintarOrdenBase);
+  }
+  function pintarOrdenBase() {
     var o = document.querySelector(".carta > .orden");
     if (o) o.replaceWith(contenidoOrden());
     var continuar = document.querySelector(".lc-continuar");
@@ -2372,17 +2570,21 @@
   }
 
   var omitidas = {}, personasPend = {};
-  function hayEnvio(mesa) {
-    var cola = colaLeer();
-    return Object.keys(cola).some(function (k) {
-      var o = cola[k].o;
-      return !cola[k].error && o && o.t === S.t && o.mz === "pedido" && o.borrador && o.mesa === mesa;
-    });
-  }
   function retirarBorrador(b) {
     if (JSON.stringify(carros[b.clave]) !== JSON.stringify(b.lineas) || (carros["_n" + b.clave] || "") !== b.notas) return false;
     delete carros[b.clave]; delete carros["_n" + b.clave]; guardarCarros();
     return true;
+  }
+  function retirarBorradorRestaurado(b) {
+    var c = carros[b.clave] || [];
+    if (JSON.stringify(c.slice(0, b.lineas.length)) !== JSON.stringify(b.lineas)) return;
+    var restantes = c.slice(b.lineas.length);
+    if (restantes.length) carros[b.clave] = restantes;
+    else {
+      delete carros[b.clave];
+      if (carros["_n" + b.clave] === b.notas) delete carros["_n" + b.clave];
+    }
+    guardarCarros();
   }
   function reponerBorrador(b) {
     carros[b.clave] = b.lineas.concat(carros[b.clave] || []);
@@ -2391,13 +2593,13 @@
     guardarCarros();
   }
   function enviar() {
-    var c = carro(); if (!c.length || S.enviando || hayEnvio(S.mesa)) return;
+    var c = carro(); if (!c.length || S.enviando) return;
     if (esPseudo(S.mesa)) { formExterno(S.mesa === DL ? "delivery" : "recojo"); return; }
-    var mesa = S.mesa, mm0 = mesaDe(mesa);
+    var mesa = S.mesa, mm0 = mesaDe(mesa), visible = cuentaMesaVisible(S.cuenta, mesa);
     // primer pedido de la mesa: preguntar cuántas personas son (se puede omitir)
-    if (mm0 && !mm0.llevar && !mm0.personas && !mm0.n && !omitidas[mesa]) {
+    if (mm0 && !mm0.llevar && !mm0.personas && !personasPend[mesa] && !(visible && visible.pedidos.length) && !omitidas[mesa]) {
       // las personas viajan dentro del mismo pedido (así el servidor agrega el pan al ajo de cortesía sin falta)
-      pedirPersonas(mesa, function (n) { if (n) { mm0.personas = n; personasPend[mesa] = n; } else omitidas[mesa] = true; enviar(); }, true);
+      pedirPersonas(mesa, function (n) { if (n) personasPend[mesa] = n; else omitidas[mesa] = true; enviar(); }, true);
       return;
     }
     var malF = c.map(function (l) { return motivoFase(prodDe(l.id), !!l.llevar, l.mitad); }).filter(Boolean)[0];
@@ -2410,14 +2612,14 @@
     var suma = totalCarro();
     cuerpo.vista = { s: suma, lineas: c.map(function (l) { return { t: l.cant + "× " + l.n, s: r2(l.cant * l.unit) }; }), h: hhmm(), m: S.mozo.nombre, ts: Date.now() };
     var ventanaPedido = modalPedido && capa.firstChild;
-    accionMozo(cuerpo, "Pedido enviado", function () {
+    optimista(cuerpo, "Pedido enviado", function () {
       retirarBorrador(borrador);
       delete personasPend[mesa];
       S.enviando = false;
       if (ventanaPedido && ventanaPedido === capa.firstChild) cerrarModal();
       pintarOrden();
     }).then(function (r) {
-      if (!r.ok) { toast(r.error || "No se pudo enviar.", "mal"); pintarOrden(); return; }
+      if (!r.ok) { S.enviando = false; pintarOrden(); return; }
       if (r.cuenta && mesa === S.mesa) S.cuenta = r.cuenta;
       // al instante: la mesa queda ocupada (a mi nombre si estaba libre); el sondeo trae el estado real
       var mm = mesaDe(mesa);
@@ -2432,7 +2634,6 @@
       pintar(); sondear();
     }).catch(function () {
       S.enviando = false; pintarOrden();
-      toast("No se pudo enviar.", "mal");
     });
   }
 
@@ -2443,16 +2644,18 @@
      · Cada ventana trae su clave (cid): si se reintenta por mala señal, el servidor no registra el cobro dos veces. */
   function cobrar(sugerido, reintento, division, parte, luego) {
     if (!division) { var avc = S.avisos.filter(function (a) { return a.motivo === "cuenta" && String(a.mesa) === String(S.mesa) && a.division && a.division.length > 1; })[0]; if (avc) { division = avc.division; sugerido = sugerido || avc.detalle; } }
-    if (pendiente(/^pedircuenta$/, "mesa", S.mesa)) { toast("Comanda pendiente.", "mal"); return; }
-    if (pendiente(/^cobrar(?:parcial)?$/, "mesa", S.mesa)) { toast("Cobro pendiente.", "mal"); return; }
-    if (hayProvisional(S.mesa)) { toast(PG_SPINNER(null, "Guardando producto"), "ok"); return; }
+
     if (!S.cuenta) { if (!reintento) cargarCuenta().then(function () { cobrar(sugerido, true, division, parte, luego); }); return; }
-    if (!S.cuenta.pedidos.length) { toast("La mesa " + S.mesa + " no tiene cuenta abierta.", "mal"); return; }
+    var cuentaCobro = cuentaMesaVisible(S.cuenta, S.mesa);
+    if (!cuentaCobro || !cuentaCobro.pedidos.length) { toast("La mesa " + S.mesa + " no tiene cuenta abierta.", "mal"); return; }
     if (!comandaImpresa(S.mesa)) { toast("Primero imprime la comanda de la mesa " + S.mesa + ".", "mal"); pintarOrden(); return; }
     if (!reintento && carro().length && !confirm("Hay platos sin enviar a cocina en esta mesa. ¿Cobrar igual? (no se incluyen en la cuenta)")) return;
     var mesaCobro = S.mesa;
-    var idsCuenta = (S.cuenta.pedidos || []).filter(function (p) { return p.id; }).map(function (p) { return p.id; });   // copia al abrir: si la cuenta cambia, el servidor responde cambio:true
-    var total = S.cuenta.total, saldo = S.cuenta.saldo != null ? S.cuenta.saldo : total, pagadoAntes = S.cuenta.pagado || 0, metodos = S.metodos, cid = uid();
+    var idsCuenta = cuentaCobro.pedidos.filter(function (p) { return p.id; }).map(function (p) { return p.id; });
+    var referenciasCobro = cuentaCobro.pedidos.filter(function (p) { return !p.id && p.cid; }).map(function (p) { return p.cid; });
+    var registrado = (S.cuenta.pagos || []).reduce(function (n, p) { return n + (Number(p.monto) || 0); }, 0);
+    var conAdelanto = Number(S.cuenta.adelantoReserva) > 0 || r2((S.cuenta.pagado || 0) - registrado) > 0;
+    var total = cuentaCobro.total, saldo = cuentaCobro.saldo != null ? cuentaCobro.saldo : total, pagadoAntes = cuentaCobro.pagado || 0, metodos = S.metodos, cid = uid();
     var credito = esLocalRol() && window.PG_LOCAL && window.PG_LOCAL.camposCredito ? window.PG_LOCAL.camposCredito() : null;
     if (credito) metodos = metodos.concat("Crédito");
     var objetivo = parte ? Math.min(parte.monto, saldo) : saldo;   // lo que se cobra en esta ventana
@@ -2467,7 +2670,7 @@
     /* ¿qué pasaría al registrar? "total" = cierra la cuenta; "parcial" = queda saldo; "" = montos no válidos todavía */
     function modo() {
       var s = suma();
-      if (s <= 0.009) return "";
+      if (s <= 0.009) return saldo <= 0.009 && S.cuenta.adelantoReserva > 0 ? "total" : "";
       if (Math.abs(s - saldo) < 0.01) return "total";
       if (parte) return Math.abs(s - objetivo) < 0.01 ? "parcial" : "";
       return s < saldo ? "parcial" : "";
@@ -2573,7 +2776,7 @@
     var enviando = false;
     ok = btn("✓ Registrar cobro", "btn azul", function () {
       var m = modo();
-      if (enviando || pendiente(/^cobrar(?:parcial)?$/, "mesa", mesaCobro)) return;
+      if (enviando) return;
       if (pagos.some(function (p) { return !p.metodo && (Number(p.monto) || 0) > 0; })) { err.textContent = "Elige el método de cada pago."; return; }
       if (!m) { err.textContent = parte ? "Los montos deben sumar " + soles(objetivo) + " (la parte de " + (parte.etiqueta || "esta persona") + ")." : "Los montos deben sumar " + soles(saldo) + " (o menos, para un pago parcial)."; return; }
       if (m === "total" && comp.tipo === "Factura" && (!/^\d{11}$/.test(comp.doc.replace(/\D/g, "")) || comp.razon.trim().length < 3)) { err.textContent = "Para factura escribe el RUC (11 dígitos) y la razón social."; return; }
@@ -2583,12 +2786,19 @@
       var deuda = envio.filter(function (p) { return p.metodo === "Crédito"; });
       var datosCredito = deuda.length && credito ? credito.leer() : null;
       if (deuda.length && (!datosCredito || deuda.some(function (p) { return p.propina > 0; }))) { err.textContent = "Completa el crédito y quita su propina."; return; }
-      enviando = true; ok.disabled = true; PG_SPINNER(ok, "Guardando");
-      accionMozo({ mz: m === "parcial" ? "cobrarparcial" : "cobrar", t: S.t, mesa: mesaCobro, total: total, pagos: envio, credito: datosCredito, idem: cid, cid: cid, comp: m === "total" && comp.tipo ? comp : null, ids: idsCuenta, pagadoAntes: pagadoAntes, localVista: { pagadoAntes: pagadoAntes },
-        parte: parte ? { modo: parte.modo, etiqueta: parte.etiqueta, items: parte.items || [], k: parte.k || 0, n: parte.n || 0 } : (m === "parcial" ? { modo: "persona", etiqueta: "Pago parcial" } : null) }, m === "parcial" ? "Pago registrado" : "Cobro registrado", function () {
+      function cerrarCobro() {
         cerrarModal();
         if (m === "total") { delete divEstado[mesaCobro]; S.vista = "mesas"; pintar(); }
-      }).then(function (r) {
+      }
+      var electronico = m === "total" && !!comp.tipo, requiereConfirmacion = electronico || conAdelanto;
+      enviando = true;
+      if (requiereConfirmacion) { ok.disabled = true; PG_SPINNER(ok, electronico ? "Enviando a SUNAT" : "Confirmando adelanto"); }
+      (requiereConfirmacion ? accionMozo : optimista)({ mz: m === "parcial" ? "cobrarparcial" : "cobrar", t: S.t, mesa: mesaCobro, total: total, pagos: envio, credito: datosCredito, idem: cid, cid: cid, comp: m === "total" && comp.tipo ? comp : null, ids: idsCuenta, referenciasCobro: referenciasCobro, conAdelanto: conAdelanto, pagadoAntes: pagadoAntes, localVista: { pagadoAntes: pagadoAntes },
+        parte: parte ? { modo: parte.modo, etiqueta: parte.etiqueta, items: parte.items || [], k: parte.k || 0, n: parte.n || 0 } : (m === "parcial" ? { modo: "persona", etiqueta: "Pago parcial" } : null) }, m === "parcial" ? "Pago registrado" : "Cobro registrado", requiereConfirmacion ? null : cerrarCobro).then(function (r) {
+        if (requiereConfirmacion) {
+          if (r.ok) cerrarCobro();
+          else { ok.disabled = false; pintarResumen(); err.textContent = r.error || "No se pudo confirmar el cobro."; }
+        }
         if (r.ok && datosCredito) window.PG_LOCAL.refrescarCreditos();
         enviando = false;
         if (!r.ok) {
@@ -2956,10 +3166,7 @@
   function entregarExtUI(x) {
     if (x.pendiente || pendiente(/^entregarext$/, "id", x.id)) return;
     if (!x.pagado && !confirm("Este pedido todavía no está cobrado. ¿Marcarlo como entregado igual?")) return;
-    accionMozo({ mz: "entregarext", t: S.t, id: x.id }).then(function (r) {
-      if (!r.ok) { toast(r.error || "No se pudo marcar.", "mal"); return; }
-      x.estado = "Entregado"; toast("✓ Pedido #" + x.n + " entregado", "ok"); cerrarModal(); S.v = ""; sondear();
-    }).catch(function () { toast("Sin conexión.", "mal"); });
+    optimista({ mz: "entregarext", t: S.t, id: x.id }, "Pedido entregado", cerrarModal);
   }
   /* cobro de un pedido sin mesa: uno o varios métodos (pago mixto) y propina por método */
   function cobrarExt(x) {
@@ -2997,8 +3204,7 @@
       var deuda = pagos.filter(function (p) { return p.metodo === "Crédito" && (p.monto > 0 || p.propina > 0); });
       var datosCredito = deuda.length && credito ? credito.leer() : null;
       if (deuda.length && (!datosCredito || deuda.some(function (p) { return p.propina > 0; }))) { err.textContent = "Completa el crédito y quita su propina."; return; }
-      ok.disabled = true; PG_SPINNER(ok, "Guardando");
-      accionMozo({ mz: "cobrarext", t: S.t, id: x.id, idem: cid, cid: cid, credito: datosCredito, pagos: pagos.filter(function (p) { return (Number(p.monto) || 0) > 0 || (Number(p.propina) || 0) > 0; }) }, "Cobro registrado", cerrarModal).then(function (r) {
+      optimista({ mz: "cobrarext", t: S.t, id: x.id, idem: cid, cid: cid, credito: datosCredito, pagos: pagos.filter(function (p) { return (Number(p.monto) || 0) > 0 || (Number(p.propina) || 0) > 0; }) }, "Cobro registrado", cerrarModal).then(function (r) {
         if (!r.ok) { ok.disabled = false; ok.textContent = "✓ Registrar cobro"; err.textContent = r.error || "No se pudo cobrar."; return; }
         if (datosCredito) window.PG_LOCAL.refrescarCreditos();
         x.pagado = true; if (ok.isConnected) cerrarModal(); toast("✓ Cobrado " + soles(x.aCobrar) + " · pedido #" + x.n, "ok"); S.v = ""; sondear(); if (S.vista === "mesas") pintar();
@@ -3166,7 +3372,6 @@
   }
   window.PG_CLIENTES = { buscador: buscadorClientes, geocodificar: geocodificarDir, costo: function (zona, c) { return costoDelivery(zona, c); } };
   function formExterno(tipo) {
-    if (pendiente(/^externo$/, "tipo", tipo)) { toast("Pedido pendiente.", "mal"); return; }
     var c = carro(); if (!c.length) { toast("Agrega al menos un producto.", "mal"); return; }
     var del = tipo === "delivery", cid = uid(), sub = totalCarro(), borr = leer(K_CLI, {})[tipo] || {};
     var cuerpo = [], err = h("p", "err"), ok, st = { c: null, r: null, prog: !!borr.prog };
@@ -3192,6 +3397,27 @@
         .forEach(function (o) { var op = h("option", null, o[1]); op.value = o[0]; fZona.appendChild(op); });
       fCosto = inp("Solo si no hay ubicación o quieres otro costo", "number"); fCosto.inputMode = "decimal"; fCosto.step = "0.5"; fCosto.min = "0"; fCosto.max = "200";
       cuerpo.push(campo("Dirección *", fDir)); cuerpo.push(campo("Referencia", fRef));
+      // Piero 12-dic: direcciones usadas antes por este celular (solo en el panel del local): un toque las rellena; se pueden editar.
+      var zDirs = h("div", "chips dirs-prev"); cuerpo.push(zDirs);
+      if (LOCAL) {
+        var celDirs = "";
+        fCel.addEventListener("input", function () {
+          var c9 = fCel.value.replace(/\D/g, "").replace(/^51(?=9\d{8}$)/, "");
+          if (c9 === celDirs) return;
+          celDirs = c9; zDirs.textContent = "";
+          if (!/^9\d{8}$/.test(c9)) return;
+          api({ mz: "l_delivery_direcciones", t: S.t, telefono: c9 }).then(function (r) {
+            if (celDirs !== c9) return;   // respuesta tardía de otro número
+            var x = r && r.r ? r.r : r, l = (x && x.direcciones) || []; zDirs.textContent = "";
+            l.slice(0, 5).forEach(function (d) {
+              zDirs.appendChild(btn(d.direccion + (d.referencia ? " · " + d.referencia : ""), "chip", function () {
+                fDir.value = d.direccion || ""; fRef.value = d.referencia || ""; if (d.zona) fZona.value = d.zona;
+                fUbi.value = d.lat != null && d.lng != null ? d.lat + ", " + d.lng : ""; recalc();
+              }));
+            });
+          }).catch(function () {});
+        });
+      }
       cuerpo.push(campo("Envío", zCalc, "Busca la dirección en el mapa como la web y calcula el envío con la misma tarifa (redondeado hacia arriba)."));
       fDir.addEventListener("input", function () { if (fUbi.value) { fUbi.value = ""; st.urb = ""; recalc(); } });   // la dirección cambió: hay que volver a calcular
       cuerpo.push(campo("Zona (opcional)", fZona)); cuerpo.push(campo("Costo de delivery manual (S/)", fCosto));
@@ -3282,12 +3508,11 @@
         if (st.c) { body.lat = st.c.lat; body.lng = st.c.lng; }
         if (fCosto.value.trim() !== "") { body.costoManual = Number(fCosto.value); body.costoForzado = true; }
       }
-      ok.disabled = true; PG_SPINNER(ok, "Guardando");
       var borrador = { clave: S.mesa, lineas: c, notas: carros["_n" + S.mesa] || "" };
       body.borrador = borrador;
       body.localVista = { id: cid, pendiente: true, n: "…", hora: "ahora", ts: Date.now() + S.desfase, canal: tipo, nombre: nom, tel: cel, estado: "Confirmado", prog: body.programado,
         dir: body.direccion || "", ref: body.referencia || "", total: sub, costo: costo(), aCobrar: sub + costo(), pago: body.pago, origen: "mozo", lineas: c.map(function (l) { return { e: l.cant + " × " + nombreEs(prodDe(l.id)) }; }) };
-      accionMozo(body, "Pedido enviado", function () {
+      optimista(body, "Pedido enviado", function () {
         retirarBorrador(borrador);
         cerrarModal();
         S.pest = "llevar"; guardar(K.pest, "llevar"); S.vista = "mesas"; S.mesa = null; pintar();
@@ -3384,12 +3609,12 @@
   }
   /* Panel LOCAL (rol local): se carga local.js (layout de escritorio y módulos extra) y recibe el núcleo de esta app; si no carga, queda el panel del mozo. */
   function interno() {
-    return { S: S, C: C, embebido: !!embed, API: API, api: api, accionMozo: accionMozo, pendiente: pendiente, cuentaVisible: conOptimistas, hayProvisional: hayProvisional, operacionesVisibles: operacionesVisibles, h: h, btn: btn, soles: soles, norm: norm, leer: leer, guardar: guardar, r2: r2, uid: uid, toast: toast, abrirModal: abrirModal, cerrarModal: cerrarModal,
+    return { S: S, C: C, embebido: !!embed, API: API, api: api, accionMozo: accionMozo, optimista: optimista, revisionCola: function () { return revisionCola; }, pendiente: pendiente, cuentaVisible: cuentaMesaVisible, hayProvisional: hayProvisional, operacionesVisibles: operacionesVisibles, h: h, btn: btn, soles: soles, norm: norm, leer: leer, guardar: guardar, r2: r2, uid: uid, toast: toast, abrirModal: abrirModal, cerrarModal: cerrarModal,
       capa: capa, pintar: pintar, refrescar: refrescar, sondear: sondear, abrirMesa: abrirMesa, nuevoExterno: nuevoExterno, tocarMesa: tocarMesa, cobrarExt: cobrarExt,
       entregarExtUI: entregarExtUI, detalleExt: detalleExt, tarjetaExt: tarjetaExt, cargarLeaflet: cargarLeaflet, escHtml: escHtml, mapsUrl: mapsUrl, mapaSalon: mapaSalon,
       medirMapa: medirMapa, vistaMesas: vistaMesas, botonMesa: botonMesa, estadoMesa: estadoMesa, mesasSalon: mesasSalon, porServir: porServir, entregar: entregar,
-      PROD: PROD, SALSAS_TODAS: SALSAS_TODAS, sinCocina: sinCocina, nombreEs: nombreEs, tamEs: tamEs, cambiarAgotado: cambiarAgotado, ventanaAgotados: ventanaAgotados, segmento: segmento,
-      chips: chips, minDesde: minDesde, tsSalida: tsSalida, CLS_EST: CLS_EST, LL: LL, DL: DL, pitar: pitar, audio: audio, menuYo: menuYo, cobrar: cobrar, botonWa: botonWa, bloqueQr: bloqueQr, qrPendiente: qrPendiente, dividirCuenta: dividirCuenta, comandaImpresa: comandaImpresa, marcarImpresa: marcarImpresa, firmaCuenta: firmaCuenta, maxPersonas: maxPersonas, cargarCuenta: cargarCuenta, TXT_ESTADO: TXT_ESTADO,
+      PROD: PROD, SALSAS_TODAS: SALSAS_TODAS, sinCocina: sinCocina, nombreEs: nombreEs, tamEs: tamEs, cambiarAgotado: cambiarAgotado, guardarDisponibilidad: guardarDisponibilidad, ventanaAgotados: ventanaAgotados, segmento: segmento,
+      chips: chips, minDesde: minDesde, tsSalida: tsSalida, CLS_EST: CLS_EST, LL: LL, DL: DL, pitar: pitar, audio: audio, menuYo: menuYo, cobrar: cobrar, botonWa: botonWa, bloqueQr: bloqueQr, qrPendiente: qrPendiente, dividirCuenta: dividirCuenta, comandaImpresa: comandaImpresa, marcarImpresa: marcarImpresa, esperarComanda: esperarComanda, ventanaEnviado: ventanaEnviado, ventanaError: ventanaError, firmaCuenta: firmaCuenta, maxPersonas: maxPersonas, cargarCuenta: cargarCuenta, TXT_ESTADO: TXT_ESTADO,
       esPseudo: esPseudo, mesaDe: mesaDe, legadoLlevar: legadoLlevar, K: K, metodosCanal: metodosCanal, rucValido: rucValido, validarCompExt: validarCompExt, instalar: { disponible: function () { return !!instalarEv; },
         pedir: function () { var e = instalarEv; if (!e) return Promise.resolve(false); e.prompt(); return e.userChoice.then(function (c) { instalarEv = null; return c && c.outcome === "accepted"; }); }, instalada: instalada } };
   }
@@ -3405,7 +3630,16 @@
       if (embed) embed.listo();
     };
     sc.onerror = function () { if (embed) { embed.error("No se pudo cargar el panel local."); return; } toast("No se pudo cargar el panel local: se abre el panel del salón.", "mal"); iniciar(); };
-    document.head.appendChild(sc);
+    // Un enlace recién vinculado puede descubrir el rol local después de cargar el HTML.
+    var modulos = [["/cajero.js", "PG_APP_CAJERO"], ["/local-tienda.js", "PG_LOCAL_TIENDA"], ["/local-reservas.js", "PG_LOCAL_RESERVAS"]];
+    Promise.all(modulos.map(function (modulo) {
+      if (window[modulo[1]]) return;
+      return new Promise(function (resolve) {
+        var script = document.createElement("script");
+        script.src = modulo[0]; script.onload = script.onerror = resolve;
+        document.head.appendChild(script);
+      });
+    })).then(function () { document.head.appendChild(sc); });
   }
   if (S.t && S.mozo) {
     if (esAdmin()) pantallaAdmin();

@@ -399,8 +399,8 @@
       }).join("") + "</table></div></div>";
     h += '<h2 class="seccion-t">Flujo de caja<small>12 meses</small></h2><div class="tarjeta">' + gResultado12(c.flujo.map(function (f) { return { mes: f.mes, ventas: f.entradas, resultado: f.neto }; })).replace("Resultado operativo", "Flujo neto").replace(">Ventas<", ">Entradas<") +
       '<div class="tabla-scroll"><table class="tabla"><tr><th>Mes (S/)</th><th>Entradas</th><th>Salidas</th><th>Neto</th><th>Acum.</th></tr>' +
-      c.flujo.slice().reverse().map(function (f) { return '<tr title="Compras ' + soles(f.compras, 0) + " · gastos " + soles(f.gastos + f.cajaMenores, 0) + " · planilla " + soles(f.planilla, 0) + '"><td>' + esc(nombreMes(f.mes, true) + " " + f.mes.slice(2, 4)) + "</td><td>" + corto(f.entradas) + "</td><td>" + corto(f.salidas) + '</td><td class="' + (f.neto < 0 ? "neg" : "pos") + '">' + corto(f.neto) + "</td><td>" + corto(f.acumulado) + "</td></tr>"; }).join("") +
-      '</table></div><p class="nota">Entradas = lo cobrado (efectivo + digital). Salidas = compras pagadas + gastos pagados + planilla + gastos menores de caja.</p></div>';
+      c.flujo.slice().reverse().map(function (f) { return '<tr title="Compras ' + soles(f.compras, 0) + " · gastos " + soles(f.gastos + f.cajaMenores, 0) + " · remuneraciones pagadas " + soles(f.planilla, 0) + '"><td>' + esc(nombreMes(f.mes, true) + " " + f.mes.slice(2, 4)) + "</td><td>" + corto(f.entradas) + "</td><td>" + corto(f.salidas) + '</td><td class="' + (f.neto < 0 ? "neg" : "pos") + '">' + corto(f.neto) + "</td><td>" + corto(f.acumulado) + "</td></tr>"; }).join("") +
+      '</table></div><p class="nota">Entradas = lo cobrado (efectivo + digital). Salidas = compras pagadas + gastos pagados + sueldos y adelantos pagados + gastos menores de caja.</p></div>';
     h += '<h2 class="seccion-t">Cierres de caja<small>' + c.cierresConDiferencia + " con diferencia</small></h2><div class=\"tarjeta\">" +
       (c.cierres.length ? c.cierres.slice(0, 20).map(function (x) { return '<div class="fila"><div class="izq"><div class="t1">' + esc(fechaCorta(x.dia) + " · " + x.caja) + '</div><div class="t2">Esperado ' + soles(x.esperado) + " · contado " + soles(x.contado) + (x.responsable ? " · " + esc(x.responsable) : "") + '</div></div><div class="der ' + (Math.abs(x.diferencia) >= 1 ? (x.diferencia < 0 ? "neg" : "pos") : "") + '">' + soles(x.diferencia) + "</div></div>"; }).join("") : '<div class="vacio">Sin cierres en este periodo.</div>') + "</div>";
     return h;
@@ -437,7 +437,7 @@
     h += '<div class="tarjeta"><div class="tabla-scroll"><table class="tabla"><tr><th>Línea</th><th>Margen</th><th>Mes ant.</th><th>Costo</th><th>Receta</th></tr>' + ind.porLinea.map(function (l) {
       return "<tr><td>" + esc(l.nombre.split(" (")[0]) + "</td><td>" + pct(l.margenPct) + "</td><td>" + pct(l.margenPctAnterior) + "</td><td>" + pct(l.costoPct) + "</td><td>" + pct(l.cobertura) + "</td></tr>"; }).join("") + "</table></div></div>";
     h += '<h2 class="seccion-t">Administrar</h2>';
-    h += item("personal", "persona", "Personal y planilla", "Costo mensual: " + soles(d.personal.total, 0) + " · " + d.personal.personas.length + " personas");
+    h += item("personal", "persona", "Personal y remuneraciones", "Abrir en Administración");
     h += item("supuestos", "ajustes", "Supuestos", (d.revisado ? "Revisados" : "Por revisar") + " · IGV, % de costo, comisiones, beneficios");
     h += item("lineas", "mapa", "Líneas de negocio", "Qué sección o producto va a cada línea");
     h += item("exportar", "bajar", "Exportar para el contador", "CSV de ventas, resultados, gastos, compras, planilla…");
@@ -446,49 +446,6 @@
       h += item("salir", "salir", "Cerrar sesión", "Borra los datos guardados en este teléfono");
     }
     return h;
-  }
-  function vPersonal() {
-    var d = S.datos, P = d.personal, cat = d.catalogos;
-    var cuerpo = '<p class="nota" style="margin-top:-8px">' + esc(nombreMes(d.pl.mes)) + " · " + (P.fuente === "Turnos" ? "Calculado con Turnos × pago por hora (agrega personas para afinar)." : "Mensual/semanal: monto fijo. Diario y por hora: días u horas reales de Turnos si la persona está vinculada.") + "</p>" +
-      '<div class="tarjeta">' + (P.personas.length ? P.personas.map(function (p) {
-        return '<div class="fila"><div class="izq"><div class="t1">' + esc(p.persona) + '</div><div class="t2">' + esc((p.cargo ? p.cargo + " · " : "") + (cat.lineaNombre[p.linea] || p.linea).split(" (")[0] + " · " + p.modalidad + " " + soles(p.monto) + (p.modalidad === "hora" || p.modalidad === "diario" ? " × " + p.cantidad + (p.modalidad === "hora" ? " h" : " días") + (p.fuente === "turnos" ? " (turnos)" : " (estimado)") : "") + (p.beneficios ? " + beneficios " + p.beneficiosPct + "%" : "")) +
-          "</div>" + (String(p.id).indexOf("T-") === 0 ? "" : '<div class="acc" style="display:flex;gap:6px;margin-top:6px"><button class="btn sec chico" data-ped="' + esc(p.id) + '">Editar</button><button class="btn peligro chico" data-pbaja="' + esc(p.id) + '">Quitar</button></div>') + '</div><div class="der"><b>' + soles(p.total, 0) + "</b></div></div>";
-      }).join("") : '<div class="vacio">Sin personas registradas.</div>') + '<div class="fila"><div class="izq t1"><b>Total del mes</b></div><div class="der"><b>' + soles(P.total) + "</b></div></div></div>" +
-      '<button class="btn full" id="pNueva">Agregar persona</button>';
-    hoja("Personal y planilla", cuerpo, function (H, cerrar) {
-      H.querySelector("#pNueva").onclick = function () { cerrar(); formPersona(null); };
-      H.onclick = function (ev) {
-        var b = ev.target.closest("button"); if (!b) return;
-        var id = b.getAttribute("data-ped") || b.getAttribute("data-pbaja"); if (!id) return;
-        var p = P.personas.filter(function (x) { return x.id === id; })[0];
-        if (b.hasAttribute("data-ped")) { cerrar(); formPersona(p); return; }
-        if (!confirm("¿Quitar a " + p.persona + " de la planilla?")) return;
-        api({ accion: "personalBaja", id: id }).then(function () { cerrar(); toast("Listo."); cargar(true); }).catch(function (e) { toast(e.message, true); });
-      };
-    });
-  }
-  function formPersona(p) {
-    var d = S.datos, cat = d.catalogos; p = p || { persona: "", cargo: "", linea: "restaurante", modalidad: "mensual", monto: "", beneficiosPct: "", horas_mes: "", dias_mes: "", persona_id: "", desde: "", hasta: "", notas: "" };
-    var eq = d.personasEquipo || [];
-    var cuerpo = '<form id="fP"><label class="campo"><span>Nombre</span><input class="inp" id="pN" required maxlength="60" value="' + esc(p.persona) + '"></label>' +
-      '<div class="dos"><label class="campo"><span>Cargo</span><input class="inp" id="pC" maxlength="40" value="' + esc(p.cargo) + '"></label><label class="campo"><span>Línea</span><select class="inp" id="pL">' + opciones(cat.lineas, p.linea, cat.lineaNombre) + "</select></label></div>" +
-      '<div class="dos"><label class="campo"><span>Se le paga</span><select class="inp" id="pM">' + opciones(cat.modalidades, p.modalidad, { mensual: "Mensual", semanal: "Semanal", diario: "Por día", hora: "Por hora" }) + '</select></label><label class="campo"><span>Monto (S/)</span><input class="inp num" id="pMo" inputmode="decimal" required value="' + esc(p.monto) + '"></label></div>' +
-      '<label class="campo"><span>Vincular con el equipo (horas reales de Turnos)</span><select class="inp" id="pE"><option value="">— Sin vincular —</option>' + eq.map(function (m) { return '<option value="' + esc(m.id) + '"' + (m.id === p.persona_id ? " selected" : "") + ">" + esc(m.nombre + " (" + m.rol + ")") + "</option>"; }).join("") + "</select></label>" +
-      '<div class="dos"><label class="campo"><span>Horas al mes (si no hay turnos)</span><input class="inp num" id="pH" inputmode="decimal" value="' + esc(p.horas_mes || "") + '"></label><label class="campo"><span>Días al mes (si no hay turnos)</span><input class="inp num" id="pD" inputmode="numeric" value="' + esc(p.dias_mes || "") + '"></label></div>' +
-      '<label class="campo"><span>Beneficios y aportes % (vacío = el general)</span><input class="inp num" id="pB" inputmode="decimal" value="' + esc(p.beneficiosPct === "" || p.beneficiosPct == null ? "" : p.beneficiosPct) + '"></label>' +
-      '<div class="dos"><label class="campo"><span>Desde</span><input class="inp" type="date" id="pDe" value="' + esc(p.desde || "") + '"></label><label class="campo"><span>Hasta</span><input class="inp" type="date" id="pHa" value="' + esc(p.hasta || "") + '"></label></div>' +
-      '<p class="msg-error" id="pErr" role="alert"></p><div class="hoja-acc"><button type="button" class="btn sec" id="pX">Cancelar</button><button class="btn" id="pOk">Guardar</button></div></form>';
-    hoja(p.id ? "Editar persona" : "Agregar persona", cuerpo, function (H, cerrar) {
-      H.querySelector("#pX").onclick = cerrar;
-      H.querySelector("#fP").onsubmit = function (ev) {
-        ev.preventDefault(); var b = H.querySelector("#pOk"); b.disabled = true;
-        var v = function (id) { return H.querySelector(id).value; };
-        api({ accion: "personalGuardar", persona: { id: p.id, persona: v("#pN"), cargo: v("#pC"), linea: v("#pL"), modalidad: v("#pM"), monto: v("#pMo").replace(",", "."), persona_id: v("#pE"),
-          horas_mes: v("#pH"), dias_mes: v("#pD"), beneficios_pct: v("#pB").replace(",", "."), desde: v("#pDe"), hasta: v("#pHa") } })
-          .then(function () { cerrar(); toast("Guardado."); cargar(true); })
-          .catch(function (e) { b.disabled = false; H.querySelector("#pErr").textContent = e.message; });
-      };
-    });
   }
   function vSupuestos() {
     var d = S.datos;
@@ -520,7 +477,7 @@
     });
   }
   var TABLAS = [["ventas_dia", "Ventas por día", "del periodo elegido"], ["resultados", "Estado de resultados", "del mes de Resultados"], ["gastos", "Gastos", "del periodo"], ["compras", "Compras", "del periodo"],
-    ["planilla", "Planilla", "del mes"], ["flujo", "Flujo de caja", "12 meses"], ["por_pagar", "Cuentas por pagar", "hoy"], ["por_cobrar", "Cuentas por cobrar", "hoy"], ["conciliacion", "Conciliación digital", "del periodo"]];
+    ["planilla", "Planilla", "del mes"], ["remuneraciones", "Historial de remuneraciones", "del mes"], ["flujo", "Flujo de caja", "12 meses"], ["por_pagar", "Cuentas por pagar", "hoy"], ["por_cobrar", "Cuentas por cobrar", "hoy"], ["conciliacion", "Conciliación digital", "del periodo"]];
   function vExportar() {
     var cuerpo = '<p class="nota" style="margin-top:-8px">Archivos CSV que abren en Excel. Periodo: ' + esc(S.datos.periodo.etiqueta) + " · mes: " + esc(nombreMes(S.datos.pl.mes)) + ".</p>" +
       TABLAS.map(function (t) { return '<button class="mas-item" data-csv="' + t[0] + '">' + ico("bajar") + "<div><b>" + t[1] + "</b><span>" + t[2] + "</span></div></button>"; }).join("");
@@ -584,7 +541,7 @@
         return;
       }
       var mas = b.getAttribute("data-mas");
-      if (mas === "personal") vPersonal(); else if (mas === "supuestos") vSupuestos(); else if (mas === "lineas") vLineas(); else if (mas === "exportar") vExportar(); else if (mas === "clave") vClave();
+      if (mas === "personal") window.top.location.href = "/g?m=equipo&s=remuneraciones"; else if (mas === "supuestos") vSupuestos(); else if (mas === "lineas") vLineas(); else if (mas === "exportar") vExportar(); else if (mas === "clave") vClave();
       else if (mas === "salir") { if (confirm("¿Cerrar sesión en este teléfono?")) salir(false); }
     };
   }

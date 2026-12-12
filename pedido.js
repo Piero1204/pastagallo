@@ -19,12 +19,14 @@
   var I = window.PG_I18N, t = I.t, tx = I.tx;
   var MODO = window.MODO === "mesa" ? "mesa" : "delivery";
   var params = new URLSearchParams(location.search);
+  var RESERVA = MODO === "delivery" && params.get("reserva") === "1";
+  var RESERVA_CARTA = "./?reserva=1#carta-inicio", CLAVE_RESERVA = "pg-carrito-reserva";
   // QR nuevo: pastagallo.pages.dev/<código> (404.html ya preguntó al servidor qué mesa es → window.PG_MESA).
   // QR viejo (impreso): /mesa?m=5&c=xxxxxx, sigue sirviendo hasta que se desactive en el panel.
   var PGM = window.PG_MESA || null;
   var MESA = MODO === "mesa" ? String(PGM ? PGM.m : (params.get("m") || "")).slice(0, 6) : "";
   var CODIGO = MODO === "mesa" ? String(PGM ? PGM.c : (params.get("c") || "")).slice(0, 20) : "";
-  var CLAVE = "pg-carrito-" + MODO + (MESA ? "-" + MESA : "");
+  var CLAVE = RESERVA ? CLAVE_RESERVA : "pg-carrito-" + MODO + (MESA ? "-" + MESA : "");
   var carrito = [];
   var P, h; // utilidades de app.js
 
@@ -56,6 +58,10 @@
   var CAMPOS_CLIENTE = ["nombre", "telefono", "direccion", "referencia", "pago", "canal", "doc", "razon", "correo"];
   function leerJson(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function guardarJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function primerNombre() {
+    var cliente = leerJson(CLAVE_CLIENTE);
+    return cliente && typeof cliente.nombre === "string" ? cliente.nombre.trim().split(/\s+/)[0] : "";
+  }
   function recordarCliente() {
     var o = {}; CAMPOS_CLIENTE.forEach(function (k) { if (esBarra() && (k === "canal" || k === "pago")) return; if (form[k]) o[k] = String(form[k]).slice(0, 200); });
     guardarJson(CLAVE_CLIENTE, o);
@@ -167,7 +173,7 @@
   }
   function abiertoAhora() { return P.estadoActual().abierto || enExtra(); }
   /* QR de barra/mostrador (?origen=barra): la persona ya está en el local. Pedido inmediato para recoger: sin dirección, sin hora y sin bloqueo por horario. */
-  function esBarra() { return MODO !== "mesa" && !!(window.PG_COMERCIO && PG_COMERCIO.barra && CFG.recojo); }
+  function esBarra() { return !RESERVA && MODO !== "mesa" && !!(window.PG_COMERCIO && PG_COMERCIO.barra && CFG.recojo); }
   /* Medios de pago de la barra: ninguno obligatorio ni preseleccionado (el cobro se hace o se confirma en caja) */
   function metodosBarra() {
     return ["Efectivo", "Yape", "Plin", "Tarjeta", "Transferencia"];
@@ -175,12 +181,14 @@
   function celularBarra(v) { var d = String(v || "").replace(/\D/g, ""); if (/^519\d{8}$/.test(d)) d = d.slice(2); return /^9\d{8}$/.test(d) ? d : ""; }
   function mesaValida() { return MODO !== "mesa" || (MESA && CODIGO); }
   function activo() {
+    if (RESERVA) return !!CFG.api;
     if (!CFG.activos) return false;
     if (MODO === "mesa") return !!(CFG.api && CFG.mesaActivos && mesaValida());
     return true; // sin api, el delivery funciona solo por WhatsApp
   }
   function aceptaAhora() {
     if (!activo()) return false;
+    if (RESERVA) return true;
     var horario = window.PG_CARGA;
     if (MODO === "mesa" && horario && horario.fase) return !!horario.apertura || horario.fase !== "cerrado" || abiertoAhora();
     if (esBarra() || abiertoAhora()) return true;
@@ -193,7 +201,13 @@
     return id && horario.sinCocina.indexOf(id) < 0
       ? (horario.apertura ? "Cocina abre a las " + horario.apertura.abre : "Cocina cerrada.") : "";
   }
+  function admiteReserva(it, sec) { return !!(it && sec && sec.mesa && it.canal !== "delivery"); }
   function motivoNoPedible(it, sec) {
+    if (RESERVA) {
+      if (it.agotado) return t("agotado");
+      if (!activo() || !admiteReserva(it, sec)) return t("noPedible");
+      return it.p == null && !(it.t && it.t.length) ? t("consulta") : "";
+    }
     var horario = motivoCocinaQR(it.id); if (horario) return horario;
     if (it.agotado) return t("agotado");
     if (window.PG_COMERCIO) { var mc = PG_COMERCIO.motivo(it, sec); if (mc) return mc; }   // módulo comercio: fuera de su horario
@@ -466,7 +480,7 @@
     fotoW.appendChild(im); c.appendChild(fotoW);
     var sb = I.lang === "en" ? it.sub_en : it.sub;
     if (sb) c.appendChild(h("p", "detalle__sub", sb));
-    var avDet = window.PG_COMERCIO && PG_COMERCIO.aviso ? PG_COMERCIO.aviso(it, sec) : "";
+    var avDet = !RESERVA && window.PG_COMERCIO && PG_COMERCIO.aviso ? PG_COMERCIO.aviso(it, sec) : "";
     if (avDet) c.appendChild(h("p", "hr-aviso", avDet));
     if (tx(it, "g")) c.appendChild(h("p", "detalle__g", tx(it, "g")));
     if (tx(it, "d")) c.appendChild(h("p", "hoja__desc", tx(it, "d")));
@@ -678,6 +692,7 @@
   }
 
   function agregar(it, sel, unit) {
+    if (RESERVA && !puedePedir(it, seccionDe[it.id])) return;
     var horario = motivoCocinaQR(it.id) || motivoCocinaQR(sel.mitad);
     if (horario) { aviso(horario); return; }
     if (MODO === "mesa" && sel.llevar == null && seccionDe[it.id] && seccionDe[it.id].id === "tienda") sel.llevar = true;
@@ -695,7 +710,7 @@
       unit: unit, cant: sel.cant, nota: (sel.nota || "").trim(), alcohol: !!(seccionDe[it.id] && seccionDe[it.id].alcohol) });
     guardar(); pintarBarra(true);
     if (window.PG_ANALITICA) PG_ANALITICA.ev("agregar", it.id, seccionDe[it.id] ? seccionDe[it.id].id : "");
-    var avH = window.PG_COMERCIO && PG_COMERCIO.aviso ? PG_COMERCIO.aviso(it, seccionDe[it.id]) : "";
+    var avH = !RESERVA && window.PG_COMERCIO && PG_COMERCIO.aviso ? PG_COMERCIO.aviso(it, seccionDe[it.id]) : "";
     aviso(avH ? t("hrAgregado", { n: tx(it, "n"), a: avH }) : t("agregado", { n: tx(it, "n") }));
   }
 
@@ -745,6 +760,14 @@
     QR.nodo.appendChild(f);
     QR.nodo.appendChild(h("small", null, QR.anfitrion ? (en ? "Share it with your group." : "Compártelo con tu grupo.") : (en ? "You are connected to this table." : "Estás conectado a esta mesa.")));
     if (!QR.aprobada) QR.nodo.appendChild(h("small", "qr-cod__ap", en ? "Pending waiter confirmation." : "Pendiente de confirmación del mozo."));
+    if (window.PG_RESERVAS_QR) {
+      QR.nodo.appendChild(boton("Pedido compartido", "btn", function () {
+        var detalle = h("div"); QR.nodo.appendChild(detalle);
+        window.PG_RESERVAS_QR(detalle, function (o) {
+          return qrPost(Object.assign({ ext: "mesa", op: "colaborar", mesa: MESA, codigoQR: CODIGO, dispositivo: QR.disp, sesion: QR.sesion }, o));
+        });
+      }));
+    }
   }
   function qrPintarCerrado() {
     if (!QR.nodo) { QR.nodo = h("div", "qr-cod"); var cab = document.querySelector(".mcab"); if (cab) cab.after(QR.nodo); else document.body.insertBefore(QR.nodo, document.body.firstChild); }
@@ -942,7 +965,7 @@
           lc.setAttribute("aria-pressed", l.llevar ? "true" : "false");
           info.appendChild(lc);
         }
-        var avL = window.PG_COMERCIO && PG_COMERCIO.aviso && productos[l.id] ? PG_COMERCIO.aviso(productos[l.id], seccionDe[l.id]) : "";
+        var avL = !RESERVA && window.PG_COMERCIO && PG_COMERCIO.aviso && productos[l.id] ? PG_COMERCIO.aviso(productos[l.id], seccionDe[l.id]) : "";
         if (avL) info.appendChild(h("span", "hr-aviso hr-aviso--linea", avL));
         li.appendChild(info);
         var acc = h("div", "linea__acc");
@@ -986,10 +1009,16 @@
       c.appendChild(sw);
     }
     if (window.PG_ANALITICA) PG_ANALITICA.ev("checkout", "", MODO);
-    if (MODO !== "mesa" && !esBarra() && CFG.api && window.PG_COMERCIO) {
-      c.appendChild(boton(t("comerLocal"), "btn-ped btn-ped--linea", abrirReserva));
+    if (RESERVA) {
+      var pie = h("div", "hoja__pie");
+      pie.appendChild(boton(t("continuarReserva"), "btn-ped", abrirReserva));
+      c.appendChild(pie);
+    } else {
+      if (MODO !== "mesa" && !esBarra() && CFG.api && window.PG_COMERCIO) {
+        c.appendChild(boton(t("comerLocal"), "btn-ped btn-ped--linea", abrirReserva));
+      }
+      formulario(c);
     }
-    formulario(c);   // agrega el formulario y, al final, el resumen (subtotal, delivery, total) con el botón fijo abajo
     abrirHoja(c, MODO === "mesa" ? t("pedidoMesa") + MESA : t("tuPedido"), "hoja--carrito");
   }
   /* "Americana con Hawaiana · Mediana" (tamaño con su nombre para el cliente) */
@@ -1153,86 +1182,21 @@
   }
 
   function abrirReserva() {
-    var c = h("div", "hoja__cuerpo"), f = h("form", "form");
-    f.noValidate = true;
-    var datos = h("fieldset", "reserva-datos"), fechas = h("div", "prog");
-    var fecha = "", hora = "", disp;
-    var err = h("p", "hoja__err"); err.setAttribute("role", "alert");
-    var cantidad = h("input", "campo"); cantidad.type = "number"; cantidad.step = "1"; cantidad.value = "2";
-    var personas = h("label", "campo-w"); personas.appendChild(h("span", "campo-l", t("personas"))); personas.appendChild(cantidad);
-    var metodos = ["Yape", "Plin", "Transferencia"].filter(cobroDe), pago = "";
-    var cobro = h("div"), mayor = h("input"), captura = { captura: "" };
-    var montoAdelanto = h("p", "cobro__monto"); montoAdelanto.setAttribute("aria-live", "polite");
-    function adelanto() {
-      var monto = total();
-      return Math.ceil(monto > 0 ? monto * disp.adelantoPct / 100 : Number(cantidad.value) * disp.adelantoPersona);
+    if (!RESERVA) {
+      var anterior = leerJson(CLAVE_RESERVA);
+      var lineas = carrito.filter(function (l) { return admiteReserva(productos[l.id], seccionDe[l.id]); });
+      if (lineas.length && !(anterior && anterior.c && anterior.c.length && Date.now() - anterior.t < 6 * 3600 * 1000)) {
+        guardarJson(CLAVE_RESERVA, { t: Date.now(), c: lineas });
+      }
+      location.assign(RESERVA_CARTA);
+      return;
     }
-    function actualizarMonto() {
-      montoAdelanto.textContent = disp && cantidad.value && cantidad.checkValidity() ? t("adelantoReserva", { m: soles(adelanto()) }) : "";
-    }
-    var volver = boton(t("volver"), "btn-ped btn-ped--linea", abrirCarrito);
-    c.appendChild(listaEnviada(carrito));
-    if (carrito.length > 40 || carrito.some(function (l) { return !(seccionDe[l.id] && seccionDe[l.id].mesa) || l.llevar || productos[l.id].canal === "delivery"; })) {
-      c.appendChild(h("p", "hoja__err", t("platosReserva")));
-      c.appendChild(volver); abrirHoja(c, t("comerLocal")); return;
-    }
-    c.appendChild(f); f.appendChild(fechas);
-    selectorProgramado(fechas, "salon", function (d, h0, r) {
-      fecha = d; hora = h0; disp = r; err.textContent = "";
-      datos.hidden = !hora;
-      if (!disp) return;
-      cantidad.min = disp.minPersonas; cantidad.max = disp.maxPersonas;
-      if (!cantidad.checkValidity()) cantidad.value = disp.minPersonas;
-      actualizarMonto();
-    });
-    datos.hidden = true; f.appendChild(datos); datos.appendChild(personas);
-    cantidad.addEventListener("input", actualizarMonto);
-    datos.appendChild(campo("nombre", t("nombre"), "text", { max: 60, auto: "name" }));
-    datos.appendChild(campo("telefono", "WhatsApp", "tel", { max: 16, auto: "tel", modo: "tel" }));
-    if (carrito.some(function (l) { return l.alcohol; })) {
-      var edad = h("label", "check"); mayor.type = "checkbox";
-      edad.appendChild(mayor); edad.appendChild(h("span", null, t("mayor"))); datos.appendChild(edad);
-    }
-    datos.appendChild(h("h3", "hoja__sub", t("pagoReserva")));
-    datos.appendChild(montoAdelanto);
-    datos.appendChild(opcionesUI("pagoReserva", metodos.map(function (m) { return { valor: m, texto: m }; }), false, function (v) {
-      pago = v[0]; captura.captura = ""; pintarCobro(cobro, pago, true, captura);
-    }));
-    if (!metodos.length) datos.appendChild(h("p", "hoja__err", t("sinPagoReserva")));
-    datos.appendChild(cobro);
-    var enviar = h("button", "btn-ped", t("enviarReserva")); enviar.type = "submit"; enviar.disabled = !metodos.length;
-    datos.appendChild(enviar); f.appendChild(err); c.appendChild(volver);
-    f.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      if (enviar.disabled || cobro.getAttribute("aria-busy") === "true") return;
-      var nombre = String(form.nombre || "").trim(), telefono = celularBarra(form.telefono);
-      err.textContent = !hora ? t("errEligeHora") : !cantidad.value || !cantidad.checkValidity() ? t("errPersonasReserva")
-        : nombre.length < 2 ? t("errNombre") : !telefono ? t("barraErrCel") : mayor.parentNode && !mayor.checked ? t("errMayor")
-        : !pago ? t("errPago") : !captura.captura ? t("adjuntaCaptura") : "";
-      if (err.textContent) return;
-      var cuerpo = { ext: "reserva", op: "crear", fecha: fecha, hora: hora, personas: Number(cantidad.value),
-        nombre: nombre, telefono: telefono, pago: pago, captura: captura.captura, items: itemsPedido() };
-      var huella = huellaReserva(cuerpo);
-      cuerpo.cid = cuerpo.idem = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-      try {
-        var pendientes = Object.keys(localStorage).filter(function (k) { return k.indexOf(PREF_PENDIENTE) === 0; })
-          .map(leerJson).filter(function (p) { return p && p.cuerpo && p.cuerpo.ext === "reserva"; });
-        var previa = pendientes.find(function (p) { return huellaReserva(p.cuerpo) === huella; });
-        if (previa) cuerpo = previa.cuerpo;
-        else if (pendientes.length) { err.textContent = t("reservaPendiente"); return; }
-      } catch (e) { err.textContent = t("errEnvio"); return; }
-      var carritoEnviado = huellaEnvio();
-      enviar.disabled = true; fechas.inert = true; datos.disabled = true; volver.disabled = true;
-      enviar.textContent = t("enviando");
-      enviarGuardado(cuerpo, 40000).then(function (r) {
-        if (r.ok && r.r) { exitoReserva(cuerpo, r.r, carritoEnviado === huellaEnvio()); return; }
-        enviar.disabled = false; fechas.inert = false; datos.disabled = false; volver.disabled = false;
-        enviar.textContent = t("enviarReserva");
-        err.textContent = r.pendiente ? t("reservaPendiente") : I.lang === "en" ? t("reservaRechazada") : r.error || t("reservaRechazada");
-      });
-    });
-    abrirHoja(c, t("comerLocal"));
+    if (carrito.length > 40) { aviso(t("reservaMaxLineas")); return; }
+    try { sessionStorage.setItem("pg-reserva-pedido", JSON.stringify(itemsPedido())); }
+    catch (e) { aviso(t("reservaErrorPedido")); return; }
+    location.assign("reservas.html?pedido=1");
   }
+
   function huellaReserva(c) {
     return JSON.stringify([c.fecha, c.hora, c.personas, c.nombre, c.telefono, c.pago, c.items]);
   }
@@ -2368,7 +2332,7 @@
 
   /* ---------- API para app.js ---------- */
   window.PG_PEDIDO = {
-    modo: MODO, mesa: MESA,
+    modo: MODO, mesa: MESA, reserva: RESERVA, reservaCarta: RESERVA_CARTA, primerNombre: primerNombre,
     activo: function () { return activo(); },
     aceptaAhora: function () { return aceptaAhora(); },
     mesaValida: mesaValida,
@@ -2389,7 +2353,7 @@
     iniciar: function (utils) {
       P = utils; h = P.h;
       cargar();
-      carrito = carrito.filter(function (l) { return !!repreciar(l); });
+      carrito = carrito.filter(function (l) { return (!RESERVA || admiteReserva(productos[l.id], seccionDe[l.id])) && !!repreciar(l); });
       cargarCliente();
       capa = h("div", "capa");
       hoja = h("div", "hoja"); hoja.setAttribute("role", "dialog"); hoja.setAttribute("aria-modal", "true");
@@ -2423,7 +2387,7 @@
         acc.appendChild(bMesa("lista", t("loPedido"), "", function () { abrirCuenta(); }));
         document.body.appendChild(acc);
       }
-      if (MODO === "delivery") {
+      if (MODO === "delivery" && !RESERVA) {
         repetirEl = h("div", "repetir");
         var rb = botonIco("repetir", t("repetir"), "repetir__b", repetirUltimo);
         var rx = boton("×", "repetir__x", function () { try { localStorage.removeItem(CLAVE_ULTIMO); } catch (e) {} pintarRepetir(); });
@@ -2435,8 +2399,10 @@
       toast = h("div", "toast"); toast.setAttribute("role", "status"); document.body.appendChild(toast);
       pintarBarra();
       pintarRepetir();
-      window.addEventListener("online", reintentarPendientes);
-      reintentarPendientes();
+      if (!RESERVA) {
+        window.addEventListener("online", reintentarPendientes);
+        reintentarPendientes();
+      }
       if (C.ext && C.ext.busqueda) { // módulo "búsqueda inteligente y voz" (modulo_busqueda = SI): sin la bandera, no se carga nada
         var sq = document.createElement("script"); sq.src = "busqueda.js"; sq.async = true;
         sq.onload = function () { if (window.PG_BUSQUEDA) window.PG_BUSQUEDA.iniciar({ carta: C, modo: MODO, dia: P.ahoraLugar(new Date()).dia, acepta: aceptaAhora,

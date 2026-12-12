@@ -118,6 +118,7 @@
       ["Salón", "mesa", { panel: "local", tab: "salon" }], ["Cobros", "recibo", { panel: "local", tab: "cobros" }],
       ["Tienda", "tienda", { panel: "local", tab: "tienda" }], ["Clientes", "persona", { panel: "local", tab: "clientes" }],
       ["Por cobrar", "recibo", { panel: "local", tab: "creditos" }], ["Gastos", "lista", { panel: "local", tab: "gastos" }], ["Stock", "almacen", { panel: "local", tab: "stock" }],
+      ["Reservas", "calendario", { panel: "local", tab: "reservas" }],
       ["Pantalla de cocina", "pantallas", { panel: "cocina" }], ["Historial de pedidos", "lista", { nat: "pedidos" }],
       ["Delivery y zonas", "mapa", { id: "delivery", v: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],
       ["Ajustes de cocina", "cocina", { id: "cocinaCfg", v: "cocina" }], ["Cierre", "luna", { panel: "local", tab: "cierre" }]] },
@@ -139,7 +140,7 @@
       ["Directorio de clientes", "persona", { nat: "clientes" }], ["Calendario", "calendario", { nat: "calendario" }], ["Cupones", "etiqueta", { nat: "cupones" }],
       ["Opiniones", "estrella", { id: "opiniones", v: "clientes", x: { tab: "Opiniones" } }], ["Fidelidad", "regalo", { id: "fidelidad", v: "clientes", x: { tab: "Fidelidad" } }]] },
     { id: "equipo", n: "Equipo", ic: "equipo", subs: [
-      ["Personal", "equipo", { id: "personal", v: "personal", x: { sel: "#persVolverBtn" } }], ["Turnos", "calendario", { id: "turnos", v: "personal", x: { sel: '[data-s="turnos"]' } }],
+      ["Personal y remuneraciones", "equipo", { nat: "remuneraciones" }], ["Personal", "equipo", { id: "personal", v: "personal", x: { sel: "#persVolverBtn" } }], ["Turnos", "calendario", { id: "turnos", v: "personal", x: { sel: '[data-s="turnos"]' } }],
       ["Rendimiento", "finanzas", { id: "rend", v: "personal", x: { sel: '[data-s="rend"]' } }], ["Historial de cambios", "reloj", { id: "histPers", v: "personal", x: { sel: '[data-s="hist"]' } }]] },
     { id: "config", n: "Configuración", ic: "config", grupos: true, subs: [
       ["Local y horarios", "reloj", { id: "comercio", v: "comercio" }, "Operación"], ["Mesas y QR", "mesa", { id: "mesas", v: "mesas" }, "Operación"],

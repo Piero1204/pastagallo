@@ -71,6 +71,8 @@
     cargar("/menu-data.js").then(function () {
       return cargar("/iconos.js").catch(function () {});
     }).then(function () {
+      if (rol === "local") return Promise.all([cargar("/cajero.js"), cargar("/local-tienda.js")]).catch(function () {});
+    }).then(function () {
       window.PG_EQUIPO_EMBED = equipo;
       return cargar("/mozo.js").then(function () {
         if (window.PG_EQUIPO_EMBED) throw new Error("No arrancó el panel.");

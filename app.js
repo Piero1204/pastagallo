@@ -4,7 +4,8 @@
   var C = window.CARTA;
   var N = C.negocio;
   var PED = window.PG_PEDIDO || null;
-  var COM = (PED && PED.modo === "mesa") ? null : (window.PG_COMERCIO || null);   // módulo comercio: horarios por producto/sección (avisos y orden)
+  var enReserva = !!(PED && PED.reserva);
+  var COM = (enReserva || (PED && PED.modo === "mesa")) ? null : (window.PG_COMERCIO || null);   // módulo comercio: horarios por producto/sección (avisos y orden)
   var I = window.PG_I18N, t = I.t, tx = I.tx;
   /* Si la carta ya tiene su link propio, el link viejo de GitHub Pages redirige allí. */
   if (N.sitioUrl && /\.github\.io$/.test(location.hostname) && N.sitioUrl.indexOf(location.hostname) < 0) {
@@ -236,7 +237,6 @@
     return "https://wa.me/" + N.whatsapp + "?text=" + encodeURIComponent(N.mensajeWhatsapp);
   }
   function pintarEstado() {
-    var e = estadoActual();
     if (COM && COM.barra && PED && PED.activo()) {   // QR de barra: sin horario ni "cerrado"; la persona ya está en el local
       estadoBarra.className = "estado abierto"; estadoBarra.textContent = "";
       estadoBarra.appendChild(h("i")); estadoBarra.appendChild(h("span", null, t("barraEstado")));
@@ -256,22 +256,10 @@
     estadoBarra.appendChild(h("span", null, av.texto));
     ajustarEstado();
     if (mesaEstado) { mesaEstado.className = "mcab__estado " + (av.abierto ? "abierto" : "cerrado"); mesaEstado.lastChild.textContent = av.texto; }
-    var conCarrito = PED && PED.activo();
     if (!bienvenida) return;   // mesa: sin portada, se entra directo a la carta
     bienvenida.textContent = "";
-    var titulo = t("bienvenido"), texto;
-    if (e.abierto) {
-      texto = conCarrito ? t("abiertoCarrito", { h: e.cierra }) : t("abiertoSin", { h: e.cierra });
-    } else if (av.tienda) {
-      texto = av.texto + ". " + t("tiendaDesc") + (conCarrito && PED.aceptaAhora() ? t("programar") : "");
-    } else {
-      texto = av.texto + ". " + (conCarrito && PED.aceptaAhora() ? t("programar") : t("recorre"));
-    }
-    bienvenida.appendChild(h("h1", null, titulo));
-    texto = String(texto || "").replace(/\s*\.\s*$/, ".").replace(/^\.\s*/, "").trim();
-    if (texto && texto !== ".") bienvenida.appendChild(h("p", null, texto));
-    var pedir = q("#btn-pedir");
-    if (pedir && !conCarrito) pedir.lastChild.textContent = e.abierto ? t("realizarPedido") : t("escribenos");
+    var nombre = PED ? PED.primerNombre() : "";
+    bienvenida.appendChild(h("h1", null, nombre ? t("benvenutoNombre", { n: nombre }) : t("benvenuto")));
   }
 
   /* La barra superior puede ocupar 2 líneas en pantallas angostas: su alto real mueve la barra de secciones pegada debajo */
@@ -294,7 +282,7 @@
     s.appendChild(h("div", "marco"));
     s.appendChild(botonIdioma("idioma idioma--portada"));
     var in_ = h("div", "portada__in");
-    in_.appendChild(h("div", "saludo", "Benvenuti"));
+    if (enBarra) in_.appendChild(h("div", "saludo", "Benvenuti"));
     var g = h("img", "gallo"); g.src = "gallo-oro.png"; g.alt = ""; g.width = 112; in_.appendChild(g);
     var m = h("img", "marca"); m.src = "wordmark-crema.png"; m.alt = N.nombre; in_.appendChild(m);
     in_.appendChild(h("div", "desde", N.desde));
@@ -302,16 +290,19 @@
     tri.appendChild(h("span")); tri.appendChild(h("span")); tri.appendChild(h("span")); in_.appendChild(tri);
     bienvenida = h("div", "bienvenida"); in_.appendChild(bienvenida);
     var ac = h("div", "acciones");
-    if (PED && PED.activo()) {
+    var reservaCarta = PED ? PED.reservaCarta : "./?reserva=1#carta-inicio";
+    if (enReserva) {
+      var carta = h("a", "btn btn--oro", t("verCarta")); carta.href = "#carta-inicio";
+      var soloMesa = h("a", "btn btn--linea", t("reservarSoloMesa")); soloMesa.href = "reservas.html";
+      ac.appendChild(carta); ac.appendChild(soloMesa);
+    } else if (PED && PED.activo()) {
       var b1 = h("a", "btn btn--oro", PED.modo === "mesa" ? t("verCartaPedir") : enBarra ? t("verCarta") : t("hacerPedido")); b1.href = "#carta-inicio";
       ac.appendChild(b1);
       if (PED.modo !== "mesa" && !enBarra) {
-        var b2 = h("a", "btn btn--linea"); b2.href = waUrl(); b2.target = "_blank"; b2.rel = "noopener";
-        b2.appendChild(waSvg()); b2.appendChild(document.createTextNode(t("consultasWa"))); ac.appendChild(b2);
+        var b2 = h("a", "btn btn--linea", t("hacerReserva")); b2.href = reservaCarta; ac.appendChild(b2);
       }
     } else {
-      var a1 = h("a", "btn btn--oro"); a1.id = "btn-pedir"; a1.href = waUrl(); a1.target = "_blank"; a1.rel = "noopener";
-      a1.appendChild(waSvg()); a1.appendChild(document.createTextNode(t("realizarPedido")));
+      var a1 = h("a", "btn btn--oro", t("hacerReserva")); a1.id = "btn-pedir"; a1.href = reservaCarta;
       var a2 = h("a", "btn btn--linea", t("verCarta")); a2.href = "#carta-inicio";
       ac.appendChild(a1); ac.appendChild(a2);
     }
@@ -511,7 +502,7 @@
   var hayAlergenos = false;
 
   /* Enlace directo a una sección: /?s=pizze (y /#pizze abre lo mismo) */
-  function enlaceSeccion(id) { return location.origin + location.pathname.replace(/[^\/]*$/, "") + "?s=" + encodeURIComponent(id); }
+  function enlaceSeccion(id) { return location.origin + location.pathname.replace(/[^\/]*$/, "") + (enReserva ? "?reserva=1&s=" : "?s=") + encodeURIComponent(id); }
   function avisoBreve(texto) {
     var a = h("div", "aviso-copia", texto); document.body.appendChild(a);
     setTimeout(function () { a.classList.add("on"); }, 10);
@@ -763,7 +754,7 @@
     i.appendChild(h("div", "gr", "Grazie"));
     i.appendChild(h("h2", null, t("grazie")));
     i.appendChild(ornamento());
-    if (t("graciasTxt")) i.appendChild(h("p", null, t("graciasTxt")));
+    i.appendChild(h("p", "gracias__local", t("descripcionLocal")));
     var d = h("div", "datos");
     function dato(t, x) { var b = h("div"); b.appendChild(h("h3", null, t)); b.appendChild(h("p", null, x)); return b; }
     var dn = dato(t("donde"), N.direccion), dt = C.deliveryTarifas || (C.pedidos && C.pedidos.deliveryTarifas), loc = dt && dt.local;
@@ -916,7 +907,7 @@
   function pintarEspera() {
     if (!espera) return;
     var c = window.PG_CARGA, m = c && c.espera ? Math.round(Number(c.espera[canalEspera()])) : 0;
-    var ver = m > 0 && estadoActual().abierto && PED && PED.activo();
+    var ver = !enReserva && m > 0 && estadoActual().abierto && PED && PED.activo();
     espera.hidden = !ver; espera.textContent = "";
     if (!ver) return;
     espera.className = "espera" + (c.alta ? " espera--alta" : "");
@@ -1002,6 +993,8 @@
     var bloque = BLOQUE.filter(function (id) { return por[id]; }).map(function (id) { return por[id]; }).concat(otras);
     var promo = por.promociones ? [por.promociones] : [], tiendas = (por.tienda ? [por.tienda] : []).concat(por.italia ? [por.italia] : []);
     var resto = promo.concat(bloque);
+    if (enReserva) return resto.filter(function (s) { return s.mesa; })
+      .concat(resto.filter(function (s) { return !s.mesa; }), tiendas);
     var tiendaPrimero = (COM && COM.barra) || (!(PED && PED.modo === "mesa") && !estadoActual().abierto && tiendaAbiertaAhora());
     return tiendaPrimero ? tiendas.concat(resto) : resto.concat(tiendas);
   }
