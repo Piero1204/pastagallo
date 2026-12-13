@@ -94,14 +94,14 @@
     function cabecera(p, extra) {
       var c = h("div", "rp-fila"), n = h("span", "rp-num", "#" + p.nd);
       c.appendChild(n);
-      var d = h("span", "rp-nota", soles(p.total) + (extra ? " · " + extra : "")); c.appendChild(d);
+      var d = h("span", "rp-nota", soles(p.total) + (p.tarifa != null ? " · tu pago " + soles(p.tarifa) : "") + (extra ? " · " + extra : "")); c.appendChild(d);
       return c;
     }
     function bloqueDireccion(p, completo) {
       var d = h("div"); d.appendChild(h("div", "rp-dir", p.direccion || "(sin dirección)"));
       if (p.referencia) d.appendChild(h("div", "rp-nota", "Ref.: " + p.referencia));
       if (p.zona) d.appendChild(h("div", "rp-nota", "Zona: " + p.zona));
-      if (completo && p.detalle) d.appendChild(h("div", "rp-nota", p.detalle));
+      if (completo && p.detalle) { var dt = h("div", "rp-nota", p.detalle); dt.style.whiteSpace = "pre-line"; d.appendChild(dt); }
       if (completo && p.notas) d.appendChild(h("div", "rp-nota", "Nota: " + p.notas));
       return d;
     }

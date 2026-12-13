@@ -88,7 +88,9 @@
     areas.forEach(function (a) {
       L.platos(p.areas[a]).forEach(function (it) {
         if (it.ok) return;
-        var nom = String(it.n || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+        // promociones: el servidor manda el primer producto en «n» y los demás como «• …» (nunca el nombre de la promo)
+        var comps = (it.d || []).filter(function (t) { return /^•\s*/.test(t); }).map(function (t) { return String(t).replace(/^•\s*/, ""); });
+        var nom = (String(it.n || "") + (comps.length ? " con " + comps.join(", ") : "")).replace(/\(.*?\)/g, "").replace(/\s+/g, " ").replace(/\s+,/g, ",").trim().toLowerCase();
         if (!nom) return;
         if (!(nom in cuenta)) { cuenta[nom] = 0; orden.push(nom); }
         cuenta[nom] += Number(it.c) || 1;
@@ -181,8 +183,8 @@
     app.innerHTML = ""; raiz.appendChild(top); raiz.appendChild(aviso); raiz.appendChild(cols); app.appendChild(raiz);
     var estadoEl = h("span", "ck-est", "Conectando…");
     var avisoSonido = h("div", "ck-aviso oculto");
-    avisoSonido.appendChild(h("span", "", "Toca para activar el sonido de pedidos nuevos"));
-    avisoSonido.appendChild(btn("Activar", "", function () { desbloquearAudio(); sonar(true); }));
+    avisoSonido.appendChild(h("span", "", "Toca para activar el sonido y la voz de pedidos nuevos"));
+    avisoSonido.appendChild(btn("Activar", "", function () { desbloquearAudio(); desbloquearVoz(true); sonar(true); }));
     raiz.insertBefore(avisoSonido, cols);
 
     function ahora() { return Date.now() + S.skew; }
@@ -195,7 +197,7 @@
         if (!ac) ac = new AC();
         if (ac.state === "suspended") ac.resume();
         S.audioOk = ac.state !== "suspended";
-        avisoSonido.classList.toggle("oculto", S.audioOk || S.mute);
+        mostrarAvisoSonido();
       } catch (e) {}
     }
     function sonar(prueba) {
@@ -211,10 +213,50 @@
           o.start(t0 + n[1]); o.stop(t0 + n[1] + 0.22);
         });
         if (navigator.vibrate) navigator.vibrate(180);
-        setTimeout(function () { S.audioOk = ac.state === "running"; avisoSonido.classList.toggle("oculto", S.audioOk || S.mute); }, 300);
+        setTimeout(function () { S.audioOk = ac.state === "running"; mostrarAvisoSonido(); }, 300);
       } catch (e) {}
     }
-    ["click", "touchstart", "keydown"].forEach(function (ev) { document.addEventListener(ev, function f() { desbloquearAudio(); if (ac && ac.state === "running") document.removeEventListener(ev, f); }, { passive: true }); });
+    ["click", "touchstart", "keydown"].forEach(function (ev) { document.addEventListener(ev, function f() { desbloquearAudio(); desbloquearVoz(false); if (ac && ac.state === "running" && S.vozOk) document.removeEventListener(ev, f); }, { passive: true }); });
+
+    /* ---------- voz (raíz del fallo, 13-dic) ----------
+       1) Chrome/Android solo deja hablar después de un gesto del usuario: se «desbloquea» hablando un enunciado mudo en ese gesto
+          (cualquier toque en la pantalla o el botón Activar). Sin gesto, el aviso «Activar» queda visible.
+       2) Las voces cargan tarde (onvoiceschanged): se eligen al hablar, con preferencia es-PE > es-419 > es-US > es-MX > es-*.
+       3) Antes se marcaba el pedido como anunciado ANTES de hablar: si la voz fallaba se perdía para siempre. Ahora se reserva
+          (≤20 s) y se confirma en onstart; si falla, se omite o no arranca, se libera y el siguiente sondeo lo reintenta.
+       4) Chrome se queda «en pausa» o corta la cola: resume() antes de hablar; los enunciados se guardan para que no se pierdan. */
+    var VOCES = [];
+    function cargarVoces() { try { VOCES = (root.speechSynthesis && speechSynthesis.getVoices()) || []; } catch (e) { VOCES = []; } }
+    if (root.speechSynthesis) { cargarVoces(); try { speechSynthesis.addEventListener ? speechSynthesis.addEventListener("voiceschanged", cargarVoces) : (speechSynthesis.onvoiceschanged = cargarVoces); } catch (e) {} }
+    function vozEs() {
+      if (!VOCES.length) cargarVoces();
+      var es = VOCES.filter(function (v) { return /^es([-_]|$)/i.test(v.lang); });
+      var pref = ["es-PE", "es-419", "es-US", "es-MX", "es-CO", "es-AR", "es-CL", "es-ES"];
+      for (var i = 0; i < pref.length; i++) {
+        var k = pref[i].toLowerCase(), v = es.filter(function (x) { return String(x.lang).replace("_", "-").toLowerCase() === k; });
+        if (v.length) return v.filter(function (x) { return x.localService; })[0] || v[0];
+      }
+      return es[0] || null;
+    }
+    S.vozOk = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+    function desbloquearVoz(prueba) {
+      if (!root.speechSynthesis || !root.SpeechSynthesisUtterance) return;
+      try {
+        if (speechSynthesis.paused) speechSynthesis.resume();
+        if (!S.vozOk || prueba) {
+          var u = new SpeechSynthesisUtterance(prueba && S.voz && !S.mute ? "Voz de cocina activada" : " ");
+          u.lang = "es-PE"; u.volume = prueba && S.voz && !S.mute ? 1 : 0;
+          var v = vozEs(); if (v) { u.voice = v; u.lang = v.lang; }
+          speechSynthesis.speak(u);
+        }
+        S.vozOk = true;
+        mostrarAvisoSonido();
+      } catch (e) {}
+    }
+    function mostrarAvisoSonido() {
+      var falta = (!S.audioOk && !S.mute) || (!S.vozOk && S.voz && !S.mute && !!root.speechSynthesis);
+      avisoSonido.classList.toggle("oculto", !falta);
+    }
 
     /* ---------- pantalla siempre encendida ---------- */
     function pedirWake() {
@@ -265,39 +307,61 @@
         navigator.locks.request(KVOZ, function () { anunciarYa(n0); }).catch(function () { anunciarYa(n0); });
       } else anunciarYa(n0);
     }
+    var VOZ_RESERVA_MS = 65000, VOZ_VIEJO_MS = 15 * 60000;
     function anunciarYa(n0) {
       var vv = vozVistos();   // se relee aquí: otra pestaña de este equipo pudo anunciarlo ya
+      Object.keys(vv).forEach(function (k) { if (vv[k] < 0 && n0 + vv[k] > VOZ_RESERVA_MS) delete vv[k]; });   // reservas vencidas: se reintentan
       var verArea = function (a) { return S.tab === "todas" || S.tab === a; };
-      var nuevos = L.nuevosVoz(S.d.pedidos, vv, verArea), grupos = {}, orden = [];
+      var nuevos = L.nuevosVoz(S.d.pedidos, vv, verArea), grupos = {}, orden = [], sello = -(n0 + Math.random());   // sello propio de esta reserva
+      var callar = S.mute || !S.voz || !root.speechSynthesis || !root.SpeechSynthesisUtterance;
       nuevos.forEach(function (x) {
-        vv[x.key] = n0;
-        var reciente = n0 - (x.p.progMs || x.p.ts || n0) < 3 * 60000;   // programados: cuenta desde su hora
-        if (S.primeraVoz && !reciente) return;   // al abrir el panel no se leen pedidos viejos
+        var desde = x.p.progMs || x.p.ts || n0;   // programados: cuenta desde su hora
+        // al abrir el panel no se leen pedidos viejos; con la voz apagada tampoco se guardan para leerlos después
+        if ((S.primeraVoz && n0 - desde >= 3 * 60000) || n0 - desde > VOZ_VIEJO_MS || callar) { vv[x.key] = n0; return; }
         var nombre = L.destinatario(x.area, n0, S.d.voz), g = x.p.n + "|" + nombre;
-        if (!grupos[g]) { grupos[g] = { p: x.p, nombre: nombre, areas: [] }; orden.push(g); }
-        grupos[g].areas.push(x.area);
+        if (!grupos[g]) { grupos[g] = { p: x.p, nombre: nombre, areas: [], keys: [] }; orden.push(g); }
+        grupos[g].areas.push(x.area); grupos[g].keys.push(x.key);
+        vv[x.key] = sello;   // reservado: se confirma al empezar a hablar
       });
       var vivos = {}; (S.d.pedidos || []).forEach(function (p) { vivos[p.n] = 1; });
-      Object.keys(vv).forEach(function (k) { if (!vivos[k.split("|")[0]] && n0 - vv[k] > 86400000) delete vv[k]; });
+      Object.keys(vv).forEach(function (k) { if (!vivos[k.split("|")[0]] && n0 - Math.abs(vv[k]) > 86400000) delete vv[k]; });
       vozGuardar(vv);
       S.primeraVoz = false;
-      hablar(orden.map(function (g) { return L.frase(grupos[g].nombre, grupos[g].p, grupos[g].areas); }).filter(Boolean));
+      orden.forEach(function (g) {
+        var texto = L.frase(grupos[g].nombre, grupos[g].p, grupos[g].areas);
+        if (!texto) return vozConfirmar(grupos[g].keys, true, sello);
+        hablar(texto, grupos[g].keys, sello);
+      });
+    }
+    /** ok = true: queda anunciado; false: se libera la reserva y el próximo sondeo lo reintenta. */
+    function vozConfirmar(keys, ok, sello) {
+      var vv = vozVistos(), t = Date.now();   // cada anuncio toca solo SU reserva (otra pestaña pudo reservar la misma clave)
+      keys.forEach(function (k) { if (ok) { if (vv[k] === sello || vv[k] == null) vv[k] = t; } else if (vv[k] === sello) delete vv[k]; });
+      vozGuardar(vv);
     }
     /* ---------- voz: «Jenny, tiene pedido. Mesa 3. Una lasagna, dos fettuccine.» ---------- */
-    function hablarPrueba() { if (root.speechSynthesis && root.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance("Voz de cocina activada"); u.lang = "es-PE"; speechSynthesis.speak(u); } }
-    function hablar(ns) {
-      if (S.mute || !S.voz || !ns.length || !root.speechSynthesis || !root.SpeechSynthesisUtterance) return;
-      ns.forEach(function (texto) {
-        var u = new SpeechSynthesisUtterance(texto);
-        u.lang = "es-PE"; u.rate = 0.95;
-        var vs = speechSynthesis.getVoices().filter(function (v) { return /^es/i.test(v.lang); });
-        if (vs.length) u.voice = vs.filter(function (v) { return /PE|419|MX|US/.test(v.lang); })[0] || vs[0];
-        setTimeout(function () {   // después del timbre; si en ese momento se apagó la voz o el panel está oculto, no habla
-          var marco = root.frameElement;
-          if (!vivo() || S.mute || !S.voz || (marco && marco.closest && marco.closest("[hidden]"))) return;
+    function hablarPrueba() { desbloquearVoz(true); }
+    S.uts = [];   // referencias vivas: Chrome pierde onend/onstart si el enunciado se recolecta
+    function hablar(texto, keys, sello) {
+      var u = new SpeechSynthesisUtterance(texto), hecho = false;
+      u.rate = 0.95; u.lang = "es-PE";
+      var v = vozEs(); if (v) { u.voice = v; u.lang = v.lang; }
+      function fin(ok) { if (hecho) return; hecho = true; clearTimeout(tLimite); S.uts = S.uts.filter(function (x) { return x !== u; }); vozConfirmar(keys, ok, sello); }
+      u.onstart = function () { fin(true); };
+      u.onerror = function (e) { fin(false); if (e && e.error === "not-allowed") { S.vozOk = false; mostrarAvisoSonido(); } };
+      // si no arranca: con la cola ocupada (otro anuncio hablando) se espera más; si el sintetizador quedó mudo, se libera para reintentar
+      var vueltas = 0, tLimite = null;
+      function vigilar() { tLimite = setTimeout(function () { if (hecho) return; var ocupado = false; try { ocupado = speechSynthesis.speaking || speechSynthesis.pending; } catch (e) {} if (ocupado && ++vueltas < 4) vigilar(); else fin(false); }, 15000); }
+      vigilar();
+      setTimeout(function () {   // después del timbre; si en ese momento se apagó la voz o el panel está oculto, se reintenta luego
+        var marco = null; try { marco = root.frameElement; } catch (e) {}
+        if (!vivo() || S.mute || !S.voz || (marco && marco.closest && marco.closest("[hidden]"))) { fin(false); return; }
+        try {
+          if (speechSynthesis.paused) speechSynthesis.resume();
+          S.uts.push(u);
           speechSynthesis.speak(u);
-        }, 900);
-      });
+        } catch (e) { fin(false); }
+      }, 900);
     }
     function sondear() {
       if (!vivo()) return;
@@ -384,8 +448,8 @@
       top.appendChild(btn(S.voz ? "Voz" : "Voz apagada", "ck-ic", function () { S.voz = !S.voz; guardar(K.voz, S.voz); toast(S.voz ? "Voz activada: se leen los pedidos nuevos" : "Voz apagada", "ok"); if (S.voz) hablarPrueba(); pintarTop(); }));
       top.appendChild(btn(S.mute ? "Silencio" : "Sonido", "ck-ic", function () {
         S.mute = !S.mute; guardar(K.mute, S.mute);
-        if (!S.mute) { desbloquearAudio(); sonar(true); }
-        avisoSonido.classList.toggle("oculto", S.audioOk || S.mute);
+        if (!S.mute) { desbloquearAudio(); desbloquearVoz(false); sonar(true); }
+        mostrarAvisoSonido();
         pintarTop();
       }));
       top.appendChild(btn(S.oscuro ? "Claro" : "Oscuro", "ck-ic", function () { S.oscuro = !S.oscuro; guardar(K.tema, S.oscuro ? "oscuro" : "claro"); raiz.classList.toggle("oscuro", S.oscuro); pintarTop(); }));
@@ -483,6 +547,7 @@
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { pedirWake(); sondear(); vaciar(); } });
     root.addEventListener("online", function () { sondear(); vaciar(); });
     pintar(); conectado(true); estadoEl.textContent = S.d ? "Datos guardados…" : "Conectando…";
+    mostrarAvisoSonido();
     pedirWake(); sondear(); vaciar();
   }
 })(typeof window !== "undefined" ? window : this);
