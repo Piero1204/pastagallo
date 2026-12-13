@@ -116,8 +116,8 @@
     { id: "operaciones", n: "Operaciones", ic: "pedidos", subs: [
       ["Todos", "lista", { panel: "local", tab: "todos" }], ["Recojo y delivery", "moto", { panel: "local", tab: "llevar" }],
       ["Salón", "mesa", { panel: "local", tab: "salon" }], ["Cobros", "recibo", { panel: "local", tab: "cobros" }],
-      ["Tienda", "tienda", { panel: "local", tab: "tienda" }], ["Clientes", "persona", { panel: "local", tab: "clientes" }],
-      ["Por cobrar", "recibo", { panel: "local", tab: "creditos" }], ["Gastos", "lista", { panel: "local", tab: "gastos" }], ["Stock", "almacen", { panel: "local", tab: "stock" }],
+      ["Tienda", "tienda", { panel: "local", tab: "tienda" }],
+      ["Gastos", "lista", { panel: "local", tab: "gastos" }], ["Stock", "almacen", { panel: "local", tab: "stock" }],
       ["Reservas", "calendario", { panel: "local", tab: "reservas" }],
       ["Pantalla de cocina", "pantallas", { panel: "cocina" }], ["Historial de pedidos", "lista", { nat: "pedidos" }],
       ["Delivery y zonas", "mapa", { nat: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],

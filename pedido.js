@@ -374,7 +374,7 @@
     var grupo = h("div", "hoja__acc"); cab.insertBefore(grupo, x); grupo.appendChild(b); grupo.appendChild(x);
   }
   function cerrarHoja() {
-    if (QR.bloqueoHoja) return;   // pantalla del código de la mesa: no se cierra hasta unirse
+    if (QR.bloqueoHoja || envioActivo) return;   // envío con captura/programado en curso: la hoja no se cierra   // pantalla del código de la mesa: no se cierra hasta unirse
     quitarMapaDelivery();
     capa.classList.remove("on");
     document.body.classList.remove("sin-scroll");
@@ -1555,12 +1555,18 @@
       if (MODO !== "mesa") {
         if (form.captura || form.programado && CFG.api) {
           enviar.disabled = true; enviar.textContent = t("subiendo");
-          if (form.programado) cont.inert = true;
-          (form.programado ? enviarProgramado(hp.value) : enviarConCaptura(hp.value)).then(function (r) {
-            cont.inert = false;
+          cont.inert = true; envioActivo = true;   // formulario y hoja bloqueados mientras se registra
+          carritoEnvio = carrito.slice();          // WhatsApp se arma con lo enviado, no con el carrito vivo
+          preabrirWa();   // en el mismo toque (antes de esperar al servidor) para que el navegador no bloquee WhatsApp
+          var liberar = function (r) {
+            cont.inert = false; envioActivo = false; carritoEnvio = null;
             enviar.disabled = false; enviar.textContent = t("enviarWaDirecto");
+            cerrarPreWa();   // no se usó (error o pedido ya registrado en otro envío)
             if (r && r.error) err.textContent = r.error;
-          });
+          };
+          var envio;
+          try { envio = form.programado ? enviarProgramado(hp.value) : enviarConCaptura(hp.value); } catch (ex) { envio = Promise.resolve({ error: t("errEnvio") }); }
+          envio.then(liberar, function () { liberar({ error: t("errEnvio") }); });
           return;
         }
         var wa = enviarPorWhatsapp(hp.value); if (wa && wa.error) err.textContent = wa.error; return;
@@ -1910,19 +1916,19 @@
 
   // El mensaje de WhatsApp siempre va en español: lo lee el equipo del restaurante.
   function mensajeWhatsapp(numero, totalServidor, detalle) {
-    var L = [];
+    var L = [], ls = carritoEnvio || carrito;
     L.push("Hola " + C.negocio.nombre + ", quiero confirmar mi pedido" + (numero ? " #" + numero : "") + (form.ref ? " (código " + form.ref + ")" : "") + ".");
     L.push(form.canal === "recojo" ? "*Recojo en el local*" : "*Delivery*");
     L.push("");
     if (detalle) L.push(detalle);
-    else carrito.forEach(function (l) {
+    else ls.forEach(function (l) {
       L.push(l.cant + " × " + (l.nEs || l.n) + (l.tam ? " (" + (esTienda(productos[l.id]) ? presTxt(l.tam) : I.tam(l.tam)) + ")" : "") + " — " + soles(l.unit * l.cant));
       if (l.salsaEs) L.push("    Salsa: " + l.salsaEs);
       (l.opsEs || []).forEach(function (o) { L.push("    " + o); });
       if (l.nota) L.push("    Nota: " + l.nota);
     });
     L.push("");
-    var ent = entregaActual(), prod = totalServidor != null ? totalServidor : total();
+    var ent = entregaActual(), prod = totalServidor != null ? totalServidor : carritoEnvio ? ls.reduce(function (s, l) { return s + l.unit * l.cant; }, 0) : total();
     if (ent && ent.ok) {
       L.push("Productos: " + soles(prod));
       L.push("Delivery: S/ " + ent.costo + (ent.zona ? " · zona " + ent.zona : ""));
@@ -1954,7 +1960,38 @@
     for (var i = 0; i < 4; i++) s += a.charAt(Math.floor(Math.random() * a.length));
     return s;
   }
-  function enviarPorWhatsapp(trampa) {
+  /* Piero 13-dic: registrar y abrir WhatsApp en UN solo paso, también cuando hay que esperar al servidor (captura o programado).
+     - Computadora: se abre una pestaña en blanco en el mismo toque (no la bloquea el navegador) y se lleva a WhatsApp al registrar.
+     - Celular (iOS Safari / Android): tras registrar, la misma pestaña va a wa.me (abre la app; Safari no bloquea una navegación).
+     La hoja «Pedido enviado» se pinta antes y conserva el botón de WhatsApp como respaldo. */
+  var waPre = null, envioActivo = false, carritoEnvio = null;
+  function esIOS() {
+    var ua = String((navigator && navigator.userAgent) || "");
+    return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+  function esMovilWa() {
+    var ua = String((navigator && navigator.userAgent) || "");
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+  function preabrirWa() {
+    waPre = null;
+    if (esMovilWa()) return;
+    try {
+      waPre = window.open("", "_blank");
+      if (waPre) { try { waPre.document.title = "WhatsApp"; waPre.document.body.style.font = "16px system-ui,sans-serif"; waPre.document.body.textContent = "Registrando tu pedido…"; } catch (e) {} }
+    } catch (e) { waPre = null; }
+  }
+  function cerrarPreWa() { if (waPre) { try { waPre.close(); } catch (e) {} } waPre = null; }
+  /** Abre WhatsApp: pestaña preabierta, ventana nueva o (celular / bloqueada) la misma pestaña. Devuelve true si lo intentó. */
+  function abrirWa(url, mismaPestana) {
+    var w = waPre; waPre = null;
+    if (w && !w.closed) { try { w.location.href = url; try { w.opener = null; } catch (e1) {} return true; } catch (e) {} }
+    if (esIOS()) return false;   // iOS: tras esperar al servidor no se navega solo; queda el botón de WhatsApp destacado (toque directo)
+    if (esMovilWa() || mismaPestana) { setTimeout(function () { location.href = url; }, 350); return true; }
+    try { w = window.open(url, "_blank"); if (w) { w.opener = null; return true; } } catch (e) {}
+    return false;
+  }
+  function enviarPorWhatsapp(trampa, asincrono) {
     form.ref = referenciaEnvio();
     var url = mensajeWhatsapp(null, null, null);
     var cuerpo = cuerpoPedido(trampa);
@@ -1965,11 +2002,12 @@
       enviarGuardado(cuerpo, 25000).then(function (r) { avisoEnvio(r, cuerpo.ref); });
     }
     var w = null;
-    try { w = window.open(url, "_blank"); if (w) w.opener = null; } catch (e) {}
+    if (waPre && !waPre.closed) { try { waPre.location.href = url; w = waPre; } catch (e) {} waPre = null; }   // vino de enviarConCaptura sin red
+    if (!w) { try { w = window.open(url, "_blank"); if (w) w.opener = null; } catch (e) {} }
     var c = h("div", "hoja__cuerpo exito");
     var ex_ = h("div", "exito__ic"); ex_.appendChild(ico("check")); c.appendChild(ex_);
     c.appendChild(h("h3", null, t("abriendoWa")));
-    c.appendChild(listaEnviada(carrito));
+    c.appendChild(listaEnviada(carritoEnvio || carrito));
     if (form.programado) c.appendChild(h("p", null, horarioPedido(form.programadoFecha, form.programado)));
     c.appendChild(h("p", null, t("soloEnviar", { d: form.canal === "delivery" ? t("conDelivery") : "" })));
     c.appendChild(h("p", "hoja__ayuda", t("codigoPedido") + form.ref));
@@ -1982,7 +2020,7 @@
     form.ref = ""; form.ubicacion = ""; form.lat = null; form.lng = null; form.zona = ""; form.ubicOrigen = "";
     pintarRepetir();
     abrirHoja(c, t("tuPedido"));
-    if (!w) setTimeout(function () { location.href = url; }, 50);
+    if (!w && !(asincrono && esIOS())) setTimeout(function () { location.href = url; }, 50);   // iOS tras esperar: el usuario toca «Volver a abrir WhatsApp»
   }
 
   /* Con captura: se espera a que el pedido (con la imagen) llegue al panel y recién se ofrece WhatsApp.
@@ -1995,10 +2033,10 @@
         if (r.sinRed) {
           // WhatsApp conserva el mismo código si se perdió la respuesta de la subida.
           form.captura = ""; form.capturaSubida = false;
-          return enviarPorWhatsapp(trampa) || {};
+          return enviarPorWhatsapp(trampa, true) || {};
         }
         if (!r.ok) return { error: r.error || t("errEnvio") };
-        exitoCaptura(r);
+        exitoCaptura(r, true);
         return {};
       });
   }
@@ -2020,11 +2058,11 @@
       if (!r.ok) return { error: r.pendiente ? t("pedidoPendiente") : I.lang === "en" ? t("programadoRechazado") : r.error || t("programadoRechazado") };
       if (huella !== huellaEnvio()) { aviso(t("recibido", { n: r.numero })); return {}; }
       Object.assign(form, { canal: cuerpo.canal, programado: cuerpo.programado, programadoFecha: cuerpo.programadoFecha, ref: cuerpo.ref });
-      exitoCaptura(r);
+      exitoCaptura(r, true);
       return {};
     });
   }
-  function exitoCaptura(r) {
+  function exitoCaptura(r, auto) {
     form.capturaSubida = !!r.conCaptura;
     var url = mensajeWhatsapp(r.numero, r.total, null);
     var c = h("div", "hoja__cuerpo exito");
@@ -2033,7 +2071,7 @@
     c.appendChild(h("p", null, t(form.capturaSubida ? "recibidoPagoTxt" : form.programado && !form.captura ? "confirmaWa" : "capturaWa")));
     var horario = horarioPedido(r.programadoFecha || form.programadoFecha, r.programado || form.programado);
     if (horario) c.appendChild(h("p", null, horario));
-    c.appendChild(listaEnviada(carrito));
+    c.appendChild(listaEnviada(carritoEnvio || carrito));
     c.appendChild(h("p", "hoja__ayuda", t("codigoPedido") + form.ref));
     var a = h("a", "btn-ped btn-ped--wa", t("abrirWa")); a.href = url; a.target = "_blank"; a.rel = "noopener";
     c.appendChild(a);
@@ -2044,6 +2082,10 @@
     form.ref = ""; form.ubicacion = ""; form.lat = null; form.lng = null; form.zona = ""; form.ubicOrigen = ""; form.captura = ""; form.capturaSubida = false;
     pintarRepetir();
     abrirHoja(c, t("tuPedido"));
+    if (auto && !abrirWa(url)) {   // iOS o ventana bloqueada: botón destacado para abrir con un toque
+      a.classList.add("btn-ped--destacado"); a.style.boxShadow = "0 0 0 3px var(--oro-claro, #e8c77a)";
+      try { if (a.scrollIntoView) a.scrollIntoView({ block: "center", behavior: "smooth" }); a.focus({ preventScroll: true }); } catch (e) {}
+    }
   }
 
   /* analítica: un evento "pedido" por producto enviado */

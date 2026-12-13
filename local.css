@@ -584,3 +584,163 @@ html.local .lc-tienda-venta .cj .cj-cart.orden { position: static; width: auto; 
 .lc-res__montos dt{color:var(--gris);font-size:13px}
 .lc-res__montos dd{margin:0;color:var(--vino);font-weight:800;font-variant-numeric:tabular-nums}
 .lc-res__acciones{margin-top:2px}
+
+/* ---------- Tienda 13-dic: solo venta, misma interfaz que la carta de una mesa (local-tienda.js) · prefijo .lt- ---------- */
+html.local .lt .lt-carta{height:min(76dvh,880px);min-height:460px;grid-template-columns:200px minmax(0,1fr) 380px;border:1px solid var(--linea);border-radius:14px;overflow:hidden;background:var(--crema)}
+.lt .lt-secs{display:block;overflow-y:auto}
+.lt .lt-secs button{display:block;width:100%;white-space:normal}
+.lt .lt-prods{padding:0 12px 16px}
+.lt-bus{position:sticky;top:0;z-index:3;display:flex;gap:8px;padding:10px 0 8px;background:var(--crema)}
+.lt-bus .campo{flex:1;min-width:0;height:50px;font-size:17px;background:#fff}
+.lt .lt-prods .sec-h{top:68px}
+.lt-sec{scroll-margin-top:68px}
+.lt .prod .ft.lt-sinfoto{background-size:46% auto;background-repeat:no-repeat;opacity:.5}
+.lt .prod:disabled{cursor:not-allowed}
+.lt .prod .lt-stock{font-size:12px}
+.lt .prod:focus-visible,.lt .lt-secs button:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+.lt .lt-orden .linea .st{flex-wrap:wrap}
+.lt .lt-orden .linea .st input{height:40px;border:1px solid var(--linea);border-radius:9px;background:#fff;font:800 17px var(--sans);text-align:center;color:var(--tinta)}
+.lt .lt-orden .linea .st .lt-cant{width:58px}
+.lt-kg{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:14px;color:var(--gris)}
+.lt .lt-orden .lt-kg input{width:76px;text-align:right;padding:0 8px}
+.lt .lt-orden .linea .st button:disabled{opacity:.4}
+.lt-pres{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.lt-pres button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--linea);background:var(--papel);font-weight:700;font-size:14px}
+.lt-pres button[aria-pressed="true"]{background:var(--vino);border-color:var(--vino);color:#fff}
+.lt-pie .err{margin:0;color:var(--rojo);font-weight:700;font-size:14px}
+.lt-nota{font-size:13px;color:var(--gris)}
+.lt-pres1 button{flex:1 1 140px}
+/* ventana de cobro */
+.lt-cobro .lt-total{padding:10px;border:2px solid var(--verde);border-radius:12px;text-align:center;font-size:24px;font-weight:800;color:var(--verde)}
+.lt-bloque{display:flex;flex-direction:column;gap:8px}
+.lt-lbl{font-weight:800;font-size:14px;color:var(--gris);text-transform:uppercase;letter-spacing:.04em}
+.lt-met{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.lt-met button{min-height:56px;border-radius:12px;border:2px solid var(--linea);background:#fff;font-weight:800;font-size:17px;color:var(--tinta)}
+.lt-met button[aria-pressed="true"]{background:var(--vino);border-color:var(--vino);color:#fff}
+.lt-comp{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lt-form{display:flex;flex-direction:column;gap:8px}
+.lt-form:empty{display:none}
+.lt-vuelto{font-weight:800;color:var(--verde);font-size:18px}
+.lt-err{min-height:1.2em;margin:0;color:var(--rojo);font-weight:700}
+.lt-err:empty{display:none}
+.lt-met button:focus-visible,.lt-pres button:focus-visible,.lt-sw:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+/* interruptor tipo iOS */
+.lt-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:8px 12px;border:1px solid var(--linea);border-radius:12px;background:#fff;font-weight:800;font-size:17px;color:var(--tinta);text-align:left;cursor:pointer}
+.lt-sw__k{position:relative;flex:none;width:51px;height:31px;border-radius:999px;background:#d7d3cc;transition:background .2s}
+.lt-sw__k::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.lt-sw[aria-checked="true"] .lt-sw__k{background:#34c759}
+.lt-sw[aria-checked="true"] .lt-sw__k::after{transform:translateX(20px)}
+@media (prefers-reduced-motion:reduce){.lt-sw__k,.lt-sw__k::after{transition:none}}
+@media (max-width:1180px){html.local .lt .lt-carta{grid-template-columns:160px minmax(0,1fr) 320px}}
+@media (max-width:959px){
+  html.local .lt .lt-carta{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,42%);grid-template-rows:auto minmax(0,1fr);height:auto;min-height:0}
+  .lt .lt-secs{position:static;grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:8px;border-right:0;border-bottom:1px solid var(--linea);scrollbar-width:none}
+  .lt .lt-prods{overflow-y:auto}
+  .lt .lt-orden{display:flex}
+  .lt .lt-secs::-webkit-scrollbar{display:none}
+  .lt .lt-secs button{flex:none;width:auto;white-space:nowrap;padding:10px 14px}
+  .lt .lt-prods{max-height:68dvh}
+  .lt .lt-orden{max-height:68dvh}
+  html.local .lt .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+}
+@media (max-width:680px){
+  html.local .lt .lt-carta{grid-template-columns:minmax(0,1fr)}
+  .lt .lt-prods{max-height:52dvh;padding-inline:6px}
+  .lt .lt-orden{max-height:none;border-left:0;border-top:1px solid var(--linea)}
+  html.local .lt .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ===== 13-dic (Piero): confirmaciones propias, tarjetas de liquidación, stock con fotos, clientes en comprobante, cierre ===== */
+.lc-conf{margin:0;font-size:15px;line-height:1.45}
+.btn.lc-peligro{background:var(--rojo,#b6232a);border-color:var(--rojo,#b6232a);color:#fff}
+.lc-armado{background:var(--rojo,#b6232a)!important;border-color:var(--rojo,#b6232a)!important;color:#fff!important}
+/* tarjetas «Propinas por devolver» y «Deliverys por pagar» */
+.lc-liqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.lc-rs__acc [hidden]{display:none!important}
+.lc-liqc{all:unset;box-sizing:border-box;background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px;box-shadow:var(--sombra);display:flex;flex-direction:column;gap:4px;cursor:pointer;min-height:96px}
+.lc-liqc:hover{border-color:var(--vino)}
+.lc-liqc:focus-visible{outline:3px solid var(--vino);outline-offset:2px}
+.lc-liqc.hay{border-color:var(--oro,#a9803f)}
+.lc-liqc__t{font-size:13px;font-weight:700;color:var(--gris)}
+.lc-liqc__v{font:800 24px/1.1 var(--sans,inherit);font-variant-numeric:tabular-nums;color:var(--tinta,#2b211c)}
+.lc-liqc__s{font-size:12.5px;color:var(--gris)}
+.lc-liq{display:flex;flex-direction:column;gap:12px;max-height:68vh;overflow:auto}
+.lc-liq__res{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:600;color:var(--gris)}
+.lc-liq__res b{font:800 22px/1 var(--sans,inherit);color:var(--tinta,#2b211c)}
+.lc-liq__p{border:1px solid var(--linea);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--papel,#fffdf8)}
+.lc-liq__cab{display:flex;align-items:center;gap:10px}
+.lc-liq__cab .lc-clif__av{grid-row:auto;flex:none}
+.lc-liq__nom{display:flex;flex-direction:column;flex:1;min-width:0}.lc-liq__nom small{color:var(--gris);font-size:12.5px}
+.lc-liq__tot{font:800 19px/1 var(--sans,inherit);font-variant-numeric:tabular-nums}
+.lc-liq__t{width:100%;font-size:13.5px}.lc-liq__t .num{text-align:right;font-variant-numeric:tabular-nums}
+.lc-liq__p>.btn{align-self:flex-start}
+/* repartidor en la tarjeta del delivery */
+.lc-rep-b.sin{border-style:dashed}
+/* stock: categorías, fotos y solo lo que queda */
+.lc-sk__barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 12px}
+.lc-sk__bus{flex:1;min-width:200px;max-width:340px}
+.lc-sk__cat{width:auto;min-width:180px}
+.lc-sk__modo{font-weight:700;color:var(--vino);align-self:center}
+.lc-sk{display:flex;flex-direction:column;gap:16px}
+.lc-sk__cab{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px}
+.lc-sk__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.lc-sk__c{display:grid;grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"img n q" "ed ed ed";align-items:center;gap:6px 10px;background:#fff;border:1px solid var(--linea);border-radius:14px;padding:10px;box-shadow:var(--sombra)}
+.lc-sk__img{grid-area:img;width:56px;height:56px;border-radius:10px;background:var(--crema-2,#e6dac0);overflow:hidden}
+.lc-sk__img img{width:100%;height:100%;object-fit:cover;display:block}
+.lc-sk__n{grid-area:n;display:flex;flex-direction:column;gap:2px;min-width:0}
+.lc-sk__n b{font-size:14px;line-height:1.25}.lc-sk__n small{color:var(--gris);font-size:12px}
+.lc-sk__q{grid-area:q;display:flex;flex-direction:column;align-items:flex-end}
+.lc-sk__q b{font:800 26px/1 var(--sans,inherit);font-variant-numeric:tabular-nums}
+.lc-sk__q small{font-size:11.5px;color:var(--gris)}
+.lc-sk__c.bajo{border-color:#e8b77a;background:#fffaf2}.lc-sk__c.bajo .lc-sk__q b{color:#9a5b00}
+.lc-sk__c.agot{border-color:#efb8b2;background:#fff8f7}.lc-sk__c.agot .lc-sk__q b,.lc-sk__c.agot .lc-sk__q small{color:var(--rojo,#b6232a)}
+.lc-sk__c.sinc .lc-sk__q b{color:var(--gris)}
+.lc-sk__ed{grid-area:ed;display:flex;gap:6px;align-items:center;border-top:1px dashed var(--linea);padding-top:8px}
+.lc-sk__ed .campo{flex:1;min-width:0;min-height:40px;text-align:center;font-size:16px}
+.lc-sk__ed .lc-sk__min{flex:0 0 64px}
+/* elegir cliente registrado en el comprobante */
+.lc-selcli{border:1px solid var(--linea);border-radius:12px;background:var(--papel,#fffdf8)}
+.lc-selcli>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 12px;font-weight:700;color:var(--vino)}
+.lc-selcli>summary:focus-visible{outline:3px solid var(--vino);outline-offset:2px;border-radius:12px}
+.lc-selcli__c{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.lc-selcli__res{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.lc-selcli__b{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--linea);border-radius:10px;background:#fff;cursor:pointer}
+.lc-selcli__b:hover{border-color:var(--vino)}.lc-selcli__b:focus-visible{outline:3px solid var(--vino);outline-offset:1px}
+.lc-selcli__b small{color:var(--gris);font-size:12.5px}
+/* créditos dentro de Cobros */
+.lc-cb__cred{margin:10px 0}
+/* cierre: metas en tarjetas, contador desplegable y productos restantes */
+.lc-metas--grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:12px}
+.lc-meta{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:12px;box-shadow:var(--sombra);display:flex;flex-direction:column;gap:6px}
+.lc-meta__t{font-size:12.5px;font-weight:700;color:var(--gris)}
+.lc-meta__v{font:800 26px/1 var(--sans,inherit);font-variant-numeric:tabular-nums}
+.lc-meta small{font-size:12px;color:var(--gris)}
+.lc-meta__bar{display:block;height:6px;border-radius:99px;background:var(--crema-2,#e6dac0);overflow:hidden}
+.lc-meta__bar i{display:block;height:100%;background:var(--oro,#a9803f);border-radius:99px}
+.lc-meta.ok .lc-meta__bar i{background:var(--verde,#2f7d4f)}.lc-meta.ok .lc-meta__v{color:var(--verde,#2f7d4f)}
+.lc-meta.pos .lc-meta__v{color:var(--verde,#2f7d4f)}.lc-meta.neg .lc-meta__v{color:var(--rojo,#b6232a)}
+.lc-conteo--plegable{background:#fff;border:1px solid var(--linea,#dccdb0);border-radius:12px;padding:0 .6rem}
+.lc-conteo--plegable[open]{padding-bottom:.6rem}
+.lc-conteo--plegable>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lc-conteo--plegable>summary:focus-visible{outline:3px solid var(--vino);outline-offset:2px;border-radius:8px}
+.lc-conteo__tot{font-variant-numeric:tabular-nums;color:var(--vino)}
+.lc-rs__l{display:flex;flex-direction:column;gap:6px}
+.lc-rs__f{display:grid;grid-template-columns:minmax(180px,2fr) 90px 90px 96px minmax(220px,2fr);align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--linea);border-radius:12px;background:#fff}
+.lc-rs__cab{background:none;border:0;padding:0 10px;font-size:12px;font-weight:700;color:var(--gris)}
+.lc-rs__f.dif{border-color:#e8b77a;background:#fffaf2}
+.lc-rs__f.hecho{background:var(--papel,#fffdf8);opacity:.85}
+.lc-rs__n{display:flex;align-items:center;gap:10px;min-width:0}
+.lc-rs__n img{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none}
+.lc-rs__n span{display:flex;flex-direction:column;min-width:0}.lc-rs__n small{color:var(--gris);font-size:12px}
+.lc-rs__v,.lc-rs__q{font-variant-numeric:tabular-nums;font-weight:700}
+.lc-rs__in{min-height:40px;text-align:center;font-size:16px}
+.lc-rs__acc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lc-rs__acc .campo{width:auto;flex:1;min-width:140px;min-height:40px}
+.lc-rs__ok{font-weight:700;color:var(--verde,#2f7d4f)}
+@media (max-width:860px){
+  .lc-rs__cab{display:none}
+  .lc-rs__f{grid-template-columns:1fr 1fr;grid-template-areas:none}
+  .lc-rs__n,.lc-rs__acc{grid-column:1/-1}
+  .lc-rs__v::before{content:"Vendidas: ";font-weight:400;color:var(--gris)}
+  .lc-rs__q::before{content:"Quedan: ";font-weight:400;color:var(--gris)}
+}
