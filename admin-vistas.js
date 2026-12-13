@@ -1150,7 +1150,7 @@
   V.calendario = function (zona, cab, C) {
     var F = estado("cal", { modo: "semana", ref: hoyOp() });
     var nota = C.h("p", "cab__sub act"); cab.firstChild.after(nota);
-    cab.appendChild(boton(C, "Editar promociones", "btn", function () { C.abrirAnterior({ v: "promos" }); }, "calendario"));
+    cab.appendChild(boton(C, "Editar promociones", "btn", function () { C.ir("carta", false, "promos"); }, "calendario"));
     var filtros = C.h("div", "filtros"); zona.appendChild(filtros);
     var cuerpo = C.h("div"); zona.appendChild(cuerpo);
     function rangoAct() {
@@ -1185,7 +1185,7 @@
           var b = C.h("button", "cal__e" + (e.tipo ? " t-" + e.tipo : "")); b.type = "button";
           b.appendChild(C.h("b", null, e.nombre)); if (e.desde || e.hasta) b.appendChild(C.h("small", null, [e.desde, e.hasta].filter(Boolean).join("–")));
           b.title = e.nombre + (e.desde ? " · " + e.desde + "–" + (e.hasta || "") : "");
-          b.addEventListener("click", function () { C.abrirAnterior({ v: "promos" }); });
+          b.addEventListener("click", function () { C.ir("carta", false, "promos"); });
           c.appendChild(b);
         });
         g.appendChild(c);
@@ -1275,7 +1275,13 @@
       q.addEventListener("input", function () { clearTimeout(tq); tq = setTimeout(function () { F.q = q.value.trim(); F.guardar(); pedir(); }, 350); });
       f.appendChild(bq);
       f.appendChild(segmentos(C, [["reciente", "Recientes"], ["gasto", "Más gasto"], ["frecuencia", "Más frecuentes"]], F.orden, function (o) { F.orden = o; F.guardar(); pintarFiltros(); pedir(); }, "Orden"));
-      filtros.appendChild(f);
+      var actualizar = boton(C, "Actualizar directorio", "btn", function () {
+        actualizar.disabled = true;
+        C.llamar("clientesActualizar", [false]).then(function (r) {
+          C.toast("Directorio actualizado · " + r.clientes + " clientes"); pedir();
+        }).catch(function (e) { C.toast(e.message); }).finally(function () { actualizar.disabled = false; });
+      });
+      f.appendChild(actualizar); filtros.appendChild(f);
     }
     function pedir() { cargar(C, cuerpo, "adminClientes", [{ q: F.q, orden: F.orden, limite: 120 }], pintarCl, { nota: nota }); }
     function pintarCl(d) {
@@ -1293,15 +1299,15 @@
         f.appendChild(C.h("td", "num", sol(C, x.ticket)));
         f.appendChild(C.h("td", null, fechaCorta(x.ultimo)));
         f.appendChild(C.h("td", null, x.diasEntre ? Math.round(x.diasEntre) + " días" : "—"));
-        f.addEventListener("click", function () { fichaCliente(C, x); });
-        f.addEventListener("keydown", function (e) { if (e.key === "Enter") fichaCliente(C, x); });
+        f.addEventListener("click", function () { fichaCliente(C, x, pedir); });
+        f.addEventListener("keydown", function (e) { if (e.key === "Enter") fichaCliente(C, x, pedir); });
         bd.appendChild(f);
       });
       tb.appendChild(bd); t.appendChild(tb); cuerpo.appendChild(t);
     }
     pintarFiltros(); pedir();
   };
-  function fichaCliente(C, x) {
+  function fichaCliente(C, x, refrescar) {
     var cu = C.h("div", "ficha"); esqueleto(C, cu, 4);
     var w = ventana(C, x.nombre || x.telefono || "Cliente", [cu], null, true);
     C.llamar("adminClienteFicha", [x.id]).then(function (f) {
@@ -1337,7 +1343,38 @@
       });
       cu.appendChild(t4);
       if ((f.opiniones || []).length) { var t5 = tarj(C, "Opiniones"); f.opiniones.forEach(function (o) { t5.appendChild(filaKV(C, (o.comentario || "Sin comentario"), o.estrellas + " / 5")); }); cu.appendChild(t5); }
-      if (f.notas) cu.appendChild(C.h("p", "nota", f.notas));
+      if (f.telefono) {
+        var datos = tarj(C, "Datos del cliente"), notas = C.h("textarea");
+        notas.rows = 3; notas.maxLength = 500; notas.value = f.notas || "";
+        var etiquetas = entrada(C, "text", f.etiquetas || "", { placeholder: "Separadas por coma" });
+        datos.append(campo(C, "Notas internas", notas), campo(C, "Etiquetas", etiquetas));
+        var acciones = C.h("div", "acc");
+        function accion(texto, cls, fn) {
+          acciones.appendChild(boton(C, texto, cls, async function () {
+            var botones = acciones.querySelectorAll("button");
+            botones.forEach(function (b) { b.disabled = true; });
+            try { await fn(); }
+            catch (e) { C.toast(e.message); }
+            finally { botones.forEach(function (b) { b.disabled = false; }); }
+          }));
+        }
+        accion("Guardar notas y etiquetas", "btn btn--p", async function () {
+          await C.llamar("clientesGuardarNota", [f.telefono, notas.value, etiquetas.value]);
+          C.toast("Notas y etiquetas guardadas"); refrescar();
+        });
+        accion("Exportar datos (CSV)", "btn", async function () {
+          var r = await C.llamar("clientesExportarCsv", [f.telefono]);
+          var a = C.h("a"), url = URL.createObjectURL(new Blob([r.csv], { type: "text/csv;charset=utf-8" }));
+          a.href = url; a.download = r.nombre; a.click();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        });
+        accion("Anonimizar cliente", "btn btn--mal", async function () {
+          if (!window.confirm("¿Anonimizar a " + (f.nombre || f.telefono) + "? Se borrarán los datos personales de sus pedidos y sus notas. Las ventas se conservan. Esta acción es irreversible.")) return;
+          var r = await C.llamar("clientesOlvidar", [f.telefono, true]);
+          w.cerrar(); C.toast("Cliente anonimizado · " + r.pedidos + " pedidos"); refrescar();
+        });
+        datos.appendChild(acciones); cu.appendChild(datos);
+      } else if (f.notas) cu.appendChild(C.h("p", "nota", f.notas));
     }).catch(function (e) { cu.textContent = ""; cu.appendChild(vacio(C, String(e.message || e))); });
     return w;
   }

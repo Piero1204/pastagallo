@@ -120,33 +120,33 @@
       ["Por cobrar", "recibo", { panel: "local", tab: "creditos" }], ["Gastos", "lista", { panel: "local", tab: "gastos" }], ["Stock", "almacen", { panel: "local", tab: "stock" }],
       ["Reservas", "calendario", { panel: "local", tab: "reservas" }],
       ["Pantalla de cocina", "pantallas", { panel: "cocina" }], ["Historial de pedidos", "lista", { nat: "pedidos" }],
-      ["Delivery y zonas", "mapa", { id: "delivery", v: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],
-      ["Ajustes de cocina", "cocina", { id: "cocinaCfg", v: "cocina" }], ["Cierre", "luna", { panel: "local", tab: "cierre" }]] },
+      ["Delivery y zonas", "mapa", { nat: "delivery" }], ["Repartidores", "moto", { nat: "repartidores" }],
+      ["Ajustes de cocina", "cocina", { nat: "cocinaCfg" }], ["Cierre", "luna", { panel: "local", tab: "cierre" }]] },
     { id: "caja", n: "Caja y cobros", ic: "caja", subs: [
       ["Caja del día", "caja", { nat: "caja" }], ["Historial de cuentas", "recibo", { nat: "cuentas" }], ["Comprobantes", "recibo", { nat: "comprobantes" }],
       ["Historial de gastos", "lista", { nat: "gastos" }], ["Propinas", "persona", { nat: "propinas" }], ["Pagos a repartidores", "moto", { nat: "pagosReparto" }],
-      ["Hacer el cierre", "luna", { id: "cierre", v: "cierre", oculto: true }], ["Emitir comprobantes", "recibo", { id: "emitir", v: "comp", oculto: true }],
-      ["Conciliación", "tabla", { id: "conciliacion", v: "caja", x: { tab: "Conciliación" } }], ["Historial de caja", "reloj", { id: "histCaja", v: "caja", x: { tab: "Historial" } }]] },
+      ["Hacer el cierre", "luna", { nat: "cierre", oculto: true }], ["Emitir comprobantes", "recibo", { nat: "emitir", oculto: true }],
+      ["Efectivo y arqueos", "caja", { nat: "cajaEfectivo" }], ["Conciliación", "tabla", { nat: "conciliacion" }], ["Historial de caja", "reloj", { nat: "histCaja" }]] },
     { id: "reportes", n: "Resultados", ic: "finanzas", subs: [
       ["Resumen de ventas", "finanzas", { nat: "dashboard" }], ["Ganancias del mes", "tabla", { nat: "resultados" }], ["IGV del mes", "recibo", { nat: "igv" }]] },
     { id: "carta", n: "Carta y productos", ic: "carta", subs: [
       ["Catálogo", "carta", { nat: "catalogo" }], ["Armar promoción", "etiqueta", { nat: "promo" }],
-      ["Opciones y adicionales", "lista", { id: "opciones", v: "opciones" }], ["Promociones y horarios", "calendario", { id: "promos", v: "promos" }],
-      ["Catálogo de tienda", "tienda", { id: "tiendaCat", v: "tienda", x: { tab: "Catálogo" } }], ["Ver la carta", "web", { url: "/" }]] },
+      ["Opciones y adicionales", "lista", { nat: "opciones" }], ["Promociones y horarios", "calendario", { nat: "promos" }],
+      ["Catálogo de tienda", "tienda", { nat: "tiendaCat" }], ["Ver la carta", "web", { url: "/" }]] },
     { id: "almacen", n: "Almacén", ic: "almacen", subs: [
-      ["Stock de productos", "almacen", { nat: "stock" }], ["Tienda y producción", "almacen", { nat: "tiendaProd" }], ["Insumos", "almacen", { id: "insumos", v: "inventario", x: { tab: "Insumos" } }], ["Kardex", "tabla", { id: "kardex", v: "inventario", x: { tab: "Movimientos" } }],
-      ["Recetas", "lista", { id: "recetas", v: "inventario", x: { tab: "Recetas" } }], ["Compras", "recibo", { id: "compras", v: "inventario", x: { tab: "Compras" } }]] },
+      ["Stock de productos", "almacen", { nat: "stock" }], ["Tienda y producción", "almacen", { nat: "tiendaProd" }], ["Insumos", "almacen", { nat: "insumos" }], ["Kardex", "tabla", { nat: "kardex" }],
+      ["Recetas", "lista", { nat: "recetas" }], ["Compras", "recibo", { nat: "compras" }]] },
     { id: "marketing", n: "Clientes y marketing", ic: "marketing", subs: [
       ["Directorio de clientes", "persona", { nat: "clientes" }], ["Calendario", "calendario", { nat: "calendario" }], ["Cupones", "etiqueta", { nat: "cupones" }],
-      ["Opiniones", "estrella", { id: "opiniones", v: "clientes", x: { tab: "Opiniones" } }], ["Fidelidad", "regalo", { id: "fidelidad", v: "clientes", x: { tab: "Fidelidad" } }]] },
+      ["Opiniones", "estrella", { nat: "opiniones" }], ["Fidelidad", "regalo", { nat: "fidelidad" }]] },
     { id: "equipo", n: "Equipo", ic: "equipo", subs: [
-      ["Personal y remuneraciones", "equipo", { nat: "remuneraciones" }], ["Personal", "equipo", { id: "personal", v: "personal", x: { sel: "#persVolverBtn" } }], ["Turnos", "calendario", { id: "turnos", v: "personal", x: { sel: '[data-s="turnos"]' } }],
-      ["Rendimiento", "finanzas", { id: "rend", v: "personal", x: { sel: '[data-s="rend"]' } }], ["Historial de cambios", "reloj", { id: "histPers", v: "personal", x: { sel: '[data-s="hist"]' } }]] },
+      ["Personal y remuneraciones", "equipo", { nat: "remuneraciones" }], ["Personal", "equipo", { nat: "personal" }], ["Turnos", "calendario", { nat: "turnos" }],
+      ["Rendimiento", "finanzas", { nat: "rend" }], ["Historial de cambios", "reloj", { nat: "histPers" }]] },
     { id: "config", n: "Configuración", ic: "config", grupos: true, subs: [
-      ["Local y horarios", "reloj", { id: "comercio", v: "comercio" }, "Operación"], ["Mesas y QR", "mesa", { id: "mesas", v: "mesas" }, "Operación"],
-      ["Reglas del salón", "lista", { id: "reglas", v: "personal", x: { sel: '[data-s="reglas"]' } }, "Operación"],
-      ["Computadora e impresora", "impresora", { id: "impresora", v: "personal", x: { sel: '[data-s="local"]' } }, "Equipos"],
-      ["Ajustes generales", "config", { id: "ajustes", v: "ajustes" }, "Sistema"], ["Telegram", "config", { nat: "telegram" }, "Sistema"], ["Datos (hojas)", "tabla", { id: "hojas", v: "hojas" }, "Sistema"]] }
+      ["Local y horarios", "reloj", { nat: "comercio" }, "Operación"], ["Mesas y QR", "mesa", { nat: "mesas" }, "Operación"],
+      ["Reglas del salón", "lista", { nat: "reglas" }, "Operación"],
+      ["Computadora e impresora", "impresora", { nat: "impresora" }, "Equipos"],
+      ["Ajustes generales", "config", { nat: "ajustes" }, "Sistema"], ["Telegram", "config", { nat: "telegram" }, "Sistema"], ["Datos (hojas)", "tabla", { nat: "hojas" }, "Sistema"]] }
   ];
   function visible(x) { return !x[2].oculto; }
   function modPorId(id) { return MODS.filter(function (m) { return m.id === id; })[0]; }
@@ -500,7 +500,7 @@
     if (d.url) { window.open(d.url, "_blank", "noopener"); return; }
     if (d.v === "pedidos" && d.a === "salon") { ir("operaciones", false, "p-local-salon"); return; }
     if (d.v === "cierre" || d.v === "comp") {
-      ir("operaciones", false, d.v === "cierre" ? "p-local-cierre" : "p-local-cobros"); return;
+      ir("caja", false, d.v === "cierre" ? "cierre" : "emitir"); return;
     }
     var u = ubicarLegado(d);
     S.legExtra = d;
@@ -713,7 +713,7 @@
     r.appendChild(tarjetaNum("Comprobantes por emitir", I ? I.comprobantesPendientes : null, "recibo", function () { ir("caja", false, "comprobantes"); }));
     r.appendChild(tarjetaLista("Insumos por reponer", I && I.reponer, function (x) {
       return ["", x.nombre, (x.stock == null ? "—" : x.stock) + (x.unidad ? " " + x.unidad : "")];
-    }, "Todo con stock", function () { abrirAnterior({ v: "inventario", x: { tab: "Insumos" } }); }));
+    }, "Todo con stock", function () { ir("almacen", false, "insumos"); }));
     cont.appendChild(r);
 
     if (I && !finDelDia(I)) cont.appendChild(tarjetaCierre(I));

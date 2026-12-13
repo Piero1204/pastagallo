@@ -1194,7 +1194,8 @@
     if (carrito.length > 40) { aviso(t("reservaMaxLineas")); return; }
     try { sessionStorage.setItem("pg-reserva-pedido", JSON.stringify(itemsPedido())); }
     catch (e) { aviso(t("reservaErrorPedido")); return; }
-    location.assign("reservas.html?pedido=1");
+    var sim = null; try { sim = JSON.parse(sessionStorage.getItem("pg-reserva-sim") || "null"); } catch (e) { sim = null; }
+    location.assign("reservas.html?pedido=1" + (sim ? ["fecha", "hora", "personas"].map(function (k) { return sim[k] ? "&" + k + "=" + encodeURIComponent(sim[k]) : ""; }).join("") : ""));
   }
 
   function huellaReserva(c) {
