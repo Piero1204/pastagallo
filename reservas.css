@@ -25,3 +25,7 @@
 .pg-reservas .mesa[data-elegida=false]{background:var(--crema-2);color:var(--tinta)}
 .pg-reservas .mesa[data-elegida=true]{outline:2px solid var(--oro);outline-offset:2px}
 .pg-reservas [hidden]{display:none}
+.pg-reservas .condiciones h2{font-size:1.25rem;margin:22px 0 6px}
+.pg-reservas .condiciones h2:first-child{margin-top:0}
+.pg-reservas .condiciones p{margin:6px 0 10px;line-height:1.55}
+.pg-reservas .condiciones .version{margin-top:18px;font:500 .78rem var(--sans);opacity:.6}

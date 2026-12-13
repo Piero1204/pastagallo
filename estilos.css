@@ -1283,3 +1283,24 @@ body.modo-mesa .salsa__mas{color:var(--m-txt)}
 
 /* Descripción breve del local debajo de «Benvenuto» (12-dic) */
 .portada .bienvenida p.portada__desc{width:min(380px,94%);max-width:none;margin:4px auto 0;text-align:center;color:var(--oro-claro);font:italic 400 .78rem/1.4 var(--serif);opacity:.85;letter-spacing:.01em}
+
+/* Simulación de reserva (12-dic) */
+.simres-on{overflow:hidden}
+.simres{position:fixed;inset:0;z-index:200;background:rgba(30,8,10,.6);display:flex;align-items:flex-end;justify-content:center;padding:0}
+@media(min-width:640px){.simres{align-items:center;padding:20px}}
+.simres__caja{position:relative;width:100%;max-width:460px;max-height:92vh;overflow:auto;background:var(--crema,#f6efe1);color:var(--tinta,#2b1a14);border-radius:18px 18px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:640px){.simres__caja{border-radius:18px}}
+.simres__x{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:transparent;font-size:1.6rem;line-height:1;color:var(--vino,#5a1a20);cursor:pointer}
+.simres h2{margin:0 0 4px;font:500 1.6rem var(--serif);color:var(--vino,#5a1a20)}
+.simres__sub{margin:0 0 14px;font-size:.9rem;opacity:.8}
+.simres__l{margin:14px 0 6px;font:600 .72rem var(--sans);text-transform:uppercase;letter-spacing:.08em;opacity:.7}
+.simres__pers{display:flex;align-items:center;gap:14px}
+.simres__pers button{width:40px;height:40px;border-radius:50%;border:1px solid var(--oro,#b8935a);background:#fff;font-size:1.2rem;color:var(--vino,#5a1a20);cursor:pointer}
+.simres__pers b{min-width:28px;text-align:center;font-size:1.3rem}
+.simres__chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.simres__chip{flex:0 0 auto;border:1px solid var(--oro,#b8935a);background:#fff;color:var(--tinta,#2b1a14);border-radius:999px;padding:8px 13px;font:500 .88rem var(--sans);cursor:pointer;text-transform:capitalize}
+.simres__chip.on{background:var(--vino,#5a1a20);border-color:var(--vino,#5a1a20);color:#fff}
+.simres__aviso{min-height:1.2em;margin:12px 0 4px;font-size:.85rem;color:var(--vino,#5a1a20)}
+.simres__ok{width:100%;margin-top:8px}
+.simres__ok:disabled{opacity:.45}
+.simres__nota{margin:10px 0 0;text-align:center;font-size:.78rem;opacity:.65}

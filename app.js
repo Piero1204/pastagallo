@@ -275,6 +275,92 @@
     return b;
   }
 
+  /* ---------- simulación de reserva (Piero 12-dic) ----------
+     Al entrar al modo reserva sale primero una ventana: fecha («Hoy» primero), franja de 30 min y comensales, solo lo disponible.
+     Se puede llenar ahora o cerrar con la X y llenarla después (en reservas.html). Se guarda en sessionStorage «pg-reserva-sim». */
+  function simLeer() { try { return JSON.parse(sessionStorage.getItem("pg-reserva-sim") || "null"); } catch (e) { return null; } }
+  function ventanaSimulacion(forzar, origen) {
+    if (!enReserva || (!forzar && (simLeer() || (function () { try { return sessionStorage.getItem("pg-reserva-sim-cerrada"); } catch (e) { return ""; } })()))) return;
+    var api = (C.pedidos || {}).api; if (!api || !window.fetch) return;
+    var sim = simLeer() || { personas: 2 }, capa = h("div", "simres"), caja = h("div", "simres__caja");
+    capa.setAttribute("role", "dialog"); capa.setAttribute("aria-modal", "true"); capa.setAttribute("aria-label", t("simReservaTit"));
+    var x = h("button", "simres__x", "×"); x.type = "button"; x.setAttribute("aria-label", t("cerrar"));
+    var pedidoN = 0, maxPersonas = 24;
+    var focoPrevio = origen || document.activeElement;
+    function cerrar(guardado) {
+      pedidoN++; capa.remove(); document.documentElement.classList.remove("simres-on");
+      document.removeEventListener("keydown", tecla);
+      if (!guardado) { try { sessionStorage.setItem("pg-reserva-sim-cerrada", "1"); } catch (e) {} }
+      if (focoPrevio && focoPrevio.isConnected) focoPrevio.focus();
+    }
+    function tecla(e) {
+      if (e.key === "Escape") { e.preventDefault(); cerrar(false); }
+    }
+    document.addEventListener("keydown", tecla);
+    x.addEventListener("click", function () { cerrar(false); });
+    capa.addEventListener("click", function (e) { if (e.target === capa) cerrar(false); });
+    caja.appendChild(x); caja.appendChild(h("h2", null, t("simReservaTit"))); caja.appendChild(h("p", "simres__sub", t("simReservaSub")));
+    var lblP = h("div", "simres__l", t("comensales")), pers = h("div", "simres__pers"), menos = h("button", null, "−"), num = h("b", null, String(sim.personas || 2)), mas = h("button", null, "+");
+    menos.type = mas.type = "button";
+    function fijarP(n) {
+      sim.personas = Math.max(1, Math.min(maxPersonas, n));
+      num.textContent = String(sim.personas); menos.disabled = sim.personas === 1; mas.disabled = sim.personas === maxPersonas;
+    }
+    function cambiarP(d) { fijarP(sim.personas + d); cargarDias(); }
+    fijarP(Number(sim.personas) || 2);
+    menos.addEventListener("click", function () { cambiarP(-1); }); mas.addEventListener("click", function () { cambiarP(1); });
+    pers.appendChild(menos); pers.appendChild(num); pers.appendChild(mas);
+    var dias = h("div", "simres__chips"), horas = h("div", "simres__chips"), aviso = h("p", "simres__aviso"), ok = h("button", "btn btn--oro simres__ok", t("simVerCarta")); ok.type = "button"; ok.disabled = true;
+    caja.appendChild(lblP); caja.appendChild(pers); caja.appendChild(h("div", "simres__l", t("fecha"))); caja.appendChild(dias); caja.appendChild(h("div", "simres__l", t("franja"))); caja.appendChild(horas); caja.appendChild(aviso); caja.appendChild(ok);
+    caja.appendChild(h("p", "simres__nota", t("simNota")));
+    function llamar(op, datos) { return fetch(api, { method: "POST", body: JSON.stringify(Object.assign({ ext: "reserva", op: op }, datos)) }).then(function (r) { return r.json(); }).then(function (r) { if (!r || r.ok === false) throw new Error(r && r.error || ""); return r.r || r; }); }
+    function chip(txt, on, fn) { var b = h("button", "simres__chip" + (on ? " on" : ""), txt); b.type = "button"; b.addEventListener("click", fn); return b; }
+    function cargarDias(reintento) {
+      var n = ++pedidoN; dias.textContent = ""; horas.textContent = ""; ok.disabled = true; aviso.textContent = t("cargando");
+      llamar("calendario", { personas: sim.personas }).then(function (d) {
+        if (n !== pedidoN) return;
+        var limite = Number(d.maxPersonas);
+        maxPersonas = Number.isInteger(limite) && limite > 0 ? limite : 24;
+        var anteriores = sim.personas;
+        fijarP(anteriores);
+        if (sim.personas !== anteriores) { cargarDias(); return; }
+        aviso.textContent = "";
+        var f = (d.fechas || []).slice().sort();
+        if (!f.length) { aviso.textContent = t("simSinFechas"); return; }
+        if (f.indexOf(sim.fecha) < 0) sim.fecha = f[0];
+        f.forEach(function (x) {
+          var et = x === d.hoy ? t("hoy") : new Intl.DateTimeFormat(I.lang === "en" ? "en-US" : "es-PE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(x + "T12:00Z"));
+          dias.appendChild(chip(et, x === sim.fecha, function () { sim.fecha = x; marcar(dias, this); cargarHoras(); }));
+        });
+        cargarHoras();
+      }).catch(function (e) {
+        if (n !== pedidoN) return;
+        if (!reintento && sim.personas > 1 && e.message === "Indica cuántas personas asistirán.") {
+          fijarP(1); cargarDias(true); return;
+        }
+        aviso.textContent = t("simError");
+      });
+    }
+    function marcar(cont, b) { Array.prototype.forEach.call(cont.children, function (y) { y.classList.toggle("on", y === b); }); }
+    function cargarHoras() {
+      var n = ++pedidoN; horas.textContent = ""; ok.disabled = true; aviso.textContent = t("cargando");
+      llamar("disponibilidad", { fecha: sim.fecha, personas: sim.personas }).then(function (d) {
+        if (n !== pedidoN) return; aviso.textContent = "";
+        var hs = (d.horas || []).filter(function (x) { return x.libre !== false; });
+        if (!hs.length) { aviso.textContent = t("simSinFranjas"); return; }
+        if (!hs.some(function (x) { return x.hora === sim.hora; })) sim.hora = "";
+        hs.forEach(function (x) {
+          var fin = x.fin ? new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(x.fin)) : "";
+          horas.appendChild(chip(x.hora + (fin ? "–" + fin : ""), x.hora === sim.hora, function () { sim.hora = x.hora; marcar(horas, this); ok.disabled = false; aviso.textContent = t("simLlegada"); }));
+        });
+        ok.disabled = !sim.hora; if (sim.hora) aviso.textContent = t("simLlegada");
+      }).catch(function () { if (n === pedidoN) aviso.textContent = t("simError"); });
+    }
+    ok.addEventListener("click", function () { try { sessionStorage.setItem("pg-reserva-sim", JSON.stringify(sim)); } catch (e) {} cerrar(true); var c = document.getElementById("carta-inicio"); if (c) c.scrollIntoView({ behavior: "smooth" }); });
+    capa.appendChild(caja); document.body.appendChild(capa); document.documentElement.classList.add("simres-on");
+    x.focus(); cargarDias();
+  }
+
   /* ---------- portada ---------- */
   function portada() {
     var enBarra = !!(COM && COM.barra && PED && PED.activo());
@@ -293,9 +379,10 @@
     var ac = h("div", "acciones");
     var reservaCarta = PED ? PED.reservaCarta : "./?reserva=1#carta-inicio";
     if (enReserva) {
-      var carta = h("a", "btn btn--oro", t("verCarta")); carta.href = "#carta-inicio";
-      var soloMesa = h("a", "btn btn--linea", t("reservarSoloMesa")); soloMesa.href = "reservas.html";
-      ac.appendChild(carta); ac.appendChild(soloMesa);
+      // Piero 12-dic: en modo reserva el segundo botón vuelve al pedido normal («Pedir para llevar»); el primero reabre la simulación
+      var carta = h("button", "btn btn--oro", t("simReservaTit")); carta.type = "button"; carta.addEventListener("click", function (e) { ventanaSimulacion(true, e.currentTarget); });
+      var llevar = h("a", "btn btn--linea", t("pedirLlevar")); llevar.href = "./";
+      ac.appendChild(carta); ac.appendChild(llevar);
     } else if (PED && PED.activo()) {
       var b1 = h("a", "btn btn--oro", PED.modo === "mesa" ? t("verCartaPedir") : enBarra ? t("verCarta") : t("hacerPedido")); b1.href = "#carta-inicio";
       ac.appendChild(b1);
@@ -1058,6 +1145,7 @@
     abrirEnlace(); agotadosEnVivo();
     observarVistas();
     consultarCarga(); setInterval(consultarCarga, 120000); setInterval(pintarEspera, 60000);
+    ventanaSimulacion(false);   // modo reserva: primero la simulación (fecha, franja, comensales)
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

@@ -81,8 +81,18 @@
   }
   function mostrarPoliticas(destino, p) {
     destino.classList.add('condiciones');
-    destino.replaceChildren(el('h2', 'Versión ' + p.version));
-    p.texto.split(/\n{2,}|(?<=\.)\s+(?=[A-ZÁÉÍÓÚ])/).filter(Boolean).forEach(t => destino.append(el('p', t)));
+    destino.replaceChildren();
+    const texto = p.texto.replace(/\r\n/g, '\n');
+    const conTitulos = /^## /m.test(texto);
+    const partes = conTitulos ? texto.split(/^(## [^\n]*)$/m) : texto.split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚ])/);
+    partes.forEach((parte, i) => {
+      if (conTitulos && i % 2) {
+        destino.append(el('h2', parte.slice(3).trim()));
+      } else {
+        parte.split(/\n{2,}/).map(t => t.trim()).filter(Boolean).forEach(t => destino.append(el('p', t)));
+      }
+    });
+    destino.append(el('p', 'Versión ' + p.version, 'version'));
   }
   function telefonoAyuda(parent) {
     const texto = 'Solicita tu código de verificación por WhatsApp.';
