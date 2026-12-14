@@ -92,6 +92,14 @@
   }
   /** "Disponible a partir de las 6:00 pm" / "Disponible mañana desde las 6:00 pm" / "Disponible el jueves desde las 6:00 pm". */
   function textoDesde(reg) {
+    // Vacaciones (cierre temporal): manda la fecha de reapertura, no el horario de la semana.
+    var ct = window.PG && PG.cierreVigente && PG.cierreVigente();
+    if (ct && ct.reabre) {
+      var pr = ct.reabre.split("-"), mesesEs = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
+      var en = window.PG_I18N && PG_I18N.lang === "en";
+      return en ? "Available from " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+pr[1] - 1] + " " + (+pr[2])
+        : "Disponible desde el " + (+pr[2]) + " de " + mesesEs[+pr[1] - 1];
+    }
     var ah = ahora(), p = proxima(reg, ah.dia, ah.min);
     if (!p) return tr("hrNo", null, "No disponible por ahora");
     var dias = tr("dias", null, null) || ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
