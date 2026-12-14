@@ -1148,9 +1148,10 @@
         var dias = r[tipo] || [];
         if ((r.on === false && tipo !== "salon") || !dias.length) { estado.textContent = t("sinFechas"); return; }
         estado.textContent = "";
-        for (var i = 0; i <= Math.min(14, r.maxDias == null ? 14 : r.maxDias); i++) {
+        for (var i = 0; i <= Math.min(60, r.maxDias == null ? 14 : r.maxDias); i++) {   // el servidor extiende el plazo si hay vacaciones
           var fecha = sumarDiasIso(r.desdeFecha, i);
           if (fecha > r.hastaFecha) break;
+          if (P.cierreEnFecha && P.cierreEnFecha(fecha)) continue;   // vacaciones: esos días ni se muestran
           var dia = dias.find(function (d) { return d.fecha === fecha; });
           var b = boton(fechaProgramada(fecha, true), "prog-fecha", elegir.bind(null, dia));
           b.disabled = !dia || !dia.horas.length;
