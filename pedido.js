@@ -165,7 +165,7 @@
 
   /* ---------- reglas ---------- */
   function enExtra() { // cocina extra tras el cierre: solo llevar y delivery (misma regla que el servidor)
-    var x = CFG.extraLlevarMin | 0; if (!x || MODO === "mesa") return false;
+    var x = CFG.extraLlevarMin | 0; if (!x || MODO === "mesa" || (P.cierreVigente && P.cierreVigente())) return false;
     var ah = P.ahoraLugar(new Date()), r = (C.horario.dias || {})[ah.dia]; if (!r) return false;
     var a = P.minutos(r[0]), c = P.minutos(r[1]), m = ah.min;
     if (c <= a) { c += 1440; if (m < a) m += 1440; }
@@ -189,6 +189,8 @@
   function aceptaAhora() {
     if (!activo()) return false;
     if (RESERVA) return true;
+    // Vacaciones (cierre_temporal): nada inmediato; solo programar recojo/delivery en las fechas que el servidor ofrezca.
+    if (P.cierreVigente && P.cierreVigente()) return MODO !== "mesa" && !esBarra() && !!CFG.fueraHorario;
     var horario = window.PG_CARGA;
     if (MODO === "mesa" && horario && horario.fase) return !!horario.apertura || horario.fase !== "cerrado" || abiertoAhora();
     if (esBarra() || abiertoAhora()) return true;
@@ -277,6 +279,7 @@
     var pd = P.minutos(pc.desde || "18:30"), ph = P.minutos(pc.hasta || "23:00");
     for (var i = 0; i <= 7; i++) {
       var d = (ah.dia + i) % 7, r = dias[d]; if (!r) continue;
+      if (P.cierreEnFecha && P.cierreEnFecha(sumarDiasIso(ah.fecha, i))) continue;   // vacaciones: no se ofrecen esos días
       var a = P.minutos(r[0]), c = P.minutos(r[1]); if (c <= a) c += 1440;
       var desde = Math.ceil(Math.max(a, pd) / paso) * paso, hasta = Math.floor(Math.min(c, ph) / paso) * paso;
       if (i === 0) desde = Math.max(desde, Math.ceil((ah.min + prep) / paso) * paso);

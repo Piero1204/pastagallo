@@ -98,7 +98,31 @@
       return { dia: fecha.getDay(), min: fecha.getHours() * 60 + fecha.getMinutes(), fecha: fecha.getFullYear() + "-" + p2(fecha.getMonth() + 1) + "-" + p2(fecha.getDate()) };
     }
   }
+  /* Cierre temporal (vacaciones, servidor v152): manda el servidor (PG_CARGA) y, mientras llega, la carta publicada.
+     El día operativo va de 10:00 a 09:59 del día siguiente. Durante el cierre NADA se anuncia como abierto ni «abre mañana». */
+  function cierreVigente(fecha) {
+    var c = (window.PG_CARGA && window.PG_CARGA.cierreTemporal) || (C.horario && C.horario.cierreTemporal);
+    if (!c || !c.inicio || !c.fin) return null;
+    var ah = ahoraLugar(fecha || new Date()), corte = ((C.horario && C.horario.horaCorteOperativo) || 10) * 60;
+    var f = ah.min < corte ? sumarDias(ah.fecha, -1) : ah.fecha;
+    return f >= c.inicio && f <= c.fin ? c : null;
+  }
+  function cierreEnFecha(iso) {
+    var c = (window.PG_CARGA && window.PG_CARGA.cierreTemporal) || (C.horario && C.horario.cierreTemporal);
+    return !!(c && c.inicio && iso >= c.inicio && iso <= c.fin);
+  }
+  function textoCierre(c) {
+    if (I.lang !== "en") return c.mensaje || "Cerrado por vacaciones";
+    var p = String(c.reabre || "").split("-");
+    return "Closed for the holidays" + (p.length === 3 ? " · We reopen on " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+p[1] - 1] + " " + (+p[2]) : "");
+  }
+  function cortoCierre(c) {
+    var p = String(c.reabre || "").split("-");
+    return p.length === 3 ? (I.lang === "en" ? "Reopens " + (+p[1]) + "/" + (+p[2]) : "Reabre el " + (+p[2]) + "/" + (+p[1])) : (I.lang === "en" ? "Closed" : "Cerrado");
+  }
   function estadoActual(fecha) {
+    var ct = cierreVigente(fecha);
+    if (ct) return { abierto: false, cierre: true, cuando: textoCierre(ct), corto: cortoCierre(ct), abre: "" };
     var ah = ahoraLugar(fecha || new Date());
     var hoy = C.horario.dias[ah.dia];
     if (hoy && ah.min >= minutos(hoy[0]) && ah.min < minutos(hoy[1])) {
@@ -126,6 +150,8 @@
     return regs.filter(function (r) { return r && r.h && r.h.length; });
   }
   function tiendaAbiertaAhora() {
+    if (cierreVigente()) return false;
+    if (window.PG_CARGA && typeof window.PG_CARGA.tiendaAbierta === "boolean") return window.PG_CARGA.tiendaAbierta;   // manda el servidor
     var ah = ahoraLugar(new Date());
     return horarioTienda().some(function (r) {
       if (r.d && r.d.length && r.d.indexOf(ah.dia) < 0) return false;
@@ -161,10 +187,10 @@
       s.grupos.forEach(function (g) {
         g.items.forEach(function (it) {
           var pr = it.promo; if (!pr) return;
-          it._hoy = promoEnFecha(pr, ah.fecha);
+          it._hoy = promoEnFecha(pr, ah.fecha) && !cierreVigente();   // vacaciones: ninguna promo es «hoy»
           it._prox = null; it._hora = false;
           if (it._hoy && pr.horas) it._hora = ah.min < minutos(pr.horas[0]) || ah.min >= minutos(pr.horas[1]);
-          if (!it._hoy) for (var i = 1; i <= 14; i++) { var f = sumarDias(ah.fecha, i); if (promoEnFecha(pr, f)) { it._prox = f; break; } }
+          if (!it._hoy) for (var i = 1; i <= 14; i++) { var f = sumarDias(ah.fecha, i); if (promoEnFecha(pr, f) && !cierreEnFecha(f)) { it._prox = f; break; } }
           var cuando = pr.dias && pr.dias.length && pr.dias.length < 7 ? diasTexto(pr.dias) : t("todosDias");
           if (pr.horas) cuando += t("deA", { a: fmt12(pr.horas[0]), b: fmt12(pr.horas[1]) });
           it._cuando = cuando;
@@ -206,6 +232,8 @@
     return null;
   }
   function avisoHorario() {
+    var ct = cierreVigente();
+    if (ct) return { abierto: false, cierre: true, texto: textoCierre(ct) };
     var sv = avisoServidor();
     if (sv) return sv;
     var e = estadoActual(), tiendaYa = tiendaAbiertaAhora();
@@ -384,7 +412,7 @@
       var llevar = h("a", "btn btn--linea", t("pedirLlevar")); llevar.href = "./";
       ac.appendChild(carta); ac.appendChild(llevar);
     } else if (PED && PED.activo()) {
-      var b1 = h("a", "btn btn--oro", PED.modo === "mesa" ? t("verCartaPedir") : enBarra ? t("verCarta") : t("hacerPedido")); b1.href = "#carta-inicio";
+      var b1 = h("a", "btn btn--oro", PED.modo === "mesa" ? t("verCartaPedir") : (enBarra || cierreVigente()) ? t("verCarta") : t("hacerPedido"));   // vacaciones: no se invita a pedir b1.href = "#carta-inicio";
       ac.appendChild(b1);
       if (PED.modo !== "mesa" && !enBarra) {
         var b2 = h("a", "btn btn--linea", t("hacerReserva")); b2.href = reservaCarta; ac.appendChild(b2);
@@ -908,7 +936,7 @@
   /* ---------- construcción ---------- */
   function construir() {
     evaluarPromos();
-    window.PG = { h: h, estadoActual: estadoActual, ahoraLugar: ahoraLugar, minutos: minutos, dinero: dinero, waUrl: waUrl, precioEl: precioEl, iconoSvg: iconoSvg, ICONOS: ICONOS, diagramaTris: diagramaTris };
+    window.PG = { h: h, estadoActual: estadoActual, cierreVigente: cierreVigente, cierreEnFecha: cierreEnFecha, ahoraLugar: ahoraLugar, minutos: minutos, dinero: dinero, waUrl: waUrl, precioEl: precioEl, iconoSvg: iconoSvg, ICONOS: ICONOS, diagramaTris: diagramaTris };
     if (PED) { PED.iniciar(window.PG); document.body.classList.add("modo-" + PED.modo); }
     var app = q("#app");
     estadoBarra = h("div", "estado"); estadoBarra.setAttribute("role", "status");
@@ -1009,7 +1037,7 @@
         .then(function (r) { return r.json(); })
         .then(function (r) {
           if (!r || r.ok !== true || !r.espera || typeof r.espera !== "object") { window.PG_CARGA = null; pintarEspera(); return; }
-          window.PG_CARGA = { espera: r.espera, alta: r.alta === true, fase: r.fase || "", apertura: r.apertura, sinCocina: r.sinCocina, cierraCocinaEn: r.cierraCocinaEn, cierraLlevarEn: r.cierraLlevarEn, cierraTodoEn: r.cierraTodoEn, portada: r.portada || null, recibido: Date.now() };
+          window.PG_CARGA = { espera: r.espera, alta: r.alta === true, fase: r.fase || "", apertura: r.apertura, sinCocina: r.sinCocina, cierraCocinaEn: r.cierraCocinaEn, cierraLlevarEn: r.cierraLlevarEn, cierraTodoEn: r.cierraTodoEn, portada: r.portada || null, cierreTemporal: r.cierreTemporal || null, tiendaAbierta: typeof r.tiendaAbierta === "boolean" ? r.tiendaAbierta : undefined, recibido: Date.now() };
           pintarEspera(); pintarEstado();
           document.dispatchEvent(new Event("pg-carga"));
         }).catch(function () {});
